@@ -2,7 +2,7 @@ import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { convertAllSmartDocFields } from './smartdoc-converter.js'
 import { normalizeRecordCategoryField } from './directory-category-field.js'
-import { shouldKeepRecord, stripUnusedFields } from './smartsuite-cache-fields.js'
+import { assertNoPrivateContactInRecords, shouldKeepRecord, stripUnusedFields } from './smartsuite-cache-fields.js'
 import { fetchSingleHydratedRecord } from './smartsuite-hydrated-fetch.js'
 
 const SMART_SUITE_APIKEY = process.env.SMART_SUITE_APIKEY
@@ -150,6 +150,7 @@ async function updateSingleRecord(recordId, reportId) {
     }
   }
 
+  assertNoPrivateContactInRecords(reportCache.records)
   writeFileSync(reportCachePath, JSON.stringify(reportCache, null, 0), 'utf-8')
   console.log(`Updated report cache: ${reportCache.records.length} published records`)
 

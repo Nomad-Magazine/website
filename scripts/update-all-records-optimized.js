@@ -29,9 +29,7 @@ const REQUIRED_FIELDS = [
   'sc584fdf36', // image handles
   'first_created',
   'last_updated',
-  'sd6842e687', // email (for publish-email worker)
-  's16e7a9d78', // contact name (for publish-email worker)
-  'sfca9050a8', // alt contact name
+  // Private contact fields (sd6842e687, s16e7a9d78, sfca9050a8) are stripped via smartsuite-cache-fields.js
 ]
 
 // Dynamic rate limiting based on API headers

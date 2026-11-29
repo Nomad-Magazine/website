@@ -15,7 +15,6 @@ const RESTORE_FIELDS = [
   's2d652f699',
   'description_markdown',
   's43a4b2808',
-  'sfca9050a8',
   's9744d6c51',
   's9c0ff01ed',
 ]
