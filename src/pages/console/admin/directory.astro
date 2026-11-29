@@ -1,6 +1,7 @@
 ---
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
+import { notifyOwnerListingApproved, notifyOwnerListingChangesRequested } from '~/utils/directory-console-notify'
 import { loadWorkspace, workspaceError, type WorkspaceListing, type WorkspacePost } from '~/utils/directory-workspace'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
@@ -10,15 +11,56 @@ let error = '',
   posts: WorkspacePost[] = []
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
+  const kind = String(form.get('kind'))
+  const listingId = String(form.get('id'))
+  const approve = form.get('decision') === 'approve'
+  const notes = String(form.get('notes') || '').trim()
+  let listingReview:
+    | { ownerId: string; title: string; hadPublished: boolean }
+    | undefined
+  if (kind === 'listing') {
+    const { data: row } = await client
+      .from('directory_managed_listings')
+      .select('owner_id,draft,published')
+      .eq('id', listingId)
+      .single()
+    if (row) {
+      const draft = row.draft as { title?: string }
+      listingReview = {
+        ownerId: row.owner_id,
+        title: String(draft?.title || 'Your listing'),
+        hadPublished: row.published != null,
+      }
+    }
+  }
   const { error: reviewError } = await client.rpc('directory_review', {
-    p_kind: String(form.get('kind')),
-    p_id: String(form.get('id')),
-    p_approve: form.get('decision') === 'approve',
-    p_notes: String(form.get('notes') || '').trim(),
+    p_kind: kind,
+    p_id: listingId,
+    p_approve: approve,
+    p_notes: notes,
     p_version: Number(form.get('version')),
   })
   if (reviewError) error = workspaceError(reviewError)
-  else return Astro.redirect('/console/admin/directory/?saved=1', 303)
+  else {
+    if (listingReview) {
+      if (approve) {
+        await notifyOwnerListingApproved({
+          ownerId: listingReview.ownerId,
+          title: listingReview.title,
+          firstPublish: !listingReview.hadPublished,
+          origin: Astro.url.origin,
+        })
+      } else {
+        await notifyOwnerListingChangesRequested({
+          ownerId: listingReview.ownerId,
+          title: listingReview.title,
+          feedback: notes,
+          origin: Astro.url.origin,
+        })
+      }
+    }
+    return Astro.redirect('/console/admin/directory/?saved=1', 303)
+  }
 }
 try {
   ;({ listings, posts } = await loadWorkspace(client, true))

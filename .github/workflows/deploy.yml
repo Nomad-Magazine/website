@@ -31,6 +31,8 @@ jobs:
       - run: bun install
       - name: Check directory login return flow
         run: bun test scripts/directory-auth.test.mjs
+      - name: Check directory console email templates
+        run: bun test scripts/directory-console-email.test.mjs
       - name: Check cache file sizes
         run: |
           echo "Checking SmartSuite cache file sizes..."
@@ -79,6 +81,7 @@ jobs:
           sed -i 's/SMART_SUITE_APIKEY_PLACEHOLDER/${{ secrets.SMART_SUITE_APIKEY }}/g' dist/server/wrangler.json
           sed -i 's/SMART_SUITE_ACCOUNT_ID_PLACEHOLDER/${{ secrets.SMART_SUITE_ACCOUNT_ID }}/g' dist/server/wrangler.json
           sed -i 's/SMART_SUITE_TABLE_ID_COMPANY_PLACEHOLDER/${{ secrets.SMART_SUITE_TABLE_ID_COMPANY }}/g' dist/server/wrangler.json
+          sed -i 's/RESEND_API_KEY_PLACEHOLDER/${{ secrets.RESEND_API_KEY }}/g' dist/server/wrangler.json
           node -e "const f='dist/server/wrangler.json';const c=JSON.parse(require('fs').readFileSync(f));delete c.legacy_env;require('fs').writeFileSync(f,JSON.stringify(c));"
           output=$(bunx wrangler@4.160.1 deploy)
           echo "$output"

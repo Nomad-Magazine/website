@@ -65,7 +65,21 @@ Verified email and one vote per account provide basic integrity, not protection 
    on conflict do nothing;
    ```
 
-4. Configure `SUPABASE_URL` and `SUPABASE_ANON_KEY` as Worker bindings when using a staging project. The existing production project/public anon key remain the default. The website never receives a service-role key. Set the hosted Auth Site URL to `https://nomad-magazine.com/` and allow the exact redirect `https://nomad-magazine.com/auth/callback/`. New email requests use that exact URL without a `next` query; a one-hour HttpOnly cookie preserves the validated destination for the same-browser PKCE callback. Existing links with `next` remain supported by the callback. The deployment checks the hosted exact redirect before publishing. See the [localhost redirect incident and regression checks](directory-auth-redirect.md). Verify SMTP delivery and the vote return flow in staging.
+4. Configure `SUPABASE_URL` and `SUPABASE_ANON_KEY` as Worker bindings when using a staging project. The existing production project/public anon key remain the default. Set the hosted Auth Site URL to `https://nomad-magazine.com/` and allow the exact redirect `https://nomad-magazine.com/auth/callback/`. New email requests use that exact URL without a `next` query; a one-hour HttpOnly cookie preserves the validated destination for the same-browser PKCE callback. Existing links with `next` remain supported by the callback. The deployment checks the hosted exact redirect before publishing. See the [localhost redirect incident and regression checks](directory-auth-redirect.md). Verify SMTP delivery and the vote return flow in staging.
+
+   Console review notifications (listing submit/approve/request changes) use Resend from the Worker with existing `SUPABASE_SERVICE_ROLE_KEY` for owner lookup (`auth.admin.getUserById`). Set these Cloudflare Worker secrets/vars before expecting mail:
+
+   | Variable | Purpose |
+   | --- | --- |
+   | `RESEND_API_KEY` | Resend API bearer token (`https://api.resend.com/emails`) |
+   | `DIRECTORY_FROM_EMAIL` | Optional From header (default `Valeria at Nomad Magazine <hey@nomad-magazine.com>`) |
+   | `DIRECTORY_ADMIN_NOTIFY_EMAIL` | Optional admin alert recipient when live (default `hey@nomad-magazine.com`) |
+   | `DIRECTORY_EMAIL_MODE` | `test` (default) routes **all** console notifications only to the test inbox; set to `live` to deliver to real owners/admin |
+   | `DIRECTORY_EMAIL_TEST_TO` | Optional override for test routing (default `lera@nomadgossip.com`) |
+
+   Until `DIRECTORY_EMAIL_MODE=live` is set in the Worker, every owner/admin notification is redirected to `lera@nomadgossip.com` with a `[TEST]` subject prefix. Owner lookups are skipped in test mode so real addresses are never logged.
+
+   Delivery is best-effort: missing keys or provider errors are logged without owner addresses; submissions and reviews still succeed.
 5. Deploy and exercise signup → claim/new listing → submit → review → publication, plus private affiliate review. Test normal and reviewer accounts separately. The committed screenshots use fictional businesses in local Supabase; they are not production accounts.
 
 For rollback, roll the application back first. Keep the additive tables/data so owner submissions are retained. A rollback to the old application resumes the previous SmartSuite editing workflow; do not drop the new tables while owners have saved data.

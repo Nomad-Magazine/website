@@ -3,6 +3,7 @@ import { directoryImageUrl } from '~/utils/directory-public'
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
+import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
 import { loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
@@ -29,13 +30,21 @@ if (Astro.request.method === 'POST' && !error) {
   try {
     const uploaded = await uploadListingLogo(client, user.id, form.get('logo'))
     values.image = uploaded || values.image
+    const submitting = form.get('intent') === 'submit'
     const { data, error: saveError } = await client.rpc('directory_save_listing', {
       p_id: listing?.id || null,
       p_payload: values,
-      p_submit: form.get('intent') === 'submit',
+      p_submit: submitting,
       p_version: Number(form.get('version') || 0),
     })
     if (saveError) throw saveError
+    if (submitting) {
+      await notifyAdminListingSubmitted({
+        title: values.title,
+        isNewListing: !listing?.id,
+        origin: Astro.url.origin,
+      })
+    }
     return Astro.redirect(`/console/directory-submission/?id=${data}&saved=1`, 303)
   } catch (err) {
     error = workspaceError(err)
