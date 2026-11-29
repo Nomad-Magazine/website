@@ -5,9 +5,11 @@ interface Props {
   listings: SpotlightListing[]
   pageType: 'all' | 'category' | 'country' | 'continent'
   filterValue?: string
+  /** Hide Featured heading, subtitle, and boost CTA (e.g. home page directory section). */
+  embedded?: boolean
 }
 
-const { listings, pageType, filterValue = '' } = Astro.props
+const { listings, pageType, filterValue = '', embedded = false } = Astro.props
 
 const json = JSON.stringify({ listings, pageType, filterValue, newDays: SPOTLIGHT_NEW_DAYS })
 const showSpotlight = listings.length >= 4
@@ -15,20 +17,23 @@ const showSpotlight = listings.length >= 4
 
 {showSpotlight && (
 <section
-  class="directory-spotlight mb-8"
-  aria-labelledby="directory-spotlight-heading"
+  class:list={['directory-spotlight', embedded ? 'mb-10' : 'mb-8']}
+  aria-label={embedded ? 'Featured and sponsored directory listings' : undefined}
+  aria-labelledby={embedded ? undefined : 'directory-spotlight-heading'}
   data-directory-spotlight>
-  <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
-    <div>
-      <p class="text-xs font-semibold uppercase tracking-[0.14em] text-yellow-400">Featured</p>
-      <h2 id="directory-spotlight-heading" class="text-xl font-bold text-white md:text-2xl">Spotlight on the directory</h2>
+  {!embedded && (
+    <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-yellow-400">Featured</p>
+        <h2 id="directory-spotlight-heading" class="text-xl font-bold text-white md:text-2xl">Spotlight on the directory</h2>
+      </div>
+      <a
+        href="/console/boost/"
+        class="text-sm text-gray-400 underline-offset-2 transition-colors hover:text-yellow-400 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none">
+        Get featured
+      </a>
     </div>
-    <a
-      href="/console/boost/"
-      class="text-sm text-gray-400 underline-offset-2 transition-colors hover:text-yellow-400 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none">
-      Get featured
-    </a>
-  </div>
+  )}
 
   <div class="relative min-h-[19.5rem] md:min-h-[38rem] lg:min-h-[19.5rem]">
     <div
