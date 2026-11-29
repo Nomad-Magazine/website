@@ -6,6 +6,12 @@ import {
   buildOwnerChangesRequestedEmail,
   type ApprovalEmailContent,
 } from './directory-console-email'
+import {
+  applyDirectoryEmailSubject,
+  isDirectoryEmailLive,
+  resolveConsoleNotificationRecipient,
+  type DirectoryEmailEnv,
+} from './directory-console-email-routing'
 
 type ResendResult = { ok: boolean; status?: number; error?: string }
 
@@ -13,6 +19,13 @@ function optionalBinding(key: string): string | undefined {
   const value = (env as unknown as Record<string, string | undefined>)[key]?.trim()
   if (!value || /_PLACEHOLDER$/i.test(value)) return undefined
   return value
+}
+
+function emailEnv(): DirectoryEmailEnv {
+  return {
+    DIRECTORY_EMAIL_MODE: optionalBinding('DIRECTORY_EMAIL_MODE'),
+    DIRECTORY_EMAIL_TEST_TO: optionalBinding('DIRECTORY_EMAIL_TEST_TO'),
+  }
 }
 
 function siteOrigin(origin?: string): string {
@@ -36,13 +49,18 @@ async function ownerInbox(ownerId: string): Promise<string | null> {
   }
 }
 
-async function sendResend(to: string, content: ApprovalEmailContent): Promise<ResendResult> {
+async function sendResend(
+  to: string,
+  content: ApprovalEmailContent,
+  options: { testMode: boolean },
+): Promise<ResendResult> {
   const apiKey = optionalBinding('RESEND_API_KEY')
   const from = optionalBinding('DIRECTORY_FROM_EMAIL') ?? 'Valeria at Nomad Magazine <hey@nomad-magazine.com>'
   if (!apiKey) {
     console.error('[directory-email] send skipped: RESEND_API_KEY not configured')
     return { ok: false, error: 'missing_api_key' }
   }
+  const subject = applyDirectoryEmailSubject(content.subject, options.testMode)
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -53,16 +71,21 @@ async function sendResend(to: string, content: ApprovalEmailContent): Promise<Re
       body: JSON.stringify({
         from,
         to: [to],
-        subject: content.subject,
+        subject,
         html: content.html,
         text: content.text,
       }),
     })
     if (!response.ok) {
       const body = await response.text().catch(() => '')
-      console.error('[directory-email] resend failed', { status: response.status, detail: body.slice(0, 200) })
+      console.error('[directory-email] resend failed', {
+        status: response.status,
+        testMode: options.testMode,
+        detail: body.slice(0, 200),
+      })
       return { ok: false, status: response.status, error: 'resend_error' }
     }
+    console.info('[directory-email] resend sent', { status: response.status, testMode: options.testMode })
     return { ok: true, status: response.status }
   } catch (err) {
     console.error('[directory-email] resend network error', { message: err instanceof Error ? err.message : 'unknown' })
@@ -77,6 +100,22 @@ function safeNotify(run: () => Promise<boolean>): Promise<boolean> {
   })
 }
 
+async function deliverOwnerEmail(
+  ownerId: string,
+  content: ApprovalEmailContent,
+): Promise<boolean> {
+  const routing = emailEnv()
+  let liveRecipient = ''
+  if (isDirectoryEmailLive(routing.DIRECTORY_EMAIL_MODE)) {
+    const ownerTo = await ownerInbox(ownerId)
+    if (!ownerTo) return false
+    liveRecipient = ownerTo
+  }
+  const { to, testMode } = resolveConsoleNotificationRecipient(routing, liveRecipient)
+  const result = await sendResend(to, content, { testMode })
+  return result.ok
+}
+
 export function notifyOwnerListingApproved(options: {
   ownerId: string
   title: string
@@ -84,17 +123,14 @@ export function notifyOwnerListingApproved(options: {
   origin?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
-  const to = await ownerInbox(options.ownerId)
-  if (!to) return false
-  const base = siteOrigin(options.origin)
-  const content = buildOwnerApprovalEmail({
-    title: options.title,
-    firstPublish: options.firstPublish,
-    directoryUrl: `${base}/nomad_directory/`,
-    consoleUrl: `${base}/console/`,
-  })
-  const result = await sendResend(to, content)
-  return result.ok
+    const base = siteOrigin(options.origin)
+    const content = buildOwnerApprovalEmail({
+      title: options.title,
+      firstPublish: options.firstPublish,
+      directoryUrl: `${base}/nomad_directory/`,
+      consoleUrl: `${base}/console/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
   })
 }
 
@@ -105,16 +141,13 @@ export function notifyOwnerListingChangesRequested(options: {
   origin?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
-  const to = await ownerInbox(options.ownerId)
-  if (!to) return false
-  const base = siteOrigin(options.origin)
-  const content = buildOwnerChangesRequestedEmail({
-    title: options.title,
-    feedback: options.feedback,
-    consoleUrl: `${base}/console/`,
-  })
-  const result = await sendResend(to, content)
-  return result.ok
+    const base = siteOrigin(options.origin)
+    const content = buildOwnerChangesRequestedEmail({
+      title: options.title,
+      feedback: options.feedback,
+      consoleUrl: `${base}/console/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
   })
 }
 
@@ -124,14 +157,17 @@ export function notifyAdminListingSubmitted(options: {
   origin?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
-  const to = optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
-  const base = siteOrigin(options.origin)
-  const content = buildAdminSubmissionEmail({
-    title: options.title,
-    submissionType: options.isNewListing ? 'New listing' : 'Listing edit',
-    reviewQueueUrl: `${base}/console/admin/directory/`,
-  })
-  const result = await sendResend(to, content)
-  return result.ok
+    const routing = emailEnv()
+    const adminLive =
+      optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
+    const { to, testMode } = resolveConsoleNotificationRecipient(routing, adminLive)
+    const base = siteOrigin(options.origin)
+    const content = buildAdminSubmissionEmail({
+      title: options.title,
+      submissionType: options.isNewListing ? 'New listing' : 'Listing edit',
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    const result = await sendResend(to, content, { testMode })
+    return result.ok
   })
 }

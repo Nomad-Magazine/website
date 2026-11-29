@@ -6,6 +6,11 @@ import {
   emailContentSanityCheck,
   escapeHtml,
 } from '../src/utils/directory-console-email.ts'
+import {
+  DEFAULT_DIRECTORY_EMAIL_TEST_TO,
+  applyDirectoryEmailSubject,
+  resolveConsoleNotificationRecipient,
+} from '../src/utils/directory-console-email-routing.ts'
 
 describe('directory console email templates', () => {
   test('escapeHtml neutralizes markup', () => {
@@ -62,5 +67,31 @@ describe('directory console email templates', () => {
       reviewQueueUrl: 'https://nomad-magazine.com/console/admin/directory/',
     })
     expect(fresh.text).toContain('New listing')
+  })
+})
+
+describe('directory console email routing', () => {
+  test('test mode cannot target real owner inboxes', () => {
+    for (const intended of ['owner@business.test', 'other@nomad.test', 'hey@nomad-magazine.com']) {
+      const { to, testMode } = resolveConsoleNotificationRecipient({}, intended)
+      expect(to).toBe(DEFAULT_DIRECTORY_EMAIL_TEST_TO)
+      expect(to).toBe('lera@nomadgossip.com')
+      expect(testMode).toBe(true)
+      expect(to).not.toBe(intended)
+    }
+  })
+
+  test('live mode delivers to intended recipient', () => {
+    const { to, testMode } = resolveConsoleNotificationRecipient(
+      { DIRECTORY_EMAIL_MODE: 'live' },
+      'owner@business.test',
+    )
+    expect(to).toBe('owner@business.test')
+    expect(testMode).toBe(false)
+  })
+
+  test('test subject prefix', () => {
+    expect(applyDirectoryEmailSubject('Hello', true)).toBe('[TEST] Hello')
+    expect(applyDirectoryEmailSubject('Hello', false)).toBe('Hello')
   })
 })

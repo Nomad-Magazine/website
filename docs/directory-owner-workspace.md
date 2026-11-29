@@ -73,7 +73,11 @@ Verified email and one vote per account provide basic integrity, not protection 
    | --- | --- |
    | `RESEND_API_KEY` | Resend API bearer token (`https://api.resend.com/emails`) |
    | `DIRECTORY_FROM_EMAIL` | Optional From header (default `Valeria at Nomad Magazine <hey@nomad-magazine.com>`) |
-   | `DIRECTORY_ADMIN_NOTIFY_EMAIL` | Optional admin alert recipient (default `hey@nomad-magazine.com`) |
+   | `DIRECTORY_ADMIN_NOTIFY_EMAIL` | Optional admin alert recipient when live (default `hey@nomad-magazine.com`) |
+   | `DIRECTORY_EMAIL_MODE` | `test` (default) routes **all** console notifications only to the test inbox; set to `live` to deliver to real owners/admin |
+   | `DIRECTORY_EMAIL_TEST_TO` | Optional override for test routing (default `lera@nomadgossip.com`) |
+
+   Until `DIRECTORY_EMAIL_MODE=live` is set in the Worker, every owner/admin notification is redirected to `lera@nomadgossip.com` with a `[TEST]` subject prefix. Owner lookups are skipped in test mode so real addresses are never logged.
 
    Delivery is best-effort: missing keys or provider errors are logged without owner addresses; submissions and reviews still succeed.
 5. Deploy and exercise signup → claim/new listing → submit → review → publication, plus private affiliate review. Test normal and reviewer accounts separately. The committed screenshots use fictional businesses in local Supabase; they are not production accounts.
