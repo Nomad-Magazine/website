@@ -2,7 +2,12 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { convertAllSmartDocFields } from './smartdoc-converter.js'
 import { normalizeRecordCategoryField } from './directory-category-field.js'
-import { REQUIRED_FIELDS, shouldKeepRecord, stripUnusedFields } from './smartsuite-cache-fields.js'
+import {
+  REQUIRED_FIELDS,
+  assertNoPrivateContactInRecords,
+  shouldKeepRecord,
+  stripUnusedFields,
+} from './smartsuite-cache-fields.js'
 import {
   fetchHydratedRecordsMap,
   fetchRecordsForReport,
@@ -202,6 +207,7 @@ async function fetchReportRecords(reportId) {
   })
 
   const strippedRecords = filteredRecords.map(stripUnusedFields)
+  assertNoPrivateContactInRecords(strippedRecords)
 
   // Fetch images using smart rate limiting
   console.log('Fetching images for records...')
