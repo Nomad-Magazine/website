@@ -1,0 +1,95 @@
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+const BOOST_URL = 'https://nomad-magazine.com/console/boost/'
+
+export type ApprovalEmailContent = { subject: string; html: string; text: string }
+export type ChangesRequestedEmailContent = ApprovalEmailContent
+export type AdminSubmissionEmailContent = ApprovalEmailContent
+
+export function buildOwnerApprovalEmail(options: {
+  title: string
+  firstPublish: boolean
+  directoryUrl: string
+  consoleUrl: string
+}): ApprovalEmailContent {
+  const title = options.title.trim() || 'Your listing'
+  const safeTitle = escapeHtml(title)
+  const subject = options.firstPublish
+    ? `${title} is now live in the Nomad Directory`
+    : `${title} is updated in the Nomad Directory`
+  const opener = options.firstPublish
+    ? `${title} is now live in the Nomad Directory.`
+    : `${title} is updated in the Nomad Directory.`
+  const boostHtml = `<p>You can feature ${safeTitle} in the Sponsored Spotlight at the top of the directory for €19/month or €190/year. <a href="${BOOST_URL}">Boost your listing</a>.</p>`
+  const boostText = `You can feature ${title} in the Sponsored Spotlight at the top of the directory for €19/month or €190/year: ${BOOST_URL}`
+  const html = `<p>${escapeHtml(opener)}</p>
+<p>View the directory: <a href="${escapeHtml(options.directoryUrl)}">${escapeHtml(options.directoryUrl)}</a><br />
+Manage your listing: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
+${boostHtml}
+<p>— Valeria</p>`
+  const text = `${opener}
+
+View the directory: ${options.directoryUrl}
+Manage your listing: ${options.consoleUrl}
+
+${boostText}
+
+— Valeria`
+  return { subject, html, text }
+}
+
+export function buildOwnerChangesRequestedEmail(options: {
+  title: string
+  feedback: string
+  consoleUrl: string
+}): ChangesRequestedEmailContent {
+  const title = options.title.trim() || 'Your listing'
+  const subject = `Changes requested for ${title} in the Nomad Directory`
+  const feedback = options.feedback.trim() || 'Please review the feedback in the console and resubmit when ready.'
+  const html = `<p>We reviewed ${escapeHtml(title)} and need a few changes before it can go live.</p>
+<p><strong>Reviewer notes</strong></p>
+<p>${escapeHtml(feedback).replace(/\n/g, '<br />')}</p>
+<p>Edit and resubmit: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
+<p>— Valeria</p>`
+  const text = `We reviewed ${title} and need a few changes before it can go live.
+
+Reviewer notes:
+${feedback}
+
+Edit and resubmit: ${options.consoleUrl}
+
+— Valeria`
+  return { subject, html, text }
+}
+
+export function buildAdminSubmissionEmail(options: {
+  title: string
+  submissionType: 'New listing' | 'Listing edit'
+  reviewQueueUrl: string
+}): AdminSubmissionEmailContent {
+  const title = options.title.trim() || 'Untitled listing'
+  const subject = `Directory review: ${title}`
+  const html = `<p>A ${escapeHtml(options.submissionType.toLowerCase())} is waiting in the Nomad Directory console.</p>
+<p><strong>${escapeHtml(title)}</strong> (${escapeHtml(options.submissionType)})</p>
+<p><a href="${escapeHtml(options.reviewQueueUrl)}">Open the review queue</a></p>`
+  const text = `A ${options.submissionType.toLowerCase()} is waiting in the Nomad Directory console.
+
+${title} (${options.submissionType})
+
+Review queue: ${options.reviewQueueUrl}`
+  return { subject, html, text }
+}
+
+export function emailContentSanityCheck(content: { subject: string; html: string; text: string }): void {
+  const blob = `${content.subject}\n${content.html}\n${content.text}`
+  if (/great news/i.test(blob)) throw new Error('Email copy must not include "Great news"')
+  if (!/Valeria/.test(content.text)) throw new Error('Email must be signed as Valeria')
+  if (!content.text.includes(BOOST_URL)) throw new Error('Approval email must include Boost URL')
+}
