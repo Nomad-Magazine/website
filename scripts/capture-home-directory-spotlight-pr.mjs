@@ -26,22 +26,29 @@ const viewports = [
 
 const onlyArg = process.argv.find((a) => a.startsWith('--only='))
 const only = onlyArg?.slice(7) // before | after | both
-const sponsorIds = ['655f3e03b70314e077fe8f5a', '6565f68ed4c2f8e720cdede3']
+const sponsorArg = process.argv.find((a) => a.startsWith('--sponsors='))
+const sponsorIds = sponsorArg?.slice('--sponsors='.length).split(',').filter(Boolean) ?? []
 
-async function waitForSpotlight(page) {
+async function waitForSpotlight(page, { expectScrollStrip }) {
   await page
     .waitForFunction(
-      () => {
-        const track = document.getElementById('directory-spotlight-track')
+      (scrollStrip) => {
+        const track =
+          document.getElementById('directory-spotlight-track-home') ||
+          document.getElementById('directory-spotlight-track')
         if (!track) return false
-        return track.getAttribute('aria-busy') === 'false' && track.querySelectorAll('a[role="listitem"]').length >= 4
+        const count = track.querySelectorAll('a[role="listitem"]').length
+        if (track.getAttribute('aria-busy') !== 'false' || count < 4) return false
+        if (!scrollStrip) return true
+        return count >= 8 || track.scrollWidth > track.clientWidth + 8
       },
+      expectScrollStrip,
       { timeout: 45000 },
     )
     .catch(() => {})
 }
 
-async function capture(page, baseUrl, outfile, viewport, { expectSpotlight }) {
+async function capture(page, baseUrl, outfile, viewport, { expectSpotlight, expectScrollStrip }) {
   await page.setViewportSize({ width: viewport.width, height: viewport.height })
   await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await page.evaluate(() => document.fonts.ready)
@@ -56,7 +63,7 @@ async function capture(page, baseUrl, outfile, viewport, { expectSpotlight }) {
     .filter({ has: page.locator('h2', { hasText: 'Digital Nomad Directory' }) })
     .first()
   await section.scrollIntoViewIfNeeded()
-  if (expectSpotlight) await waitForSpotlight(page)
+  if (expectSpotlight) await waitForSpotlight(page, { expectScrollStrip })
   await page.waitForTimeout(350)
   await section.screenshot({ path: outfile, animations: 'disabled' })
   console.log('wrote', path.relative(root, outfile))
@@ -81,7 +88,7 @@ for (const vp of viewports) {
       beforeBase,
       path.join(outDir, `before-home-directory-${vp.name}.png`),
       vp,
-      { expectSpotlight: false },
+      { expectSpotlight: false, expectScrollStrip: false },
     )
     await beforePage.close()
   }
@@ -98,9 +105,9 @@ for (const vp of viewports) {
     await capture(
       afterPage,
       afterBase,
-      path.join(outDir, `after-home-directory-${vp.name}.png`),
+      path.join(outDir, `after-home-directory-no-sponsored-${vp.name}.png`),
       vp,
-      { expectSpotlight: true },
+      { expectSpotlight: true, expectScrollStrip: true },
     )
     await afterPage.close()
   }

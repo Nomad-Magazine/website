@@ -67,6 +67,10 @@ export function isSpotlightListingNew(addedAt: string, nowMs = Date.now()): bool
 
 export type SpotlightPageType = 'all' | 'category' | 'country' | 'continent'
 
+/** Home embedded strip: more than 4 cards, ~4 visible with horizontal scroll. */
+export const SPOTLIGHT_SCROLL_STRIP_MAX = 10
+export const SPOTLIGHT_SCROLL_HEAD_SIZE = 4
+
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items]
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -121,4 +125,130 @@ export function selectSpotlightListings(
 
   const fill = shuffle(pool.filter((item) => !used.has(item.id)))
   return [...pickedSponsored, ...freePicked, ...fill].slice(0, max)
+}
+
+function filteredPool(
+  listings: SpotlightListing[],
+  pageType: SpotlightPageType,
+  filterValue: string,
+  sponsoredIds: ReadonlySet<string>,
+) {
+  return pageType === 'all'
+    ? listings
+    : listings.filter((item) => {
+        if (!sponsoredIds.has(item.id)) return true
+        if (pageType === 'category') return item.category === filterValue
+        if (pageType === 'country') return item.country === filterValue
+        if (pageType === 'continent') return item.continent === filterValue
+        return true
+      })
+}
+
+function pickSponsoredForPage(
+  pool: SpotlightListing[],
+  pageType: SpotlightPageType,
+  filterValue: string,
+  sponsoredIds: ReadonlySet<string>,
+  maxSponsored: number,
+) {
+  const sponsored = pool.filter((item) => sponsoredIds.has(item.id))
+  let preferredSponsored = sponsored
+  if (pageType === 'category') preferredSponsored = sponsored.filter((item) => item.category === filterValue)
+  else if (pageType === 'country') preferredSponsored = sponsored.filter((item) => item.country === filterValue)
+  else if (pageType === 'continent') preferredSponsored = sponsored.filter((item) => item.continent === filterValue)
+
+  const sponsorPool =
+    pageType === 'all' ? (preferredSponsored.length ? preferredSponsored : sponsored) : preferredSponsored
+  return shuffle(sponsorPool).slice(0, maxSponsored)
+}
+
+function applyPageFilter(pool: SpotlightListing[], pageType: SpotlightPageType, filterValue: string) {
+  if (pageType === 'category') return pool.filter((item) => item.category === filterValue)
+  if (pageType === 'country') return pool.filter((item) => item.country === filterValue)
+  if (pageType === 'continent') return pool.filter((item) => item.continent === filterValue)
+  return pool
+}
+
+function isFeaturedOnly(item: SpotlightListing, sponsoredIds: ReadonlySet<string>, nowMs: number): boolean {
+  return !sponsoredIds.has(item.id) && !isSpotlightListingNew(item.addedAt, nowMs)
+}
+
+function orderScrollStripHead(
+  pool: SpotlightListing[],
+  sponsoredIds: ReadonlySet<string>,
+  maxSponsored: number,
+  pageType: SpotlightPageType,
+  filterValue: string,
+  headSize: number,
+  nowMs: number,
+): SpotlightListing[] {
+  const pickedSponsored = pickSponsoredForPage(pool, pageType, filterValue, sponsoredIds, maxSponsored)
+  const used = new Set(pickedSponsored.map((item) => item.id))
+  const remaining = headSize - pickedSponsored.length
+
+  const candidates = applyPageFilter(
+    pool.filter((item) => !used.has(item.id) && !sponsoredIds.has(item.id)),
+    pageType,
+    filterValue,
+  )
+
+  const newItems = shuffle(candidates.filter((item) => isSpotlightListingNew(item.addedAt, nowMs)))
+  const featuredItems = shuffle(candidates.filter((item) => isFeaturedOnly(item, sponsoredIds, nowMs)))
+
+  const newCount =
+    pickedSponsored.length === 0
+      ? Math.min(2, remaining)
+      : Math.min(2, Math.max(0, remaining - 1))
+
+  const pickedNew = newItems.slice(0, newCount)
+  for (const item of pickedNew) used.add(item.id)
+
+  const featuredSlots = remaining - pickedNew.length
+  const pickedFeatured = featuredItems.filter((item) => !used.has(item.id)).slice(0, featuredSlots)
+  for (const item of pickedFeatured) used.add(item.id)
+
+  const head = [...pickedSponsored, ...pickedNew, ...pickedFeatured]
+  if (head.length >= headSize) return head.slice(0, headSize)
+
+  const fill = shuffle(
+    applyPageFilter(
+      pool.filter((item) => !used.has(item.id)),
+      pageType,
+      filterValue,
+    ),
+  )
+  for (const item of fill) {
+    if (head.length >= headSize) break
+    head.push(item)
+    used.add(item.id)
+  }
+  return head
+}
+
+/** Scrollable home strip: ordered head (sponsored → new → featured) then more cards up to `scrollMax`. */
+export function selectSpotlightScrollListings(
+  listings: SpotlightListing[],
+  pageType: SpotlightPageType,
+  filterValue: string,
+  sponsoredIds: ReadonlySet<string> = new Set(),
+  scrollMax: number = SPOTLIGHT_SCROLL_STRIP_MAX,
+  maxSponsored = 2,
+  nowMs = Date.now(),
+): SpotlightListing[] {
+  const pool = filteredPool(listings, pageType, filterValue, sponsoredIds)
+  if (pool.length < SPOTLIGHT_SCROLL_HEAD_SIZE) return []
+
+  const head = orderScrollStripHead(
+    pool,
+    sponsoredIds,
+    maxSponsored,
+    pageType,
+    filterValue,
+    SPOTLIGHT_SCROLL_HEAD_SIZE,
+    nowMs,
+  )
+  const used = new Set(head.map((item) => item.id))
+  const tail = shuffle(applyPageFilter(pool.filter((item) => !used.has(item.id)), pageType, filterValue))
+  const cap = Math.min(scrollMax, pool.length)
+  return [...head, ...tail].slice(0, cap)
 }

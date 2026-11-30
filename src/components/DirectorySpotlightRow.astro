@@ -1,5 +1,9 @@
 ---
-import { SPOTLIGHT_NEW_DAYS, type SpotlightListing } from '~/utils/directory-spotlight'
+import {
+  SPOTLIGHT_NEW_DAYS,
+  SPOTLIGHT_SCROLL_STRIP_MAX,
+  type SpotlightListing,
+} from '~/utils/directory-spotlight'
 
 interface Props {
   listings: SpotlightListing[]
@@ -11,8 +15,18 @@ interface Props {
 
 const { listings, pageType, filterValue = '', embedded = false } = Astro.props
 
-const json = JSON.stringify({ listings, pageType, filterValue, newDays: SPOTLIGHT_NEW_DAYS })
-const showSpotlight = listings.length >= 4
+const json = JSON.stringify({
+  listings,
+  pageType,
+  filterValue,
+  newDays: SPOTLIGHT_NEW_DAYS,
+  scrollStrip: embedded,
+  scrollMax: SPOTLIGHT_SCROLL_STRIP_MAX,
+})
+const showSpotlight = embedded ? listings.length >= 4 : listings.length >= 4
+const skeletonCount = embedded ? 4 : 4
+const trackId = embedded ? 'directory-spotlight-track-home' : 'directory-spotlight-track'
+const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight-data'
 ---
 
 {showSpotlight && (
@@ -20,7 +34,8 @@ const showSpotlight = listings.length >= 4
   class:list={['directory-spotlight', embedded ? 'mb-10' : 'mb-8']}
   aria-label={embedded ? 'Featured and sponsored directory listings' : undefined}
   aria-labelledby={embedded ? undefined : 'directory-spotlight-heading'}
-  data-directory-spotlight>
+  data-directory-spotlight
+  data-spotlight-scroll={embedded ? 'true' : undefined}>
   {!embedded && (
     <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
       <div>
@@ -35,16 +50,52 @@ const showSpotlight = listings.length >= 4
     </div>
   )}
 
-  <div class="relative min-h-[19.5rem] md:min-h-[38rem] lg:min-h-[19.5rem]">
+  <div class:list={['relative', embedded ? 'min-h-[19.5rem]' : 'min-h-[19.5rem] md:min-h-[38rem] lg:min-h-[19.5rem]']}>
+    {embedded && (
+      <>
+        <button
+          type="button"
+          class="directory-spotlight-nav directory-spotlight-prev absolute top-[38%] left-0 z-20 hidden h-10 w-10 -translate-y-1/2 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
+          aria-label="Scroll directory spotlight left"
+          data-spotlight-prev>
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="directory-spotlight-nav directory-spotlight-next absolute top-[38%] right-0 z-20 hidden h-10 w-10 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
+          aria-label="Scroll directory spotlight right"
+          data-spotlight-next>
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+        <div
+          class="pointer-events-none absolute inset-y-8 right-0 z-10 hidden w-16 bg-linear-to-l from-neutral-900/80 to-transparent lg:block"
+          aria-hidden="true"
+          data-spotlight-fade></div>
+      </>
+    )}
     <div
-      id="directory-spotlight-track"
-      class="directory-spotlight-track -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1 pl-1 pr-4 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:pb-0 md:pl-0 md:pr-0 md:snap-none lg:grid-cols-4"
+      id={trackId}
+      class:list={[
+        'directory-spotlight-track',
+        embedded
+          ? '-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 pb-2 pl-1 pr-4 [scrollbar-width:thin] max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden lg:scroll-smooth'
+          : '-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1 pl-1 pr-4 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:pb-0 md:pl-0 md:pr-0 md:snap-none lg:grid-cols-4',
+      ]}
       role="list"
       aria-busy="true"
       aria-label="Featured directory listings">
-      {Array.from({ length: 4 }).map(() => (
+      {Array.from({ length: skeletonCount }).map(() => (
         <div
-          class="w-[min(82vw,17.5rem)] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/10 bg-white/5 max-md:last:mr-1 md:w-auto md:shrink md:snap-none"
+          class:list={[
+            'overflow-hidden rounded-2xl border border-white/10 bg-white/5',
+            embedded
+              ? 'w-[min(82vw,17.5rem)] shrink-0 snap-start max-md:last:mr-1 lg:w-[calc((100%-3rem)/4)] lg:shrink-0 lg:snap-start'
+              : 'w-[min(82vw,17.5rem)] shrink-0 snap-start max-md:last:mr-1 md:w-auto md:shrink md:snap-none',
+          ]}
           aria-hidden="true">
           <div class="aspect-8/5 w-full bg-white/5"></div>
           <div class="space-y-2 p-3">
@@ -56,18 +107,25 @@ const showSpotlight = listings.length >= 4
     </div>
   </div>
 
-  <script id="directory-spotlight-data" type="application/json" set:html={json}></script>
+  <script id={dataId} type="application/json" set:html={json}></script>
 </section>
 )}
 
 <script>
-  import { isSpotlightListingNew, selectSpotlightListings, type SpotlightListing } from '~/utils/directory-spotlight'
+  import {
+    isSpotlightListingNew,
+    selectSpotlightListings,
+    selectSpotlightScrollListings,
+    type SpotlightListing,
+  } from '~/utils/directory-spotlight'
 
   type Payload = {
     listings: SpotlightListing[]
     pageType: 'all' | 'category' | 'country' | 'continent'
     filterValue: string
     newDays: number
+    scrollStrip?: boolean
+    scrollMax?: number
   }
 
   async function loadSponsoredIds(): Promise<Set<string>> {
@@ -95,7 +153,14 @@ const showSpotlight = listings.length >= 4
       : `/nomad_directory/#listing-${id}`
   }
 
-  function renderCard(item: SpotlightListing, sponsored: boolean): string {
+  function cardClasses(scrollStrip: boolean): string {
+    if (scrollStrip) {
+      return 'group flex w-[min(82vw,17.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 transition-colors hover:border-yellow-400/40 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none max-md:last:mr-1 lg:w-[calc((100%-3rem)/4)] lg:shrink-0 lg:snap-start'
+    }
+    return 'group flex w-[min(82vw,17.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 transition-colors hover:border-yellow-400/40 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none max-md:last:mr-1 md:w-auto md:min-w-0 md:shrink md:snap-none'
+  }
+
+  function renderCard(item: SpotlightListing, sponsored: boolean, scrollStrip: boolean): string {
     const label = sponsored ? 'SPONSORED' : isSpotlightListingNew(item.addedAt) ? 'NEW' : 'FEATURED'
     const labelClass = sponsored
       ? 'bg-orange-500/95 text-white ring-1 ring-white/30'
@@ -107,7 +172,7 @@ const showSpotlight = listings.length >= 4
       <a
         href="${esc(href)}"
         role="listitem"
-        class="group flex w-[min(82vw,17.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 transition-colors hover:border-yellow-400/40 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none max-md:last:mr-1 md:w-auto md:min-w-0 md:shrink md:snap-none"
+        class="${cardClasses(scrollStrip)}"
         aria-label="${esc(`${item.title} — ${item.category}`)}">
         <div class="relative aspect-8/5 w-full overflow-hidden bg-black/40">
           <span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase ${labelClass}">${label}</span>
@@ -143,21 +208,86 @@ const showSpotlight = listings.length >= 4
       </a>`
   }
 
-  const root = document.querySelector('[data-directory-spotlight]')
-  const dataEl = document.getElementById('directory-spotlight-data')
-  const track = document.getElementById('directory-spotlight-track')
-  if (root && dataEl && track) {
+  function bindScrollNav(root: HTMLElement, track: HTMLElement) {
+    const prev = root.querySelector<HTMLButtonElement>('[data-spotlight-prev]')
+    const next = root.querySelector<HTMLButtonElement>('[data-spotlight-next]')
+    const fade = root.querySelector<HTMLElement>('[data-spotlight-fade]')
+    if (!prev || !next) return
+
+    const scrollStep = () => {
+      const card = track.querySelector<HTMLElement>('a[role="listitem"]')
+      if (!card) return track.clientWidth * 0.8
+      const gap = 16
+      return card.offsetWidth + gap
+    }
+
+    const update = () => {
+      const maxScroll = track.scrollWidth - track.clientWidth
+      const sl = track.scrollLeft
+      prev.disabled = sl <= 4
+      next.disabled = sl >= maxScroll - 4
+      if (fade) fade.style.opacity = sl >= maxScroll - 8 ? '0' : '1'
+    }
+
+    prev.addEventListener('click', () => {
+      track.scrollBy({ left: -scrollStep(), behavior: 'smooth' })
+    })
+    next.addEventListener('click', () => {
+      track.scrollBy({ left: scrollStep(), behavior: 'smooth' })
+    })
+    track.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    update()
+  }
+
+  document.querySelectorAll('[data-directory-spotlight]').forEach((rootEl) => {
+    const root = rootEl as HTMLElement
+    const scrollStrip = root.getAttribute('data-spotlight-scroll') === 'true'
+    const dataEl = root.querySelector<HTMLScriptElement>('script[type="application/json"]')
+    const track = root.querySelector<HTMLElement>('.directory-spotlight-track')
+    if (!dataEl || !track) return
+
     const payload = JSON.parse(dataEl.textContent || '{}') as Payload
     if (!payload.listings?.length) {
       root.remove()
-    } else {
-      void loadSponsoredIds().then((sponsoredIds) => {
-        const chosen = selectSpotlightListings(payload.listings, payload.pageType, payload.filterValue, sponsoredIds)
-        track.innerHTML = chosen
-          .map((item) => renderCard(item, sponsoredIds.has(item.id)))
-          .join('')
-        track.setAttribute('aria-busy', 'false')
-      })
+      return
     }
-  }
+
+    void loadSponsoredIds().then((sponsoredIds) => {
+      const chosen = payload.scrollStrip
+        ? selectSpotlightScrollListings(
+            payload.listings,
+            payload.pageType,
+            payload.filterValue,
+            sponsoredIds,
+            payload.scrollMax,
+          )
+        : selectSpotlightListings(payload.listings, payload.pageType, payload.filterValue, sponsoredIds)
+
+      if (!chosen.length) {
+        root.remove()
+        return
+      }
+
+      track.innerHTML = chosen
+        .map((item) => renderCard(item, sponsoredIds.has(item.id), !!payload.scrollStrip))
+        .join('')
+      track.setAttribute('aria-busy', 'false')
+
+      if (payload.scrollStrip) bindScrollNav(root, track)
+    })
+  })
 </script>
+
+<style>
+  .directory-spotlight-track {
+    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  }
+  .directory-spotlight-track::-webkit-scrollbar {
+    height: 6px;
+  }
+  .directory-spotlight-track::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+  }
+</style>
