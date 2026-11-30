@@ -3,7 +3,9 @@ export const prerender = true;
 
 import '~/styles/directory.css'
 import { fetchReportRecords } from '~/utils/smartsuite'
-import { getDirectoryEntries, getDirectoryCategories, directoryCategoryUrl } from '~/utils/directory'
+import { getDirectoryEntries, getDirectoryEntriesFromRecords, getDirectoryCategories, directoryCategoryUrl } from '~/utils/directory'
+import { buildSpotlightListings } from '~/utils/directory-spotlight'
+import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import About from '~/components/About.astro'
 import Bridge from '~/components/Bridge.astro'
 import CheckIcon from '~icons/ic/baseline-check'
@@ -29,8 +31,13 @@ import SubstackFollow from '~/components/SubstackFollow.astro'
 // Fetch real nomad directory data
 const {records} = await fetchReportRecords('6857167d82358a0f5e038c3f')
 const directoryEntries = await getDirectoryEntries()
-const entries=directoryEntries
-const categories=getDirectoryCategories(entries)
+const entries = directoryEntries
+const categories = getDirectoryCategories(entries)
+const directoryRecordsForSpotlight = getDirectoryEntriesFromRecords(records)
+const recordsById = new Map(
+  records.map((record: Record<string, unknown>) => [String(record.id), record]),
+)
+const spotlightListings = buildSpotlightListings(directoryRecordsForSpotlight, recordsById)
 const needs = [
   { name: 'Find your people', category: 'Community', detail: 'Communities & connections', icon: '◎' },
   { name: 'Find your next home', category: 'Coliving', detail: 'Coliving around the world', icon: '⌂' },
@@ -337,6 +344,8 @@ const seo: SEOProps = {
             </svg>
           </a>
         </div>
+
+        <DirectorySpotlightRow listings={spotlightListings} pageType="all" embedded />
 
         <!-- Regular Directory Entries -->
         <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
