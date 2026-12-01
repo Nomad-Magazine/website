@@ -19,36 +19,7 @@ const {
 const href = hrefOverride ?? directoryJoinFormUrl(Astro.site)
 ---
 
-<a
-  href={href}
-  target="_blank"
-  rel="noopener noreferrer"
-  class:list={[className, 'directory-join-form-link']}
-  data-directory-join-form
-  aria-label={`${label} (opens SmartSuite form in a new tab)`}
->
+<a href={href} target="_blank" rel="noopener noreferrer" class={className}>
   {showIcon && <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />}
-  <span class="directory-join-form-link__label"><slot>{label}</slot></span>
+  <slot>{label}</slot>
 </a>
-
-<script is:inline>
-  (() => {
-    if (window.__directoryJoinFormClickGuard) return
-    window.__directoryJoinFormClickGuard = true
-  document.addEventListener(
-    'click',
-    (event) => {
-      const link = event.target.closest?.('[data-directory-join-form]')
-      if (!link || link.getAttribute('aria-disabled') === 'true') return
-      const label = link.querySelector('.directory-join-form-link__label')
-      link.setAttribute('aria-disabled', 'true')
-      link.classList.add('pointer-events-none', 'opacity-70')
-      if (label) {
-        link.dataset.originalLabel = label.textContent || ''
-        label.textContent = 'Submitting…'
-      }
-    },
-    true,
-  )
-  })()
-</script>
