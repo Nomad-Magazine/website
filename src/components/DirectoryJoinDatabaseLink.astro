@@ -1,0 +1,54 @@
+---
+import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
+import { directoryJoinFormUrl } from '~/const/directoryJoinForm'
+
+interface Props {
+  class?: string
+  showIcon?: boolean
+  label?: string
+  href?: string
+}
+
+const {
+  class: className = 'inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition-all duration-200',
+  showIcon = true,
+  label = 'Join the Database',
+  href: hrefOverride,
+} = Astro.props
+
+const href = hrefOverride ?? directoryJoinFormUrl(Astro.site)
+---
+
+<a
+  href={href}
+  target="_blank"
+  rel="noopener noreferrer"
+  class:list={[className, 'directory-join-form-link']}
+  data-directory-join-form
+  aria-label={`${label} (opens SmartSuite form in a new tab)`}
+>
+  {showIcon && <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />}
+  <span class="directory-join-form-link__label"><slot>{label}</slot></span>
+</a>
+
+<script is:inline>
+  (() => {
+    if (window.__directoryJoinFormClickGuard) return
+    window.__directoryJoinFormClickGuard = true
+  document.addEventListener(
+    'click',
+    (event) => {
+      const link = event.target.closest?.('[data-directory-join-form]')
+      if (!link || link.getAttribute('aria-disabled') === 'true') return
+      const label = link.querySelector('.directory-join-form-link__label')
+      link.setAttribute('aria-disabled', 'true')
+      link.classList.add('pointer-events-none', 'opacity-70')
+      if (label) {
+        link.dataset.originalLabel = label.textContent || ''
+        label.textContent = 'Submitting…'
+      }
+    },
+    true,
+  )
+  })()
+</script>

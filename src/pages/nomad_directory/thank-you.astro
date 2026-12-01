@@ -1,0 +1,75 @@
+---
+export const prerender = true
+
+import Layout, { type SEOProps } from '~/layouts/Layout.astro'
+import MaterialSymbolsCheck from '~icons/material-symbols/check'
+import { directoryJoinThankYouUrl } from '~/const/directoryJoinForm'
+
+const canonical = directoryJoinThankYouUrl(Astro.site)
+const seo: SEOProps = {
+  title: 'Nomad Directory Submission Received',
+  description:
+    'Your Nomad Directory listing was received. We review submissions before they go live and email you when your listing is published.',
+  canonical,
+  noIndex: true,
+  keywords: 'nomad directory submission, listing confirmation',
+  ogType: 'website',
+  ldJSON: {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'Nomad Directory Submission Received',
+    description:
+      'Your Nomad Directory listing was received. We review submissions before they go live and email you when your listing is published.',
+    url: canonical,
+  },
+}
+---
+
+<Layout seo={seo}>
+  <div class="bg-hoverw text-white min-h-[70vh]">
+    <div class="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24 text-center">
+      <div class="mx-auto mb-8 flex h-16 w-16 items-center justify-center rounded-full bg-green-500/90">
+        <MaterialSymbolsCheck class="h-9 w-9 text-white" aria-hidden="true" />
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-bold leading-tight mb-4">
+        We got your <span class="text-yellow-400">submission</span>
+      </h1>
+      <p class="text-lg text-gray-300 leading-relaxed mb-6">
+        Thanks for applying to the Nomad Directory. Every listing is reviewed by our team before it appears on the site.
+      </p>
+      <p class="text-base text-gray-400 leading-relaxed mb-4">
+        When your listing goes live, we&apos;ll email you at the address you provided. No need to submit the form again — duplicate entries slow down the review queue.
+      </p>
+      <p class="text-sm text-gray-500">
+        Questions? Write to
+        <a href="mailto:hey@nomad-magazine.com" class="text-yellow-400 hover:text-yellow-300 underline">hey@nomad-magazine.com</a>.
+      </p>
+    </div>
+  </div>
+
+  <div class="bg-white py-12 border-t border-gray-100">
+    <div class="mx-auto max-w-3xl px-4 sm:px-6 text-center">
+      <div class="flex flex-col sm:flex-row gap-4 justify-center mb-8">
+        <a
+          href="/nomad_directory/"
+          class="inline-flex items-center justify-center rounded-lg bg-yellow-400 px-6 py-3 text-base font-bold text-black transition-colors hover:bg-yellow-500"
+        >
+          Back to Nomad Directory
+        </a>
+        <a
+          href="/"
+          class="inline-flex items-center justify-center rounded-lg border-2 border-gray-300 px-6 py-3 text-base font-bold text-gray-900 transition-colors hover:border-gray-400 hover:bg-gray-50"
+        >
+          Homepage
+        </a>
+      </div>
+      <p class="text-sm text-gray-500">
+        Optional:
+        <a href="/nomad-directory-boost-options/" class="text-gray-700 hover:text-gray-900 underline">
+          explore visibility upgrades
+        </a>
+        once your listing is live.
+      </p>
+    </div>
+  </div>
+</Layout>

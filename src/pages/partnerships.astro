@@ -4,6 +4,9 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import CheckIcon from '~icons/ic/baseline-check'
 import ArrowRightIcon from '~icons/ic/baseline-arrow-forward'
+import { directoryJoinFormUrl } from '~/const/directoryJoinForm'
+
+const directoryJoinForm = directoryJoinFormUrl(Astro.site)
 
 const seo: SEOProps = {
   title: 'Partner with Nomad Magazine - B2B Partnership Opportunities',
@@ -42,7 +45,7 @@ const partnershipTiers = [
       'Newsletter note contribution opportunity'
     ],
     cta: 'Join Directory',
-    ctaUrl: 'https://form.smartsuite.com/s4tmc086/8sFlvrVlDC',
+    ctaUrl: directoryJoinForm,
     popular: true,
     bgColor: 'bg-linear-to-br from-gray-900/50 to-gray-800/50',
     borderColor: 'border-gray-700'
@@ -311,7 +314,7 @@ const whyPartnerReasons = [
         
         <div class="flex flex-col gap-4 sm:flex-row sm:justify-center">
           <a
-            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC"
+            href={directoryJoinForm}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Submit your project to the Nomad Directory"

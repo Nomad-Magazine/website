@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import CheckIcon from '~icons/ic/baseline-check'
 import ArrowRightIcon from '~icons/ic/baseline-arrow-forward'
+import { directoryJoinFormUrl } from '~/const/directoryJoinForm'
 
 const seo: SEOProps = {
   title: 'Join the Nomad Ecosystem - Automatic Partnership with Nomad Magazine',
@@ -115,7 +116,7 @@ const seo: SEOProps = {
             </div>
             
             <a
-              href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC"
+              href={directoryJoinFormUrl(Astro.site)}
               target="_blank"
               rel="noopener noreferrer"
               class="w-full inline-block bg-green-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-green-400 transition-all hover:scale-105 mt-auto"
@@ -246,7 +247,7 @@ const seo: SEOProps = {
         
         <div class="flex flex-col sm:flex-row gap-6 justify-center">
           <a
-            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC"
+            href={directoryJoinFormUrl(Astro.site)}
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center justify-center gap-3 bg-yellow-400 text-black px-10 py-5 rounded-full text-xl font-bold hover:bg-yellow-300 transition-all hover:scale-105"
