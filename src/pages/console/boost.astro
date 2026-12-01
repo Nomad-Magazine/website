@@ -26,27 +26,21 @@ const formatDate = (value: string) =>
 ---
 
 <ConsoleLayout title="Boost" currentPage="boost">
-  <p class="eyebrow">Sponsored spotlight</p>
-  <h2>Get guaranteed directory visibility.</h2>
-  <p class="muted">
-    Sponsored listings appear in the Spotlight row on the main directory and on matching category and country pages,
-    clearly labelled <strong>SPONSORED</strong> for EU ad transparency. Up to two sponsored cards show per row;
-    eligible listings still need a website screenshot to appear.
+  <h2>Boost your listing</h2>
+  <p class="muted boost-intro">
+    Get a clear <strong>SPONSORED</strong> label and priority placement in the directory Spotlight row and on the homepage directory strip.
+    Up to two sponsored cards show per row; eligible listings still need a website screenshot to appear.
   </p>
 
   <section class="panel boost-pricing" aria-label="Sponsorship pricing">
-    <div class="boost-price-grid">
-      <div>
-        <p class="muted">Monthly</p>
-        <p class="boost-price"><span>€19</span> / month</p>
-      </div>
-      <div>
-        <p class="muted">Yearly</p>
-        <p class="boost-price"><span>€190</span> / year</p>
-        <p class="boost-save muted">Save 2 months</p>
-      </div>
+    <p class="boost-pricing-label muted">Sponsored listing</p>
+    <div class="boost-price-showcase">
+      <p class="boost-price boost-price-month" data-active="true"><span>€19</span> / month</p>
+      <p class="boost-price-or muted">or</p>
+      <p class="boost-price boost-price-year" data-active="false"><span>€190</span> / year</p>
     </div>
-    <p class="muted">Secure subscription checkout via Stripe. Cancel or change billing any time from here.</p>
+    <p class="boost-save muted">2 months free on yearly billing</p>
+    <p class="muted">Secure Stripe checkout. Cancel anytime; sponsorship stays active through the end of the paid period.</p>
   </section>
 
   {error && <p role="alert" class="notice error">{error}</p>}
@@ -61,7 +55,7 @@ const formatDate = (value: string) =>
     <section class="panel">
       <h3>Publish a listing first</h3>
       <p class="muted">Sponsorship is available for approved, live listings you own.</p>
-      <a href="/console/directory-submission/?new=1" class="button">Add a listing</a>
+      <a href="/console/directory-submission/?new=1" class="button boost-checkout-primary">Add a listing</a>
     </section>
   )}
 
@@ -93,8 +87,8 @@ const formatDate = (value: string) =>
                   <button type="button" class="boost-plan-option" data-plan="monthly" aria-pressed="true">Monthly</button>
                   <button type="button" class="boost-plan-option" data-plan="yearly" aria-pressed="false">Yearly</button>
                 </div>
-                <button type="button" class="button boost-checkout" data-listing-id={listing.id}>
-                  Sponsor {title}
+                <button type="button" class="button boost-checkout boost-checkout-primary" data-listing-id={listing.id}>
+                  Continue to checkout
                 </button>
               </>
             )}
