@@ -1,20 +1,57 @@
 /** Build Supabase `directory_legacy_claims` rows from raw SmartSuite records (includes private contact field). */
 
 /**
+ * @param {Record<string, unknown>} record
+ * @returns {string | undefined}
+ */
+function contactEmail(record) {
+  const contacts = record.sd6842e687
+  const email = (Array.isArray(contacts) ? contacts : [contacts]).find(
+    (value) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+  )
+  return email?.trim().toLowerCase()
+}
+
+/**
+ * @param {Record<string, unknown>} record
+ * @returns {'unpublished' | 'no_valid_email' | 'claimable'}
+ */
+export function claimRowStatus(record) {
+  // Unpublished listings are not offered as legacy claims.
+  if (!record.sf4ad525dd) return 'unpublished'
+  if (!record.id || !record.title || !contactEmail(record)) return 'no_valid_email'
+  return 'claimable'
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} records
+ * @returns {{ total: number, skippedUnpublished: number, skippedNoValidEmail: number, claimable: number }}
+ */
+export function countClaimRowStatuses(records) {
+  let skippedUnpublished = 0
+  let skippedNoValidEmail = 0
+  let claimable = 0
+  for (const record of records) {
+    const status = claimRowStatus(record)
+    if (status === 'unpublished') skippedUnpublished += 1
+    else if (status === 'no_valid_email') skippedNoValidEmail += 1
+    else claimable += 1
+  }
+  return { total: records.length, skippedUnpublished, skippedNoValidEmail, claimable }
+}
+
+/**
  * @param {Array<Record<string, unknown>>} records
  * @param {Set<string>} logos filenames like `{id}.webp`
  */
 export function buildClaimRows(records, logos) {
   return records.flatMap((record) => {
-    const contacts = record.sd6842e687
-    const email = (Array.isArray(contacts) ? contacts : [contacts]).find(
-      (value) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
-    )
-    if (!record.id || !record.title || !email) return []
+    if (claimRowStatus(record) !== 'claimable') return []
+    const email = contactEmail(record)
     return [
       {
         legacy_id: String(record.id),
-        contact_email: email.trim().toLowerCase(),
+        contact_email: email,
         published: !!record.sf4ad525dd,
         payload: {
           title: record.title,

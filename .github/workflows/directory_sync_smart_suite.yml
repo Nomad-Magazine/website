@@ -60,3 +60,28 @@ jobs:
             git diff --cached --quiet || git commit -m "chore: update nomad directory cache [ci skip]"
           fi
           git push
+      - name: Upsert published directory claims
+        continue-on-error: true
+        env:
+          SMART_SUITE_APIKEY: ${{ secrets.SMART_SUITE_APIKEY }}
+          SMART_SUITE_ACCOUNT_ID: ${{ secrets.SMART_SUITE_ACCOUNT_ID }}
+          SMART_SUITE_TABLE_ID_COMPANY: ${{ secrets.SMART_SUITE_TABLE_ID_COMPANY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RECORD_ID: ${{ github.event.client_payload.record_id }}
+        run: |
+          missing=()
+          [ -z "$SUPABASE_URL" ] && missing+=("SUPABASE_URL")
+          [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] && missing+=("SUPABASE_SERVICE_ROLE_KEY")
+          [ -z "$SMART_SUITE_APIKEY" ] && missing+=("SMART_SUITE_APIKEY")
+          [ -z "$SMART_SUITE_ACCOUNT_ID" ] && missing+=("SMART_SUITE_ACCOUNT_ID")
+          [ -z "$SMART_SUITE_TABLE_ID_COMPANY" ] && missing+=("SMART_SUITE_TABLE_ID_COMPANY")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "Skipping claim upsert; missing GitHub Actions secrets: ${missing[*]}"
+            exit 0
+          fi
+          args=(--fetch --apply)
+          if [ -n "$RECORD_ID" ]; then
+            args+=(--record "$RECORD_ID")
+          fi
+          node scripts/import-directory-claims.mjs "${args[@]}"
