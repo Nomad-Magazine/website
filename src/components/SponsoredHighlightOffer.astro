@@ -1,5 +1,6 @@
 ---
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
+import SponsoredHighlightPlacementPreviews from '~/components/SponsoredHighlightPlacementPreviews.astro'
 import { SPONSORED_HIGHLIGHT_OFFER } from '~/const/sponsoredHighlightOffer'
 
 interface Props {
@@ -56,7 +57,8 @@ const showAnnual = Boolean(annual.checkoutUrl)
       >
         {description}
       </p>
-      <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mb-6">
+      <SponsoredHighlightPlacementPreviews promo />
+      <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mb-6 mt-4">
         <div class="text-3xl font-bold text-yellow-400">
           {monthly.priceDisplay}
           <span class="text-sm font-normal text-gray-300">{monthly.periodLabel}</span>
@@ -116,6 +118,8 @@ const showAnnual = Boolean(annual.checkoutUrl)
         {name}
       </h3>
       <p class:list={['mt-2 text-sm leading-relaxed', theme === 'dark' ? 'text-gray-400' : 'text-gray-600']}>{description}</p>
+
+      <SponsoredHighlightPlacementPreviews dark={theme === 'dark'} />
 
       <div class="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
