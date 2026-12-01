@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import CheckIcon from '~icons/ic/baseline-check'
 import ArrowRightIcon from '~icons/ic/baseline-arrow-forward'
+import SponsoredHighlightOffer from '~/components/SponsoredHighlightOffer.astro'
 
 const seo: SEOProps = {
   title: 'Join the Nomad Ecosystem - Automatic Partnership with Nomad Magazine',
@@ -115,7 +116,7 @@ const seo: SEOProps = {
             </div>
             
             <a
-              href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad_directory%2Fthank-you%2F"
+              href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad-directory-confirmation%2F"
               target="_blank"
               rel="noopener noreferrer"
               class="w-full inline-block bg-green-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-green-400 transition-all hover:scale-105 mt-auto"
@@ -123,48 +124,7 @@ const seo: SEOProps = {
               Submit to Directory
             </a>
           </div>
-          <!-- Support the Magazine -->
-          <div class="bg-linear-to-br from-yellow-500/20 to-orange-500/20 rounded-2xl p-8 border border-yellow-500/30 text-center h-full flex flex-col">
-            <div class="text-4xl mb-4">🤝</div>
-            <h3 class="text-2xl font-bold mb-4">Support the Magazine</h3>
-            <div class="text-4xl font-bold text-yellow-400 mb-6">€10<span class="text-sm text-gray-300">/month</span></div>
-            <p class="text-gray-300 mb-8">
-              Get your listing featured on top of the directory page
-            </p>
-            
-            <div class="space-y-3 mb-8 text-left grow">
-              <div class="flex items-center">
-                <CheckIcon class="mr-3 h-5 w-5 shrink-0 text-yellow-400" />
-                <span class="text-gray-300">♥ Supporter badge on listing</span>
-              </div>
-              <div class="flex items-center">
-                <CheckIcon class="mr-3 h-5 w-5 shrink-0 text-yellow-400" />
-                <span class="text-gray-300">Listing on top of the page</span>
-              </div>
-              <div class="flex items-center">
-                <CheckIcon class="mr-3 h-5 w-5 shrink-0 text-yellow-400" />
-                <span class="text-gray-300">Listing on a Home page</span>
-              </div>
-              <div class="flex items-center">
-                <CheckIcon class="mr-3 h-5 w-5 shrink-0 text-yellow-400" />
-                <span class="text-gray-300">Support indie media</span>
-              </div>
-              <div class="flex items-center">
-                <CheckIcon class="mr-3 h-5 w-5 shrink-0 text-yellow-400" />
-                <span class="text-gray-300">Good karma ✨</span>
-              </div>
-            </div>
-            
-            <a
-              href="https://pay.nomad-magazine.com/b/fZubJ17Mh7zBbkG9G18bS0c"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Become a magazine supporter - opens payment page"
-              class="w-full inline-block bg-yellow-500 text-black px-6 py-3 rounded-lg font-bold hover:bg-yellow-400 transition-all hover:scale-105 mt-auto"
-            >
-              Become Supporter
-            </a>
-          </div>
+          <SponsoredHighlightOffer variant="promo-card" promoStyle="partners" />
 
           <!-- Print + Digital -->
           <div class="bg-linear-to-br from-indigo-500/20 to-purple-500/20 rounded-2xl p-8 border border-indigo-500/30 text-center relative h-full flex flex-col">
@@ -246,7 +206,7 @@ const seo: SEOProps = {
         
         <div class="flex flex-col sm:flex-row gap-6 justify-center">
           <a
-            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad_directory%2Fthank-you%2F"
+            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad-directory-confirmation%2F"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center justify-center gap-3 bg-yellow-400 text-black px-10 py-5 rounded-full text-xl font-bold hover:bg-yellow-300 transition-all hover:scale-105"

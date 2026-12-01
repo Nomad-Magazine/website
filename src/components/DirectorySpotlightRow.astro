@@ -4,6 +4,7 @@ import {
   SPOTLIGHT_SCROLL_STRIP_MAX,
   type SpotlightListing,
 } from '~/utils/directory-spotlight'
+import SponsoredHighlightOffer from '~/components/SponsoredHighlightOffer.astro'
 
 interface Props {
   listings: SpotlightListing[]
@@ -42,11 +43,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
         <p class="text-xs font-semibold uppercase tracking-[0.14em] text-yellow-400">Featured</p>
         <h2 id="directory-spotlight-heading" class="text-xl font-bold text-white md:text-2xl">Spotlight on the directory</h2>
       </div>
-      <a
-        href="/console/boost/"
-        class="text-sm text-gray-400 underline-offset-2 transition-colors hover:text-yellow-400 focus-visible:rounded focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none">
-        Get featured
-      </a>
+      <SponsoredHighlightOffer variant="link" theme="dark" linkLabel="Sponsored Highlight" />
     </div>
   )}
 
