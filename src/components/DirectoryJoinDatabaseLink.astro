@@ -1,0 +1,25 @@
+---
+import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
+import { directoryJoinFormUrl } from '~/const/directoryJoinForm'
+
+interface Props {
+  class?: string
+  showIcon?: boolean
+  label?: string
+  href?: string
+}
+
+const {
+  class: className = 'inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition-all duration-200',
+  showIcon = true,
+  label = 'Join the Database',
+  href: hrefOverride,
+} = Astro.props
+
+const href = hrefOverride ?? directoryJoinFormUrl(Astro.site)
+---
+
+<a href={href} target="_blank" rel="noopener noreferrer" class={className}>
+  {showIcon && <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />}
+  <slot>{label}</slot>
+</a>

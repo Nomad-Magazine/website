@@ -3,6 +3,7 @@ export const prerender = true;
 
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
+import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
 
 const seo: SEOProps = {
   title: 'Nomad Directory Rights & Perks - Exclusive Benefits for Listed Companies',
@@ -802,15 +803,10 @@ const seo: SEOProps = {
           <h2 class="text-3xl font-bold text-gray-900 mb-4">Not in the Nomad Directory Yet?</h2>
           <p class="text-gray-600 text-lg mb-8">Join the living database of the nomad economy and unlock all these perks.</p>
           
-          <a
-            target="_blank"
-            rel="noopener noreferrer"
-            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A//nomad-magazine.com/nomad-directory-boost-options"
+          <DirectoryJoinDatabaseLink
             class="inline-flex items-center gap-2 bg-black hover:bg-gray-800 border-2 border-yellow-500 px-8 py-4 rounded-lg text-yellow-400 font-bold text-lg transition-all duration-200"
-          >
-            <MaterialSymbolsElectricBolt width="20" height="20" />
-            Join the Nomad Directory
-          </a>
+            label="Join the Nomad Directory"
+          />
           
           <p class="text-gray-500 text-sm mt-6">
             Questions? Contact us at <a href="mailto:lera@nomadgossip.com" class="text-yellow-600 hover:text-yellow-700 font-medium">lera@nomadgossip.com</a>

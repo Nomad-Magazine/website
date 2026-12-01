@@ -9,6 +9,7 @@ import { fetchReportRecords } from '~/utils/smartsuite'
 import { buildSpotlightListings } from '~/utils/directory-spotlight'
 import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
+import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
 
 const [managedRecords, updates] = await Promise.all([
   getPublishedDirectoryRecords().catch(() => null),
@@ -81,14 +82,7 @@ const seo: SEOProps = {
           <span class="flex items-center gap-1.5">built by <span class="text-white font-medium">Nomad Magazine</span></span>
         </div>
         <div class="flex justify-center gap-4 flex-wrap">
-          <a
-            target="_blank"
-            rel="noopener noreferrer"
-            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A//nomad-magazine.com/nomad-directory-boost-options"
-            class="inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition-all duration-200">
-            <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />
-            Join the Database
-          </a>
+          <DirectoryJoinDatabaseLink />
         </div>
       </div>
     </section>
@@ -159,14 +153,10 @@ const seo: SEOProps = {
               </div>
 
               <!-- Join CTA -->
-              <a
-                target="_blank"
-                rel="noopener noreferrer"
-                href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A//nomad-magazine.com/nomad-directory-boost-options"
-                class="flex items-center justify-center gap-2 w-full py-2.5 bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 hover:border-yellow-400/60 rounded-xl text-yellow-400 font-bold text-sm transition-all duration-200">
-                <MaterialSymbolsElectricBolt aria-hidden="true" width="16" height="16" />
-                Join the Database
-              </a>
+              <DirectoryJoinDatabaseLink
+                class="flex items-center justify-center gap-2 w-full py-2.5 bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 hover:border-yellow-400/60 rounded-xl text-yellow-400 font-bold text-sm transition-all duration-200"
+                showIcon={true}
+              />
               <!-- Clear filters -->
               <button id="clear-filters" aria-label="Clear all filters"
                 class="hidden w-full py-2 text-sm text-gray-400 hover:text-white border border-white/10 hover:border-white/30 rounded-lg transition-all">
@@ -261,14 +251,7 @@ const seo: SEOProps = {
               <p class="text-gray-300 mb-6 max-w-xl mx-auto">
                 Join our living database and become part of the definitive intelligence source on the nomad economy.
               </p>
-              <a
-                target="_blank"
-                rel="noopener noreferrer"
-                href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A//nomad-magazine.com/nomad-directory-boost-options"
-                class="inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition-all duration-200">
-                <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />
-                Join the Database
-              </a>
+              <DirectoryJoinDatabaseLink />
             </div>
           </div>
 

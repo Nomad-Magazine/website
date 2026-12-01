@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import CheckIcon from '~icons/ic/baseline-check'
 import ArrowRightIcon from '~icons/ic/baseline-arrow-forward'
+import SponsoredHighlightOffer from '~/components/SponsoredHighlightOffer.astro'
 
 const seo: SEOProps = {
   title: 'Partner with Nomad Magazine - B2B Partnership Opportunities',
@@ -42,7 +43,7 @@ const partnershipTiers = [
       'Newsletter note contribution opportunity'
     ],
     cta: 'Join Directory',
-    ctaUrl: 'https://form.smartsuite.com/s4tmc086/8sFlvrVlDC',
+    ctaUrl: 'https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad-directory-confirmation%2F',
     popular: true,
     bgColor: 'bg-linear-to-br from-gray-900/50 to-gray-800/50',
     borderColor: 'border-gray-700'
@@ -270,6 +271,10 @@ const whyPartnerReasons = [
           ))}
         </div>
 
+        <div class="mt-12 max-w-xl mx-auto">
+          <SponsoredHighlightOffer variant="promo-card" promoStyle="boost" />
+        </div>
+
         <div class="mt-12 text-center">
           <div class="flex flex-col gap-4 sm:flex-row sm:justify-center">
             <a
@@ -311,7 +316,7 @@ const whyPartnerReasons = [
         
         <div class="flex flex-col gap-4 sm:flex-row sm:justify-center">
           <a
-            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC"
+            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad-directory-confirmation%2F"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Submit your project to the Nomad Directory"

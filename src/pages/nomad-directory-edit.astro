@@ -16,6 +16,7 @@ import {
   nomadDirectoryWhiteLogos,
 } from '~/const/nomadDirectoryWhiteLogos'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
+import { directoryJoinFormUrl } from '~/const/directoryJoinForm'
 
 const url = new URL(Astro.request.url)
 const next = directoryReturnTo(url.searchParams.get('next'))
@@ -45,8 +46,7 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-const directorySubmitForm =
-  'https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A//nomad-magazine.com/nomad-directory-boost-options'
+const directorySubmitForm = directoryJoinFormUrl(Astro.site)
 
 const seo: SEOProps = {
   noIndex: true,
