@@ -102,12 +102,16 @@ async function loadRecords() {
 
 async function countExistingMappings(client, legacyIds) {
   if (!legacyIds.length) return 0
-  const { data: existing, error: selectError } = await client
-    .from('directory_legacy_claims')
-    .select('legacy_id')
-    .in('legacy_id', legacyIds)
-  if (selectError) throw new Error(`Claim import preflight failed: ${selectError.message}`)
-  const known = new Set((existing ?? []).map((row) => row.legacy_id))
+  // Chunk the lookup so a full import doesn't exceed URL length limits.
+  const known = new Set()
+  for (let i = 0; i < legacyIds.length; i += 200) {
+    const { data: existing, error: selectError } = await client
+      .from('directory_legacy_claims')
+      .select('legacy_id')
+      .in('legacy_id', legacyIds.slice(i, i + 200))
+    if (selectError) throw new Error(`Claim import preflight failed: ${selectError.message}`)
+    for (const row of existing ?? []) known.add(row.legacy_id)
+  }
   return legacyIds.filter((id) => known.has(id)).length
 }
 
