@@ -11,9 +11,9 @@ created_at: 2026-11-30T12:00:00.000Z
 updated_at: 2026-11-30T12:00:00.000Z
 pubDate: 2026-11-30T12:00:00.000Z
 heroImage: /images/backpack-spine-hero.webp
-heroImageAlt: Illustrated sticker of a hunched traveler under a huge backpack beside a traveler rolling a small suitcase through an airport
+heroImageAlt: Illustrated sticker of a young traveler bent under a huge backpack beside a traveler rolling a small suitcase through an airport
 head_image: /images/backpack-spine-hero.webp
-head_image_alt: Illustrated sticker of a hunched traveler under a huge backpack beside a traveler rolling a small suitcase through an airport
+head_image_alt: Illustrated sticker of a young traveler bent under a huge backpack beside a traveler rolling a small suitcase through an airport
 keywords: backpack spine pain, rolling luggage, ergonomic travel gear, digital nomad back pain, airport luggage, travel posture, backpack vs suitcase
 tag: Travel, Health, Luggage, Digital Nomad, Lifestyle
 published: true
