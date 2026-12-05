@@ -553,15 +553,15 @@ const seo: SEOProps = {
       <div class="container mx-auto px-4">
         <div class="mx-auto max-w-5xl">
           <nav aria-label="Breadcrumb" class="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-500">
-            <a href="/where-to-work/" class="transition-colors hover:text-yellow-400">Home</a>
+            <a href="/where-to-work/" class="transition-colors hover:text-yellow-700">Home</a>
             <span>/</span>
-            <a href={`/where-to-work/${target.countrySlug}/`} class="transition-colors hover:text-yellow-400">{target.country}</a>
+            <a href={`/where-to-work/${target.countrySlug}/`} class="transition-colors hover:text-yellow-700">{target.country}</a>
             <span>/</span>
             <span class="text-neutral-800">{titleLocation}</span>
           </nav>
 
           <div class="max-w-3xl">
-            <p class="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-yellow-500">Where To Work</p>
+            <p class="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-yellow-700">Where To Work</p>
             <h1 class="text-4xl font-bold leading-tight md:text-6xl">
               {items.length} Best Coworking Spaces in {titleLocation}
             </h1>
@@ -708,18 +708,18 @@ const seo: SEOProps = {
                     <div class="p-7 md:p-9">
                       <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <p class="text-sm text-yellow-500">{space.location}</p>
+                          <p class="text-sm text-yellow-700">{space.location}</p>
                           <h3 class="mt-1 text-2xl font-bold text-neutral-900">{space.name}</h3>
                         </div>
-                        <span class="rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-400">Coworking</span>
+                        <span class="rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">Coworking</span>
                       </div>
-                      <h4 class="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">Our Story</h4>
+                      <h4 class="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">Our Story</h4>
                       <p class="mt-3 whitespace-pre-line text-sm leading-7 text-neutral-600">{space.fullDescription}</p>
                       <div class="mt-6 flex flex-wrap gap-3">
                         {space.websiteUrl && (
                           <a href={space.websiteUrl} target="_blank" rel="noopener noreferrer"
                             aria-label={`${space.name} website (opens in new tab)`}
-                            class="inline-flex items-center rounded-lg border border-yellow-400 bg-yellow-400/10 px-4 py-2 text-sm font-semibold text-yellow-600 transition-colors hover:bg-yellow-400 hover:text-black">
+                            class="inline-flex items-center rounded-lg border border-yellow-400 bg-yellow-400/10 px-4 py-2 text-sm font-semibold text-yellow-800 transition-colors hover:bg-yellow-400 hover:text-black">
                             Visit Website
                           </a>
                         )}
@@ -775,10 +775,10 @@ const seo: SEOProps = {
                     <div class="p-6 md:p-7">
                       <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <p class="text-sm text-yellow-500">{space.location}</p>
+                          <p class="text-sm text-yellow-700">{space.location}</p>
                           <h3 class="mt-1 text-2xl font-bold text-neutral-900">{space.name}</h3>
                         </div>
-                        <span class="rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-400">Coworking</span>
+                        <span class="rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">Coworking</span>
                       </div>
                       {space.shortDescription && (
                         <p class="mt-5 text-base leading-7 text-neutral-700">{space.shortDescription}</p>
@@ -787,7 +787,7 @@ const seo: SEOProps = {
                         {space.websiteUrl && (
                           <a href={space.websiteUrl} target="_blank" rel="noopener noreferrer"
                             aria-label={`${space.name} website (opens in new tab)`}
-                            class="inline-flex items-center rounded-lg border border-yellow-400 bg-yellow-400/10 px-4 py-2 text-sm font-semibold text-yellow-600 transition-colors hover:bg-yellow-400 hover:text-black">
+                            class="inline-flex items-center rounded-lg border border-yellow-400 bg-yellow-400/10 px-4 py-2 text-sm font-semibold text-yellow-800 transition-colors hover:bg-yellow-400 hover:text-black">
                             Visit Website
                           </a>
                         )}

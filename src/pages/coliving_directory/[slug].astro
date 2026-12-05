@@ -162,7 +162,7 @@ const seo: SEOProps = {
     <!-- Hero -->
     <section class="pt-16 pb-10">
       <div class="container mx-auto px-4 text-center">
-        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-gray-500 mb-6">
+        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-gray-400 mb-6">
           <a href="/" class="hover:text-gray-300 transition-colors">Home</a>
           <span>/</span>
           <a href="/coliving_directory/" class="hover:text-gray-300 transition-colors">Coliving Directory</a>
@@ -216,7 +216,7 @@ const seo: SEOProps = {
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                   </svg>
                 </div>
-                <p class="text-xs text-gray-600 mt-1" id="search-count">{count} spaces</p>
+                <p class="text-xs text-gray-400 mt-1" id="search-count">{count} spaces</p>
               </div>
 
               <!-- Continents -->
@@ -229,7 +229,7 @@ const seo: SEOProps = {
                         class={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition ${continent === filterValue ? 'bg-yellow-400 text-black font-semibold' : 'text-gray-300 hover:text-white hover:bg-white/10'}`}
                         aria-current={continent === filterValue ? 'page' : undefined}>
                         <span>{continent}</span>
-                        <span class={`text-xs ${continent === filterValue ? 'opacity-70' : 'text-gray-500'}`}>{cnt}</span>
+                        <span class={`text-xs ${continent === filterValue ? 'opacity-70' : 'text-gray-400'}`}>{cnt}</span>
                       </a>
                     ))}
                   </div>
@@ -246,7 +246,7 @@ const seo: SEOProps = {
                         class={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition ${country === filterValue ? 'bg-yellow-400 text-black font-semibold' : 'text-gray-300 hover:text-white hover:bg-white/10'}`}
                         aria-current={country === filterValue ? 'page' : undefined}>
                         <span>{country}</span>
-                        <span class={`text-xs ${country === filterValue ? 'opacity-70' : 'text-gray-500'}`}>{cnt}</span>
+                        <span class={`text-xs ${country === filterValue ? 'opacity-70' : 'text-gray-400'}`}>{cnt}</span>
                       </a>
                     ))}
                   </div>
