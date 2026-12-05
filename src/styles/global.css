@@ -81,34 +81,13 @@
   line-gap-override: 0%;
 }
 
-/* Custom animations */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Apply animations to components */
-.animate-fade-in-up {
-  animation: fadeInUp 0.8s ease-out;
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.8s ease-out;
+/* Motion tokens: reuse these instead of inventing new curves. */
+@theme static {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: ease;
 }
 
 /* Custom scrollbar */
@@ -129,9 +108,38 @@
   background: #94a3b8;
 }
 
-/* Smooth scrolling */
 html {
-  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Smooth scrolling only for people who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Remove the 300ms double-tap delay and give touch users press feedback. */
+a,
+button,
+[role="button"],
+input[type="submit"],
+input[type="button"],
+label[for],
+summary {
+  touch-action: manipulation;
+}
+
+/* Reduced motion: keep fades, drop movement, loops and long transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Additional styles for Nomad Magazine replica */
@@ -146,7 +154,7 @@ body {
 /* Message animations */
 #success-message,
 #error-message {
-  transition: all 0.3s ease-in-out;
+  transition: opacity 200ms var(--ease-out);
 }
 
 .dot {
