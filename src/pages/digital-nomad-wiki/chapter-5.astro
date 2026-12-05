@@ -36,14 +36,14 @@ const seo: SEOProps = {
 <Layout seo={seo}>
   <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 bg-yellow-400 text-black px-3 py-1 rounded text-sm font-medium z-50">Skip to main content</a>
   <div class="min-h-screen bg-gray-50">
-    <div class="max-w-7xl mx-auto flex">
+    <div class="max-w-7xl mx-auto lg:flex">
       <WikiSidebar currentChapter={5} />
 
       <div id="main-content" class="flex-1 min-w-0">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 py-8 lg:py-12">
 
           <!-- Breadcrumb -->
-          <nav class="flex items-center gap-2 text-xs text-gray-500 mb-8" aria-label="Breadcrumb">
+          <nav class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 mb-8" aria-label="Breadcrumb">
             <a href="/digital-nomad-wiki/" class="hover:text-gray-700">Encyclopedia</a>
             <span aria-hidden="true">›</span>
             <span class="text-gray-700 font-medium">Chapter 5</span>
@@ -297,11 +297,11 @@ const seo: SEOProps = {
 
           <!-- Prev / Next Navigation -->
           <div class="flex items-center justify-between gap-4 mt-16 pt-8 border-t border-gray-200">
-            <a href="/digital-nomad-wiki/chapter-4/" class="flex items-center gap-2 px-4 py-3 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-colors max-w-[48%]">
+            <a href="/digital-nomad-wiki/chapter-4/" class="flex min-w-0 items-center gap-2 px-4 py-3 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-colors max-w-[calc(50%-0.5rem)] [overflow-wrap:anywhere]">
               <svg class="w-4 h-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
               <span><span class="block text-xs text-gray-400">Chapter 4</span><span class="font-medium">The Infrastructure of a Lifestyle</span></span>
             </a>
-            <a href="/digital-nomad-wiki/chapter-6/" class="flex items-center gap-2 px-4 py-3 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-colors max-w-[48%] text-right ml-auto">
+            <a href="/digital-nomad-wiki/chapter-6/" class="flex min-w-0 items-center gap-2 px-4 py-3 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-colors max-w-[calc(50%-0.5rem)] [overflow-wrap:anywhere] text-right ml-auto">
               <span><span class="block text-xs text-gray-400">Chapter 6</span><span class="font-medium">Legal Life and Visas</span></span>
               <svg class="w-4 h-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
             </a>
