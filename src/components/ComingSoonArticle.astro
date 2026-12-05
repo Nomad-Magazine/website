@@ -78,13 +78,13 @@ const { title, author, authorRole, coverImage, category, readTime, excerpt } = A
           <div class="flex flex-col gap-4 sm:flex-row sm:justify-center">
             <a 
               href="/editions/first-edition/"
-              class="rounded-lg bg-yellow-400 px-6 py-3 font-semibold text-black transition-all hover:bg-yellow-300"
+              class="rounded-lg bg-yellow-400 px-6 py-3 font-semibold text-black transition hover:bg-yellow-300"
             >
               Get Full Magazine
             </a>
             <a 
               href="/free-article-what-not-to-do-on-first-date/"
-              class="rounded-lg border border-gray-600 px-6 py-3 font-semibold text-white transition-all hover:bg-gray-800"
+              class="rounded-lg border border-gray-600 px-6 py-3 font-semibold text-white transition hover:bg-gray-800"
             >
               Read Free Sample
             </a>
@@ -99,7 +99,7 @@ const { title, author, authorRole, coverImage, category, readTime, excerpt } = A
     <div class="container mx-auto px-4 text-center">
       <a 
         href="/magazine/edition-1/"
-        class="inline-flex items-center gap-2 rounded-lg bg-yellow-400/10 px-6 py-4 text-yellow-400 transition-all hover:bg-yellow-400/20"
+        class="inline-flex items-center gap-2 rounded-lg bg-yellow-400/10 px-6 py-4 text-yellow-400 transition hover:bg-yellow-400/20"
       >
         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
@@ -116,18 +116,9 @@ const { title, author, authorRole, coverImage, category, readTime, excerpt } = A
     color: #d1d5db;
   }
   
-  /* Glowing effect for coming soon badge */
-  @keyframes glow {
-    0%, 100% { 
-      box-shadow: 0 0 20px rgba(251, 191, 36, 0.3);
-    }
-    50% { 
-      box-shadow: 0 0 30px rgba(251, 191, 36, 0.5);
-    }
-  }
   
   .bg-yellow-400\/20 {
-    animation: glow 3s ease-in-out infinite;
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.4);
   }
 </style>
 
