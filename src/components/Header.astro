@@ -111,19 +111,19 @@ const navLinks = [
       </div>
       <!-- Mobile menu button -->
       <div class="lg:hidden">
-        <button id="mobile-menu-button" type="button" class="text-gray-900 hover:text-yellow-600" aria-label="Open mobile menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-menu-overlay">
+        <button id="mobile-menu-button" type="button" class="-mr-2 flex size-11 items-center justify-center rounded-md text-gray-900 transition-colors hover:text-yellow-600 active:bg-gray-100" aria-label="Open mobile menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-menu-overlay">
           <MenuIcon class="h-8 w-8" aria-hidden="true" />
         </button>
       </div>
     </div>
   </div>
   <!-- Mobile Menu Overlay -->
-  <div role="dialog" aria-modal="true" aria-label="Navigation menu" id="mobile-menu-overlay" class="fixed inset-0 z-50 hidden bg-black text-white overflow-y-auto">
+  <div role="dialog" aria-modal="true" aria-label="Navigation menu" id="mobile-menu-overlay" class="fixed inset-0 z-50 hidden overflow-y-auto overscroll-contain bg-black pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white">
     <div class="flex items-center justify-between p-6 border-b border-gray-800">
       <a href="/" aria-label="Nomad Magazine Home" class="text-4xl font-black tracking-tighter">
         <img decoding="async" loading="lazy" src="/images/nomad-magazine-white-logo.webp" alt="Nomad Magazine" class="h-8" width="430" height="110" />
       </a>
-      <button id="close-menu-button" class="hover:text-yellow-400 transition-colors" aria-label="Close mobile menu">
+      <button id="close-menu-button" type="button" class="-mr-2 flex size-11 items-center justify-center rounded-md transition-colors hover:text-yellow-400 active:bg-white/10" aria-label="Close mobile menu">
         <CloseIcon class="h-8 w-8" aria-hidden="true" />
       </button>
     </div>

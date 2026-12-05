@@ -335,7 +335,7 @@ const seo: SEOProps = {
           </div>
           <a
             href="/nomad_directory/"
-            class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-4 py-2 text-sm font-bold text-black transition-all hover:bg-yellow-300"
+            class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-yellow-300"
             aria-label="View all digital nomad directory entries"
           >
             View All
@@ -350,7 +350,7 @@ const seo: SEOProps = {
         <!-- Regular Directory Entries -->
         <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
           {regularDirectoryEntries.map((entry: any) => (
-            <div class="group relative overflow-hidden rounded-xl border border-white/10 bg-neutral-900/50 transition-all hover:border-yellow-400/50">
+            <div class="group relative overflow-hidden rounded-xl border border-white/10 bg-neutral-900/50 transition hover:border-yellow-400/50">
               <div class="p-5">
                 <div class="flex gap-4">
                   <!-- Logo -->
@@ -397,7 +397,7 @@ const seo: SEOProps = {
                         {entry.isSupporter && (
                           <a
                             href="/support-the-magazine/"
-                            class="inline-flex items-center gap-1 bg-linear-to-r from-red-600 to-red-700 text-white px-2 py-0.5 rounded-full text-xs font-bold hover:from-red-700 hover:to-red-800 transition-all duration-200"
+                            class="inline-flex items-center gap-1 bg-linear-to-r from-red-600 to-red-700 text-white px-2 py-0.5 rounded-full text-xs font-bold hover:from-red-700 hover:to-red-800 transition duration-200"
                             title="Monthly Supporter"
                             aria-label="Monthly Supporter - Learn how to support the magazine"
                           >
@@ -434,7 +434,7 @@ const seo: SEOProps = {
         <div class="mt-12 text-center">
           <a
             href="/nomad_directory/"
-            class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-6 py-3 text-sm font-bold text-black transition-all hover:bg-yellow-300 hover:scale-105"
+            class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-6 py-3 text-sm font-bold text-black transition hover:bg-yellow-300 hover:scale-105"
             aria-label="Browse the full digital nomad directory"
           >
             Browse Full Digital Nomad Directory
@@ -540,7 +540,7 @@ const seo: SEOProps = {
 
         <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
           {latestPosts.map((post, index) => (
-            <article class={`group relative overflow-hidden rounded-2xl transition-all hover:scale-105 ${
+            <article class={`group relative overflow-hidden rounded-2xl transition hover:scale-105 ${
               index === 0
                 ? 'bg-linear-to-br from-yellow-500/20 to-orange-500/20 hover:from-yellow-500/30 hover:to-orange-500/30'
                 : 'bg-neutral-900/50 hover:bg-neutral-900/80'
@@ -585,7 +585,7 @@ const seo: SEOProps = {
         <div class="mt-12 text-center">
           <a
             href="/articles/"
-            class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-6 py-3 text-sm font-bold text-black transition-all hover:bg-yellow-300 hover:scale-105"
+            class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-6 py-3 text-sm font-bold text-black transition hover:bg-yellow-300 hover:scale-105"
             aria-label="Read more digital nomad and remote work articles"
           >
             Read More Digital Nomad Articles
@@ -609,7 +609,7 @@ const seo: SEOProps = {
             href="https://www.youtube.com/@Nomad-Magazine"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition-all hover:bg-red-700"
+            class="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700"
             aria-label="Subscribe to Nomad Magazine on YouTube (opens in new tab)"
           >
             <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -621,7 +621,7 @@ const seo: SEOProps = {
 
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {youtubeVideos.map((video) => (
-            <div class="group relative overflow-hidden rounded-2xl bg-neutral-900/50 transition-all hover:bg-neutral-900/80 hover:scale-105">
+            <div class="group relative overflow-hidden rounded-2xl bg-neutral-900/50 transition hover:bg-neutral-900/80 hover:scale-105">
               <div class="relative">
                 <img
                   src={video.thumbnail}
@@ -634,7 +634,7 @@ const seo: SEOProps = {
                   {video.duration}
                 </div>
                 <div class="absolute inset-0 flex items-center justify-center">
-                  <div class="rounded-full bg-red-600 p-4 transition-all group-hover:bg-red-700 group-hover:scale-110">
+                  <div class="rounded-full bg-red-600 p-4 transition group-hover:bg-red-700 group-hover:scale-110">
                     <svg class="h-8 w-8 text-white" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M8 5v14l11-7z"/>
                     </svg>
@@ -744,7 +744,7 @@ const seo: SEOProps = {
         <div class="mt-12 text-center">
           <a
             href="/distribution-list/"
-            class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-6 py-3 text-sm font-bold text-black transition-all hover:bg-yellow-300 hover:scale-105"
+            class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-6 py-3 text-sm font-bold text-black transition hover:bg-yellow-300 hover:scale-105"
             aria-label="View full distribution list and locations"
           >
             View All Locations
@@ -781,27 +781,31 @@ const seo: SEOProps = {
   </div>
 
   <!-- Sticky Magazine CTA -->
-  <div id="sticky-cta" class="fixed bottom-4 right-4 z-50 hidden">
+  <div id="sticky-cta" class="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 z-50 hidden sm:left-auto">
     <div class="bg-black border-2 border-yellow-400 rounded-lg p-4 shadow-2xl max-w-sm">
       <div class="flex items-center gap-3">
         <img
           src="/images/edition-004-cover.webp"
           alt="Nomad Magazine Edition Four"
-          class="w-16 h-20 object-cover rounded"
+          class="w-16 h-20 shrink-0 object-cover rounded"
+          width="64"
+          height="80"
+          loading="lazy"
+          decoding="async"
         />
         <div class="flex-1">
           <h3 class="text-white font-bold text-sm">Edition #4 Now Available</h3>
           <p class="text-gray-300 text-xs mb-2">128 pages · all editions free as PDF</p>
           <a
             href="/editions/fourth-edition/"
-            class="inline-block bg-yellow-400 text-black text-xs font-bold px-3 py-1.5 rounded hover:bg-yellow-300 transition-colors"
+            class="inline-block bg-yellow-400 text-black text-xs font-bold px-3 py-2 rounded hover:bg-yellow-300 active:bg-yellow-500 transition-colors"
           >
             View Edition
           </a>
         </div>
         <button
           onclick="document.getElementById('sticky-cta').style.display = 'none'"
-          class="text-gray-400 hover:text-white text-xl leading-none"
+          class="-m-2 flex size-11 shrink-0 items-center justify-center text-xl leading-none text-gray-400 transition-colors hover:text-white active:text-white"
           aria-label="Close sticky call-to-action"
         >
           ×
@@ -813,13 +817,8 @@ const seo: SEOProps = {
 </Layout>
 
 <style>
-@keyframes glow {
-  0% { box-shadow: 0 0 0 0 #fde047; }
-  50% { box-shadow: 0 0 16px 4px #fde047; }
-  100% { box-shadow: 0 0 0 0 #fde047; }
-}
 .glow-animate {
-  animation: glow 1.5s infinite;
+  box-shadow: 0 0 12px 2px rgb(253 224 71 / 0.55);
 }
 .line-clamp-2 {
   display: -webkit-box;
@@ -837,17 +836,15 @@ const seo: SEOProps = {
 
 <script>
   // Show sticky CTA after scrolling past hero section
-  window.addEventListener('scroll', function() {
-    const stickyCTA = document.getElementById('sticky-cta');
-    const scrollPosition = window.scrollY;
-    const windowHeight = window.innerHeight;
-
-    if (scrollPosition > windowHeight * 0.8) {
-      stickyCTA?.classList.remove('hidden');
-    } else {
-      stickyCTA?.classList.add('hidden');
-    }
-  });
+  const stickyCTA = document.getElementById('sticky-cta');
+  let ctaFrame = 0;
+  window.addEventListener('scroll', () => {
+    if (ctaFrame) return;
+    ctaFrame = requestAnimationFrame(() => {
+      ctaFrame = 0;
+      stickyCTA?.classList.toggle('hidden', window.scrollY <= window.innerHeight * 0.8);
+    });
+  }, { passive: true });
 
 </script>
 
@@ -947,7 +944,9 @@ const seo: SEOProps = {
     font-size: 14px;
     border: none;
     cursor: pointer;
-    transition: all 0.2s;
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
     white-space: nowrap;
     flex-shrink: 0;
   }
