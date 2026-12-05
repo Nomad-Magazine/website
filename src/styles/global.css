@@ -160,3 +160,20 @@ body {
 .dot {
   @apply h-16 w-16 rounded-full bg-white;
 }
+
+/* Wide tables in articles scroll inside their own box instead of widening the page on phones. */
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.prose :where(code):not(:where(pre *)) {
+  overflow-wrap: anywhere;
+}
+
+/* Long URLs and words in article text wrap instead of widening the page. */
+.prose :where(p, li, blockquote, h1, h2, h3, h4, figcaption) {
+  overflow-wrap: anywhere;
+}

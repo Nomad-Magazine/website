@@ -284,7 +284,7 @@ const getCategoryColor = (category: string) => {
         <div class="space-y-4 mb-6">
           {directoryListings.map((listing) => (
             <div class="border border-gray-200 rounded-2xl p-5 hover:border-orange-500 hover:shadow-lg transition duration-200 bg-white">
-              <div class="flex gap-4">
+              <div class="flex flex-col gap-4 sm:flex-row">
                 <div class="shrink-0">
                   <div class={`w-16 h-16 rounded-xl flex items-center justify-center overflow-hidden p-1 ${
                     listing.name?.toLowerCase().includes('imaginethat') || 
@@ -314,7 +314,7 @@ const getCategoryColor = (category: string) => {
                     )}
                   </div>
                 </div>
-                <div class="flex-1">
+                <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2 mb-1">
                     <h4 class="text-lg font-bold text-gray-900">{listing.name}</h4>
                     <span class={`px-2 py-1 rounded-full text-xs font-semibold uppercase tracking-wide ${getCategoryColor(listing.category)}`}>

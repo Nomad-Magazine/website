@@ -146,8 +146,7 @@ const seoProps = {
         background: white;
         border-radius: 16px;
         padding: 2rem;
-        max-width: 90%;
-        width: 480px;
+        width: min(480px, calc(100% - 2rem));
         text-align: center;
         position: relative;
         transform: translateY(8px) scale(0.97);
@@ -242,7 +241,6 @@ const seoProps = {
 
       @media (max-width: 640px) {
         .subscription-popup-content {
-          margin: 1rem;
           padding: 1.5rem;
         }
 
