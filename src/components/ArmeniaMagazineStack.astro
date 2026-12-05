@@ -10,9 +10,9 @@ const shouldShowBadge = showLatestBadge ?? true
 
 <div class={`relative armenia-magazine-stack-container ${className}`}>
   <!-- Magazine Stack Effect with 4 covers -->
-  <div class="relative transform transition-all duration-700">
+  <div class="relative transform transition duration-700">
     <!-- Fourth magazine (back) - First Edition -->
-    <div class="magazine-back absolute transition-all duration-500 ease-out block overflow-hidden group">
+    <div class="magazine-back absolute transition duration-500 ease-out block overflow-hidden group">
       <img
         src="/images/first-edition-cover-hd.webp"
         alt="Nomad Magazine First Edition"
@@ -22,7 +22,7 @@ const shouldShowBadge = showLatestBadge ?? true
     </div>
 
     <!-- Third magazine (back-middle) - Second Edition -->
-    <div class="magazine-back-middle absolute transition-all duration-500 ease-out block overflow-hidden group">
+    <div class="magazine-back-middle absolute transition duration-500 ease-out block overflow-hidden group">
       <img
         src="/images/edition-002-cover.webp"
         alt="Nomad Magazine Second Edition"
@@ -32,7 +32,7 @@ const shouldShowBadge = showLatestBadge ?? true
     </div>
 
     <!-- Second magazine (middle) - Third Edition -->
-    <div class="magazine-middle absolute transition-all duration-500 ease-out block overflow-hidden group">
+    <div class="magazine-middle absolute transition duration-500 ease-out block overflow-hidden group">
       <img
         src="/images/third-edition-cover-hd.webp"
         alt="Nomad Magazine Third Edition"
@@ -42,7 +42,7 @@ const shouldShowBadge = showLatestBadge ?? true
     </div>
 
     <!-- First magazine (front) - Armenia -->
-    <div class="magazine-front relative block transition-all duration-500 ease-out overflow-hidden group">
+    <div class="magazine-front relative block transition duration-500 ease-out overflow-hidden group">
       <img
         src="/images/Armenia-cover-preview.webp"
         alt="Armenia Magazine Cover"
@@ -59,7 +59,7 @@ const shouldShowBadge = showLatestBadge ?? true
 
   <!-- Interactive hint -->
   <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 opacity-70 hover-hint pointer-events-none">
-    <div class="flex items-center gap-2 text-xs text-gray-400 animate-pulse">
+    <div class="flex items-center gap-2 text-xs text-gray-400">
       <!-- Mouse cursor icon -->
       <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
         <path d="M13.64 21.97c-.16 0-.3-.07-.4-.19l-4.14-4.86c-.27-.32-.23-.8.09-1.07.32-.27.8-.23 1.07.09l3.5 4.11 2.3-9.33-7.24 6.12c-.32.27-.8.23-1.07-.09-.27-.32-.23-.8.09-1.07L15.58 9c.23-.19.57-.22.82-.07.25.15.36.44.28.72L13.11 21.4c-.06.25-.25.44-.5.56-.05.01-.11.01-.17.01z"/>

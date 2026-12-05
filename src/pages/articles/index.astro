@@ -473,7 +473,7 @@ const seo: SEOProps = {
         <!-- Featured Layout: One Big Article -->
         <div class="mb-8">
           {featuredStoriesHero && (
-            <article class="group relative overflow-hidden rounded-2xl border border-neutral-700/50 bg-neutral-900/30 transition-all hover:border-neutral-600 hover:bg-neutral-900/60">
+            <article class="group relative overflow-hidden rounded-2xl border border-neutral-700/50 bg-neutral-900/30 transition hover:border-neutral-600 hover:bg-neutral-900/60">
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div class="relative">
                   {featuredStoriesHero && (
@@ -525,7 +525,7 @@ const seo: SEOProps = {
                     <span class="text-sm text-neutral-400 font-medium group-hover:text-yellow-400 transition-colors">
                       Read More
                     </span>
-                    <svg class="h-4 w-4 text-neutral-400 group-hover:text-yellow-400 transition-all group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg class="h-4 w-4 text-neutral-400 group-hover:text-yellow-400 transition group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
                     </svg>
                   </div>
@@ -538,7 +538,7 @@ const seo: SEOProps = {
         <!-- Three Smaller Articles in a Row -->
         <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
           {featuredStoriesRow.map((post) => (
-            <article class="group relative overflow-hidden rounded-2xl border border-neutral-700/50 bg-neutral-900/30 transition-all hover:border-neutral-600 hover:bg-neutral-900/60">
+            <article class="group relative overflow-hidden rounded-2xl border border-neutral-700/50 bg-neutral-900/30 transition hover:border-neutral-600 hover:bg-neutral-900/60">
               <div class="relative">
                 {post.data.heroImage && (
                   <div class="aspect-video overflow-hidden">
@@ -588,7 +588,7 @@ const seo: SEOProps = {
                   <span class="text-sm text-neutral-400 font-medium group-hover:text-yellow-400 transition-colors">
                     Read More
                   </span>
-                  <svg class="h-4 w-4 text-neutral-400 group-hover:text-yellow-400 transition-all group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <svg class="h-4 w-4 text-neutral-400 group-hover:text-yellow-400 transition group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
                   </svg>
                 </div>
@@ -611,7 +611,7 @@ const seo: SEOProps = {
           <div id="archive-grid" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {archivePosts.map((post, index) => (
               <article 
-                class={`archive-post group relative overflow-hidden rounded-xl border border-neutral-800/50 bg-neutral-900/20 transition-all hover:border-neutral-700 hover:bg-neutral-900/40 ${index >= 8 ? 'hidden' : ''}`}
+                class={`archive-post group relative overflow-hidden rounded-xl border border-neutral-800/50 bg-neutral-900/20 transition hover:border-neutral-700 hover:bg-neutral-900/40 ${index >= 8 ? 'hidden' : ''}`}
                 data-index={index}
               >
                 <div class="relative">
@@ -668,7 +668,7 @@ const seo: SEOProps = {
               <button
                 id="load-more-btn"
                 aria-label="Load more articles from the archive"
-                class="inline-flex items-center gap-2 rounded-lg bg-neutral-700 px-6 py-3 text-sm font-medium text-white transition-all hover:bg-neutral-600 focus:outline-none focus:ring-2 focus:ring-yellow-400/20"
+                class="inline-flex items-center gap-2 rounded-lg bg-neutral-700 px-6 py-3 text-sm font-medium text-white transition hover:bg-neutral-600 focus:outline-none focus:ring-2 focus:ring-yellow-400/20"
               >
                 Load More Articles
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

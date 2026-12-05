@@ -28,7 +28,7 @@ const returnTo = `${Astro.url.pathname}${Astro.url.search}#listing-${id}`
       </div>
       <form data-vote-email-form class="space-y-2" aria-label="Confirm email to continue voting">
         <input name="email" type="email" inputmode="email" autocomplete="email" required
-          class="w-full rounded-lg border border-white/20 bg-gray-900 px-3 py-2 text-sm text-white focus-visible:ring-2 focus-visible:ring-yellow-400"
+          class="w-full rounded-lg border border-white/20 bg-gray-900 px-3 py-2 text-base sm:text-sm text-white focus-visible:ring-2 focus-visible:ring-yellow-400"
           aria-label="Email address" placeholder="you@example.com" />
         <p class="text-xs text-gray-400">We only use this to verify your votes. No newsletters.</p>
         <button type="submit" class="w-full rounded-lg bg-yellow-400 px-3 py-2 text-sm font-semibold text-black hover:bg-yellow-300 focus-visible:ring-2 focus-visible:ring-yellow-400">

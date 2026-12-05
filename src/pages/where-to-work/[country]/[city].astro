@@ -662,7 +662,7 @@ const seo: SEOProps = {
                         <button type="button" class="relative min-h-72 flex-1 cursor-zoom-in overflow-hidden bg-neutral-100 lg:min-h-0"
                           data-open-gallery data-name={space.name} data-images={JSON.stringify(space.images)} data-index={0}
                           aria-label={`View photo of ${space.name} (opens gallery)`}>
-                          <img src={space.images[0]} alt={`${space.name} coworking`} class="h-full w-full object-cover transition-transform duration-500 hover:scale-105" loading="eager" />
+                          <img src={space.images[0]} alt={`${space.name} coworking`} class="h-full w-full object-cover transition-transform duration-300 ease-out hover:scale-105" loading="eager" />
                         </button>
                       )}
                       {space.images.length === 2 && (
@@ -670,12 +670,12 @@ const seo: SEOProps = {
                           <button type="button" class="relative min-h-36 flex-1 cursor-zoom-in overflow-hidden bg-neutral-100 lg:min-h-0"
                             data-open-gallery data-name={space.name} data-images={JSON.stringify(space.images)} data-index={0}
                             aria-label={`View photo 1 of ${space.name} (opens gallery)`}>
-                            <img src={space.images[0]} alt={`${space.name} coworking — photo 1`} class="h-full w-full object-cover transition-transform duration-500 hover:scale-105" loading="eager" />
+                            <img src={space.images[0]} alt={`${space.name} coworking — photo 1`} class="h-full w-full object-cover transition-transform duration-300 ease-out hover:scale-105" loading="eager" />
                           </button>
                           <button type="button" class="relative min-h-36 flex-1 cursor-zoom-in overflow-hidden bg-neutral-100 lg:min-h-0"
                             data-open-gallery data-name={space.name} data-images={JSON.stringify(space.images)} data-index={1}
                             aria-label={`View photo 2 of ${space.name} (opens gallery)`}>
-                            <img src={space.images[1]} alt={`${space.name} coworking — photo 2`} class="h-full w-full object-cover transition-transform duration-500 hover:scale-105" loading="lazy" />
+                            <img src={space.images[1]} alt={`${space.name} coworking — photo 2`} class="h-full w-full object-cover transition-transform duration-300 ease-out hover:scale-105" loading="lazy" />
                           </button>
                         </>
                       )}
@@ -684,17 +684,17 @@ const seo: SEOProps = {
                           <button type="button" class="relative min-h-24 flex-1 cursor-zoom-in overflow-hidden bg-neutral-100 lg:min-h-0"
                             data-open-gallery data-name={space.name} data-images={JSON.stringify(space.images)} data-index={0}
                             aria-label={`View photo 1 of ${space.name} (opens gallery)`}>
-                            <img src={space.images[0]} alt={`${space.name} coworking — photo 1`} class="h-full w-full object-cover transition-transform duration-500 hover:scale-105" loading="eager" />
+                            <img src={space.images[0]} alt={`${space.name} coworking — photo 1`} class="h-full w-full object-cover transition-transform duration-300 ease-out hover:scale-105" loading="eager" />
                           </button>
                           <button type="button" class="relative min-h-24 flex-1 cursor-zoom-in overflow-hidden bg-neutral-100 lg:min-h-0"
                             data-open-gallery data-name={space.name} data-images={JSON.stringify(space.images)} data-index={1}
                             aria-label={`View photo 2 of ${space.name} (opens gallery)`}>
-                            <img src={space.images[1]} alt={`${space.name} coworking — photo 2`} class="h-full w-full object-cover transition-transform duration-500 hover:scale-105" loading="lazy" />
+                            <img src={space.images[1]} alt={`${space.name} coworking — photo 2`} class="h-full w-full object-cover transition-transform duration-300 ease-out hover:scale-105" loading="lazy" />
                           </button>
                           <button type="button" class="relative min-h-24 flex-1 cursor-zoom-in overflow-hidden bg-neutral-100 lg:min-h-0"
                             data-open-gallery data-name={space.name} data-images={JSON.stringify(space.images)} data-index={2}
                             aria-label={space.images.length > 3 ? `View all ${space.images.length} photos of ${space.name} (opens gallery)` : `View photo 3 of ${space.name} (opens gallery)`}>
-                            <img src={space.images[2]} alt={`${space.name} coworking — photo 3`} class="h-full w-full object-cover transition-transform duration-500 hover:scale-105" loading="lazy" />
+                            <img src={space.images[2]} alt={`${space.name} coworking — photo 3`} class="h-full w-full object-cover transition-transform duration-300 ease-out hover:scale-105" loading="lazy" />
                             {space.images.length > 3 && (
                               <div class="absolute inset-0 flex items-center justify-center bg-black/50">
                                 <span class="text-sm font-bold text-white">+{space.images.length - 3} more</span>
@@ -760,7 +760,7 @@ const seo: SEOProps = {
                               </button>
                               <div class="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1" aria-hidden="true">
                                 {space.images.map((_, i) => (
-                                  <span class={`carousel-dot block h-1.5 rounded-full transition-all duration-200 ${i === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`} data-dot={i} />
+                                  <span class={`carousel-dot block h-1.5 rounded-full transition-colors duration-200 ${i === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`} data-dot={i} />
                                 ))}
                               </div>
                             </>

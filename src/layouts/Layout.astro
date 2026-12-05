@@ -128,12 +128,18 @@ const seoProps = {
         z-index: 9999;
         opacity: 0;
         visibility: hidden;
-        transition: all 0.3s ease-in-out;
+        overscroll-behavior: contain;
+        transition:
+          opacity 200ms var(--ease-out),
+          visibility 0s linear 200ms;
       }
 
       .subscription-popup.show {
         opacity: 1;
         visibility: visible;
+        transition:
+          opacity 200ms var(--ease-out),
+          visibility 0s;
       }
 
       .subscription-popup-content {
@@ -144,13 +150,13 @@ const seoProps = {
         width: 480px;
         text-align: center;
         position: relative;
-        transform: translateY(20px);
-        transition: transform 0.3s ease-in-out;
+        transform: translateY(8px) scale(0.97);
+        transition: transform 250ms var(--ease-out);
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
       }
 
       .subscription-popup.show .subscription-popup-content {
-        transform: translateY(0);
+        transform: none;
       }
 
       .subscription-popup-close {
@@ -162,18 +168,26 @@ const seoProps = {
         font-size: 1.5rem;
         cursor: pointer;
         color: #6b7280;
-        width: 2rem;
-        height: 2rem;
+        width: 2.75rem;
+        height: 2.75rem;
         display: flex;
         align-items: center;
         justify-content: center;
         border-radius: 50%;
-        transition: all 0.2s ease-in-out;
+        transition:
+          background-color 150ms ease,
+          color 150ms ease;
       }
 
-      .subscription-popup-close:hover {
-        background-color: #f3f4f6;
-        color: #374151;
+      @media (hover: hover) and (pointer: fine) {
+        .subscription-popup-close:hover {
+          background-color: #f3f4f6;
+          color: #374151;
+        }
+      }
+
+      .subscription-popup-close:active {
+        background-color: #e5e7eb;
       }
 
       .subscription-popup-icon {
@@ -211,12 +225,19 @@ const seoProps = {
         font-weight: 600;
         font-size: 1rem;
         cursor: pointer;
-        transition: all 0.2s ease-in-out;
+        transition:
+          background-color 150ms ease,
+          transform 120ms var(--ease-out);
       }
 
-      .subscription-popup-button:hover {
-        background: #374151;
-        transform: translateY(-1px);
+      @media (hover: hover) and (pointer: fine) {
+        .subscription-popup-button:hover {
+          background: #374151;
+        }
+      }
+
+      .subscription-popup-button:active {
+        transform: scale(0.97);
       }
 
       @media (max-width: 640px) {
@@ -258,64 +279,36 @@ const seoProps = {
     </div>
     <script async is:inline defer src="https://app.bentonow.com/1685a00cdc1fc329724616bec1de09c6.js"></script>
     <script>
-      document.addEventListener('DOMContentLoaded', function () {
-        const urlParams = new URLSearchParams(window.location.search)
-        const showForm = urlParams.get('form')
-        if (showForm === 'true') {
-          const popup = document.getElementById('subscription-popup')
-          const closeBtn = document.getElementById('popup-close')
-          const continueBtn = document.getElementById('popup-continue')
-          if (!popup || !closeBtn || !continueBtn) return
-          setTimeout(() => {
-            popup.classList.add('show')
-          }, 100)
-          closeBtn.addEventListener('click', function () {
-            popup.classList.remove('show')
-            const url = new URL(window.location.href)
-            url.searchParams.delete('form')
-            window.history.replaceState({}, '', url.toString())
-          })
-          continueBtn.addEventListener('click', function () {
-            popup.classList.remove('show')
-            const url = new URL(window.location.href)
-            url.searchParams.delete('form')
-            window.history.replaceState({}, '', url.toString())
-          })
-          popup.addEventListener('click', function (e) {
-            if (e.target === popup) {
-              popup.classList.remove('show')
-              const url = new URL(window.location.href)
-              url.searchParams.delete('form')
-              window.history.replaceState({}, '', url.toString())
-            }
-          })
-          document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && popup.classList.contains('show')) {
-              popup.classList.remove('show')
-              const url = new URL(window.location.href)
-              url.searchParams.delete('form')
-              window.history.replaceState({}, '', url.toString())
-            }
-          })
+      const urlParams = new URLSearchParams(window.location.search)
+      const popup = document.getElementById('subscription-popup')
+      const closeBtn = document.getElementById('popup-close')
+      const continueBtn = document.getElementById('popup-continue')
+      if (urlParams.get('form') === 'true' && popup && closeBtn && continueBtn) {
+        const previousFocus = document.activeElement as HTMLElement | null
+        const close = () => {
+          popup.classList.remove('show')
+          document.removeEventListener('keydown', onKeydown)
+          const url = new URL(window.location.href)
+          url.searchParams.delete('form')
+          window.history.replaceState({}, '', url.toString())
+          previousFocus?.focus?.()
         }
-      })
-    </script>
-    <script>
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.remove('opacity-0')
-              entry.target.classList.add('animate-fade-in-up')
-              observer.unobserve(entry.target)
-            }
-          })
-        },
-        { threshold: window.innerWidth > 768 ? 0.7 : 0.2 },
-      )
-      // @ts-ignore
-      window.fadeUpObserver = observer
-      document.querySelectorAll('[animate-fade-in-up]').forEach((el) => observer.observe(el))
+        const onKeydown = (e: KeyboardEvent) => {
+          if (e.key === 'Escape') close()
+          if (e.key === 'Tab') {
+            const first = closeBtn
+            const last = continueBtn
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+          }
+        }
+        popup.classList.add('show')
+        continueBtn.focus()
+        document.addEventListener('keydown', onKeydown)
+        closeBtn.addEventListener('click', close)
+        continueBtn.addEventListener('click', close)
+        popup.addEventListener('click', (e) => { if (e.target === popup) close() })
+      }
     </script>
   </body>
 </html>

@@ -108,7 +108,9 @@ if (shouldGenerate && name && birthdate) {
     border: 2px solid rgba(251, 191, 36, 0.3);
     border-radius: 16px;
     font-size: 16px;
-    transition: all 0.3s ease;
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
     box-sizing: border-box;
     background: rgba(255, 255, 255, 0.8);
     color: #7c2d12;
@@ -138,7 +140,9 @@ if (shouldGenerate && name && birthdate) {
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
     box-shadow: 0 8px 20px rgba(251, 191, 36, 0.3);
     position: relative;
     overflow: hidden;
