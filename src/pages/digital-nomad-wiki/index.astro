@@ -140,7 +140,7 @@ const chapters = [
             <h2 class="text-xl font-bold text-gray-900 mb-6">All Chapters</h2>
             <div class="space-y-3">
               {chapters.map((ch) => (
-                <a href={`/digital-nomad-wiki/${ch.slug}/`} class="flex items-start gap-4 bg-white border border-gray-200 rounded-lg px-5 py-4 hover:border-gray-300 hover:shadow-sm transition-all group">
+                <a href={`/digital-nomad-wiki/${ch.slug}/`} class="flex items-start gap-4 bg-white border border-gray-200 rounded-lg px-5 py-4 hover:border-gray-300 hover:shadow-sm transition group">
                   <span class="shrink-0 w-8 h-8 bg-gray-100 group-hover:bg-gray-900 text-gray-600 group-hover:text-white rounded-full flex items-center justify-center text-sm font-bold transition-colors">
                     {ch.num}
                   </span>
@@ -158,7 +158,7 @@ const chapters = [
               ))}
 
               <!-- Conclusion card -->
-              <a href="/digital-nomad-wiki/conclusion/" class="flex items-start gap-4 bg-white border border-gray-200 rounded-lg px-5 py-4 hover:border-gray-300 hover:shadow-sm transition-all group">
+              <a href="/digital-nomad-wiki/conclusion/" class="flex items-start gap-4 bg-white border border-gray-200 rounded-lg px-5 py-4 hover:border-gray-300 hover:shadow-sm transition group">
                 <span class="shrink-0 w-8 h-8 bg-gray-100 group-hover:bg-gray-900 text-gray-600 group-hover:text-white rounded-full flex items-center justify-center text-xs font-bold transition-colors">
                   ∞
                 </span>

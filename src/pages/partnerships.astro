@@ -160,14 +160,14 @@ const whyPartnerReasons = [
             <div class="flex flex-col gap-4 sm:flex-row">
               <a
                 href="#partnership-options"
-                class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition-all hover:bg-yellow-300 hover:scale-105"
+                class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition hover:bg-yellow-300 hover:scale-105"
               >
                 View Partnerships
                 <ArrowRightIcon class="h-5 w-5" />
               </a>
               <a
                 href="/nomad-directory-boost-options/"
-                class="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-yellow-400 px-8 py-4 text-lg font-bold text-yellow-400 transition-all hover:bg-yellow-400 hover:text-black"
+                class="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-yellow-400 px-8 py-4 text-lg font-bold text-yellow-400 transition hover:bg-yellow-400 hover:text-black"
               >
                 Directory Boosts
               </a>
@@ -221,7 +221,7 @@ const whyPartnerReasons = [
 
         <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4 items-stretch">
           {partnershipTiers.map((tier) => (
-            <div class={`relative overflow-hidden rounded-3xl border-2 ${tier.borderColor} ${tier.bgColor} p-8 backdrop-blur-sm transition-all hover:scale-105 flex flex-col h-full ${tier.popular ? 'ring-4 ring-yellow-400' : ''}`}>
+            <div class={`relative overflow-hidden rounded-3xl border-2 ${tier.borderColor} ${tier.bgColor} p-8 backdrop-blur-sm transition hover:scale-105 flex flex-col h-full ${tier.popular ? 'ring-4 ring-yellow-400' : ''}`}>
               {tier.popular && (
                 <div class="absolute top-0 right-0 bg-yellow-400 text-black px-4 py-2 text-sm font-bold rounded-bl-lg">
                   Most Popular
@@ -258,7 +258,7 @@ const whyPartnerReasons = [
                   href={tier.ctaUrl}
                   target={tier.ctaUrl.startsWith('http') ? '_blank' : '_self'}
                   rel={tier.ctaUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  class={`block w-full rounded-lg py-4 text-center font-bold transition-all mt-auto ${
+                  class={`block w-full rounded-lg py-4 text-center font-bold transition mt-auto ${
                     tier.popular 
                       ? 'bg-yellow-400 text-black hover:bg-yellow-300' 
                       : 'border-2 border-yellow-400 text-yellow-400 hover:bg-yellow-400 hover:text-black'
@@ -279,7 +279,7 @@ const whyPartnerReasons = [
           <div class="flex flex-col gap-4 sm:flex-row sm:justify-center">
             <a
               href="/nomad-directory-boost-options/"
-              class="inline-flex items-center gap-2 rounded-lg border border-yellow-400 px-6 py-3 text-yellow-400 transition-all hover:bg-yellow-400 hover:text-black"
+              class="inline-flex items-center gap-2 rounded-lg border border-yellow-400 px-6 py-3 text-yellow-400 transition hover:bg-yellow-400 hover:text-black"
             >
               Directory Boosts
               <ArrowRightIcon class="h-4 w-4" />
@@ -320,7 +320,7 @@ const whyPartnerReasons = [
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Submit your project to the Nomad Directory"
-            class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition-all hover:bg-yellow-300 hover:scale-105"
+            class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition hover:bg-yellow-300 hover:scale-105"
           >
             Start with Directory Listing
             <ArrowRightIcon class="h-5 w-5" />

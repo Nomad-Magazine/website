@@ -52,13 +52,13 @@ const initialLikes = [
     
     <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
       {slides.map((slide, index) => (
-        <article id={createStoryAnchorId(slide.name)} class="group relative overflow-hidden rounded-2xl bg-gray-50 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
+        <article id={createStoryAnchorId(slide.name)} class="group relative overflow-hidden rounded-2xl bg-gray-50 transition duration-300 hover:shadow-2xl hover:-translate-y-1">
           <div class="relative h-64 overflow-hidden bg-linear-to-br from-gray-100 to-gray-200">
             <img
               src={slide.image}
               srcset={slide.srcset}
               alt={slide.alt}
-              class="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
+              class="h-full w-full object-contain transition-transform duration-300 ease-out group-hover:scale-105"
               loading="lazy"
             />
             
@@ -72,7 +72,7 @@ const initialLikes = [
             <!-- Like button overlay -->
             <div class="absolute top-4 right-4">
               <button 
-                class="like-btn bg-white/90 backdrop-blur-sm p-2 rounded-full shadow-lg transition-all duration-200 hover:scale-110 hover:shadow-xl"
+                class="like-btn bg-white/90 backdrop-blur-sm p-2 rounded-full shadow-lg transition duration-200 hover:scale-110 hover:shadow-xl"
                 data-story-id={createAnchorId(slide.name)}
                 data-initial-likes={initialLikes[index]}
                 aria-label="Like this story"

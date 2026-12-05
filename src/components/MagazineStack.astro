@@ -9,9 +9,9 @@ const { showLatestBadge = true, className = '' } = Astro.props
 
 <div class={`relative magazine-stack-container ${className}`}>
   <!-- Magazine Stack Effect -->
-  <div class="relative transform transition-all duration-700">
+  <div class="relative transform transition duration-700">
     <!-- Fourth magazine (far back) - First Edition -->
-    <div class="magazine-far-back absolute transition-all duration-500 ease-out cursor-pointer block overflow-hidden group">
+    <div class="magazine-far-back absolute transition duration-500 ease-out cursor-pointer block overflow-hidden group">
       <img
         src="/images/first-edition-cover-hd.webp"
         alt="Nomad Magazine First Edition"
@@ -25,7 +25,7 @@ const { showLatestBadge = true, className = '' } = Astro.props
     </div>
 
     <!-- Third magazine (back) - Second Edition -->
-    <div class="magazine-back absolute transition-all duration-500 ease-out cursor-pointer block overflow-hidden group">
+    <div class="magazine-back absolute transition duration-500 ease-out cursor-pointer block overflow-hidden group">
       <img
         src="/images/edition-002-cover.webp"
         alt="Nomad Magazine Second Edition"
@@ -39,7 +39,7 @@ const { showLatestBadge = true, className = '' } = Astro.props
     </div>
 
     <!-- Second magazine (middle) - Third Edition -->
-    <a href="/editions/third-edition/" aria-label="View Nomad Magazine Third Edition" class="magazine-middle absolute transition-all duration-500 ease-out cursor-pointer block overflow-hidden">
+    <a href="/editions/third-edition/" aria-label="View Nomad Magazine Third Edition" class="magazine-middle absolute transition duration-500 ease-out cursor-pointer block overflow-hidden">
       <img
         src="/images/third-edition-cover-hd.webp"
         alt="Nomad Magazine Third Edition"
@@ -51,7 +51,7 @@ const { showLatestBadge = true, className = '' } = Astro.props
     </a>
 
     <!-- First magazine (front) - Fourth Edition -->
-    <a href="/editions/fourth-edition/" aria-label="View Nomad Magazine Fourth Edition" class="magazine-front relative cursor-pointer block transition-all duration-500 ease-out overflow-hidden">
+    <a href="/editions/fourth-edition/" aria-label="View Nomad Magazine Fourth Edition" class="magazine-front relative cursor-pointer block transition duration-500 ease-out overflow-hidden">
       <img
         src="/images/edition-004-cover.webp"
         alt="Nomad Magazine Fourth Edition"
