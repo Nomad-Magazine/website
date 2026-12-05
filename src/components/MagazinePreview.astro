@@ -20,7 +20,7 @@ const previewImages = [
     {
       previewImages.map((image) => (
         <a href="/editions/" class="aspect-square cursor-pointer" aria-label={`View ${image.alt} - Browse all editions`}>
-          <img src={image.src} alt={image.alt} class="h-full w-full rounded-lg object-cover" />
+          <img loading="lazy" decoding="async" src={image.src} alt={image.alt} class="h-full w-full rounded-lg object-cover" />
         </a>
       ))
     }

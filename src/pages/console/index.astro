@@ -121,7 +121,7 @@ const hasListings = listings.length > 0
             <span class={`tag tag-${chip.tone}`}>{chip.label}</span>
           </div>
           <div class="listing-preview">
-            {listing.draft.image && <img src={directoryImageUrl(listing.draft.image)} alt={`${listing.draft.title} logo`} width="64" height="64" />}
+            {listing.draft.image && <img loading="lazy" decoding="async" src={directoryImageUrl(listing.draft.image)} alt={`${listing.draft.title} logo`} width="64" height="64" />}
             <div>
               <>
                 <h3>{listing.draft.title}</h3>

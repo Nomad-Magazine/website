@@ -75,6 +75,14 @@ const redirectPaths = new Set(readFileSync('public/_redirects', 'utf8')
 
 const pageLastModDates = getPageLastModDates()
 
+// Astro names page CSS like `index@_@astro.[hash].css`. Cloudflare answers `@` URLs
+// with a 307 redirect to `%40`, which delays every render-blocking page stylesheet
+// by a round trip, so keep `@` out of emitted asset names.
+const assetFileNames = (assetInfo) => {
+  const name = (assetInfo.names?.[0] ?? assetInfo.name ?? 'asset').replace(/\.[^.]+$/, '').replace(/@/g, '-')
+  return `_astro/${name}.[hash][extname]`
+}
+
 export default defineConfig({
   output: 'server',
   experimental: {
@@ -97,6 +105,10 @@ export default defineConfig({
       // that Lightning CSS does not yet accept during minification.
       target: 'es2022',
       cssTarget: 'chrome107',
+      rollupOptions: { output: { assetFileNames } },
+    },
+    environments: {
+      client: { build: { rollupOptions: { output: { assetFileNames } } } },
     },
     plugins: [
       tailwindcss(),
