@@ -40,7 +40,7 @@ const {
   <!-- Article Header -->
   <header class="relative overflow-hidden">
     <div class="absolute inset-0 bg-linear-to-t from-black/80 to-transparent z-10"></div>
-    <img 
+    <img loading="lazy" decoding="async" 
       src={coverImage} 
       alt={title}
       class="h-[60vh] w-full object-cover"
@@ -62,7 +62,7 @@ const {
         
         <div class="flex items-center gap-4">
           {authorImage && (
-            <img 
+            <img loading="lazy" decoding="async" 
               src={authorImage} 
               alt={author}
               class="h-12 w-12 rounded-full object-cover"

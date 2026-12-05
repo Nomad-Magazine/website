@@ -100,7 +100,7 @@ const supporters = [
             <div class="text-center mb-12">
               <h1 class="text-4xl md:text-5xl font-black text-gray-900 mb-4 leading-tight">Fourth Edition Is Here</h1>
               <p class="text-lg text-gray-600 font-medium mb-8">Nomad Magazine — our new edition is out</p>
-              <img src="/images/edition-004-cover.webp" alt="Nomad Magazine Edition Four Cover" class="w-full max-w-md mx-auto rounded-xl shadow-lg" />
+              <img loading="lazy" decoding="async" src="/images/edition-004-cover.webp" alt="Nomad Magazine Edition Four Cover" class="w-full max-w-md mx-auto rounded-xl shadow-lg" />
             </div>
 
             <article class="max-w-3xl mx-auto mb-12 space-y-8">
@@ -209,7 +209,7 @@ const supporters = [
                 {supporters.map((s) => (
                   <a href={s.url} target="_blank" rel="noopener noreferrer" class="flex flex-col items-center gap-2 opacity-50 hover:opacity-80 transition-opacity" aria-label={`${s.name} (opens in new tab)`}>
                     <div class="w-14 h-10 flex items-center justify-center">
-                      <img src={s.logo} alt={s.alt} class="max-h-10 max-w-14 w-auto object-contain grayscale" />
+                      <img loading="lazy" decoding="async" src={s.logo} alt={s.alt} class="max-h-10 max-w-14 w-auto object-contain grayscale" />
                     </div>
                     <span class="text-[11px] text-gray-400 font-medium text-center leading-tight max-w-[80px]">{s.name}</span>
                   </a>

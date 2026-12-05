@@ -143,7 +143,7 @@ const getCategoryColor = (category: string) => {
         
         <!-- Header Image -->
         <div class="max-w-full mx-auto">
-          <img src="/images/Newsletter_opportunities@0.5x.webp" alt="Nomad Opportunities" class="w-full rounded-xl" />
+          <img loading="lazy" decoding="async" src="/images/Newsletter_opportunities@0.5x.webp" alt="Nomad Opportunities" class="w-full rounded-xl" />
         </div>
       </div>
 
@@ -412,7 +412,7 @@ const getCategoryColor = (category: string) => {
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center mb-8">
             <!-- Route Image -->
             <div class="order-2 lg:order-1">
-              <img 
+              <img loading="lazy" decoding="async" 
                 src="/images/nomad-cruise-asia.webp" 
                 alt="Nomad Cruise Asia 2026 Route Map showing Hong Kong to Japan to South Korea to Philippines"
                 class="w-full rounded-xl shadow-lg"
@@ -476,7 +476,7 @@ const getCategoryColor = (category: string) => {
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
             <!-- Book Cover -->
             <div class="order-2 lg:order-1 lg:col-span-1 text-center">
-              <img 
+              <img loading="lazy" decoding="async" 
                 src="/images/nomadic_wealth-book.webp" 
                 alt="Nomadic Wealth: A Guide to Financial Freedom with a Minimalist Mindset book cover"
                 class="mx-auto rounded-xl shadow-lg max-w-48"
@@ -558,7 +558,7 @@ const getCategoryColor = (category: string) => {
                       : 'bg-gray-50 border border-gray-200'
                   }`}>
                     {listing.logo ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={listing.logo}
                         alt={listing.name}
                         class="max-w-full max-h-full object-contain"

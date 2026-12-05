@@ -86,7 +86,7 @@ const getCategoryColor = (category: string) => {
     <!-- Header Section -->
     <header class="bg-gray-900 text-white">
       <div class="max-w-4xl mx-auto px-4 py-8 text-center">
-        <img src="/logo.svg" alt="Nomad Magazine" class="mx-auto mb-4 h-12 filter brightness-0 invert" />
+        <img loading="lazy" decoding="async" src="/logo.svg" alt="Nomad Magazine" class="mx-auto mb-4 h-12 filter brightness-0 invert" />
         
         <p class="text-yellow-400 text-sm font-semibold uppercase tracking-wide">November 17, 2025</p>
       </div>
@@ -347,7 +347,7 @@ const getCategoryColor = (category: string) => {
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center mb-8">
             <!-- Route Image -->
             <div class="order-2 lg:order-1">
-              <img 
+              <img loading="lazy" decoding="async" 
                 src="/images/nomad-cruise-asia.webp" 
                 alt="Nomad Cruise Asia 2026 Route Map showing Hong Kong to Japan to South Korea to Philippines"
                 class="w-full rounded-xl shadow-lg"
@@ -445,7 +445,7 @@ const getCategoryColor = (category: string) => {
                       : 'bg-gray-50 border border-gray-200'
                   }`}>
                     {listing.logo ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={listing.logo}
                         alt={listing.name}
                         class="max-w-full max-h-full object-contain"
