@@ -11,9 +11,9 @@ created_at: 2026-12-02T12:00:00.000Z
 updated_at: 2026-12-02T12:00:00.000Z
 pubDate: 2026-12-02T12:00:00.000Z
 heroImage: /images/builder-residency-deposit-hero.webp
-heroImageAlt: Illustrated sticker of a traveler pausing over a notebook while a laptop shows a bright poolside residency kitchen
+heroImageAlt: Painted illustration of Victor Laybats comparing a plain bedroom photo and a blank payment card in front of a poolside residency
 head_image: /images/builder-residency-deposit-hero.webp
-head_image_alt: Illustrated sticker of a traveler pausing over a notebook while a laptop shows a bright poolside residency kitchen
+head_image_alt: Painted illustration of Victor Laybats comparing a plain bedroom photo and a blank payment card in front of a poolside residency
 keywords: builder residency, residency deposit, digital nomad housing, cohort minimum, venue confirmation, all inclusive residency, cancellation terms
 tag: Travel, Remote Work, Housing, Digital Nomad, Community
 published: true
