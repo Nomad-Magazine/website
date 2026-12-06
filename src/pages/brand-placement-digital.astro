@@ -276,7 +276,7 @@ const sponsors = [
         
         <div class="flex justify-center">
           <img 
-            src="/images/edition-001-nomad-cruise-double-page-advertising.webp" 
+            width="2048" height="1463" src="/images/edition-001-nomad-cruise-double-page-advertising.webp" 
             alt="Nomad Magazine brand placement example" 
             class="rounded-lg shadow-2xl max-w-full h-auto"
             loading="eager"
@@ -543,7 +543,7 @@ const sponsors = [
         {testimonials.map((testimonial) => (
           <div class="bg-gray-50 rounded-2xl p-8 max-w-2xl">
             <div class="flex items-center mb-6">
-              <img
+              <img loading="lazy" decoding="async"
                 src={testimonial.logo}
                 alt={`${testimonial.company} logo`}
                 class="h-12 object-contain grayscale"

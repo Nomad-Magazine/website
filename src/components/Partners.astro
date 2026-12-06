@@ -35,7 +35,7 @@ const partners = [
       {
         partners.map((partner) => (
           <a href={partner.url} target="_blank" rel="noopener noreferrer" aria-label={`Visit ${partner.name} website`} class="flex items-center justify-center">
-            <img
+            <img loading="lazy" decoding="async"
               src={partner.logo}
               alt={`${partner.name} logo`}
               class={`w-auto object-contain grayscale transition duration-300 hover:grayscale-0 ${

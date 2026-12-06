@@ -24,32 +24,6 @@ const seo: SEOProps = {
           Download all three editions instantly and dive into stories, tips, and insights from digital nomads around the world.
         </p>
         
-        <!-- Countdown Timer -->
-        <div class="mt-8 inline-block bg-linear-to-r from-red-500 to-orange-500 text-white px-6 py-4 rounded-xl shadow-lg">
-          <p class="text-sm font-semibold uppercase tracking-wider mb-2">⏰ Limited Time Offer Ends In:</p>
-          <div id="countdown" class="flex gap-4 justify-center text-center">
-            <div>
-              <div class="text-3xl font-bold" id="days">00</div>
-              <div class="text-xs uppercase">Days</div>
-            </div>
-            <div class="text-3xl font-bold">:</div>
-            <div>
-              <div class="text-3xl font-bold" id="hours">00</div>
-              <div class="text-xs uppercase">Hours</div>
-            </div>
-            <div class="text-3xl font-bold">:</div>
-            <div>
-              <div class="text-3xl font-bold" id="minutes">00</div>
-              <div class="text-xs uppercase">Minutes</div>
-            </div>
-            <div class="text-3xl font-bold">:</div>
-            <div>
-              <div class="text-3xl font-bold" id="seconds">00</div>
-              <div class="text-xs uppercase">Seconds</div>
-            </div>
-          </div>
-          <p class="text-xs mt-3 opacity-90">Offer valid until November 30, 2025</p>
-        </div>
       </div>
 
       <!-- Magazine Covers -->
@@ -57,7 +31,7 @@ const seo: SEOProps = {
         <div class="group transition duration-300 hover:scale-105 w-full">
           <div class="relative rounded-xl overflow-hidden shadow-lg aspect-5/6">
             <img 
-              src="/images/first-edition-cover-hd.webp" 
+              width="1296" height="1590" src="/images/first-edition-cover-hd.webp" 
               alt="Nomad Magazine First Edition" 
               class="w-full h-full object-cover"
               loading="eager"
@@ -74,7 +48,7 @@ const seo: SEOProps = {
         <div class="group transition duration-300 hover:scale-105 w-full">
           <div class="relative rounded-xl overflow-hidden shadow-lg aspect-5/6">
             <img 
-              src="/images/edition-002-cover.webp" 
+              width="2000" height="2450" src="/images/edition-002-cover.webp" 
               alt="Nomad Magazine Second Edition" 
               class="w-full h-full object-cover"
               loading="eager"
@@ -91,7 +65,7 @@ const seo: SEOProps = {
         <div class="group transition duration-300 hover:scale-105 w-full">
           <div class="relative rounded-xl overflow-hidden shadow-lg aspect-5/6">
             <img 
-              src="/images/third-edition-cover-hd.webp" 
+              width="1200" height="1404" src="/images/third-edition-cover-hd.webp" 
               alt="Nomad Magazine Third Edition" 
               class="w-full h-full object-cover"
               loading="eager"
@@ -296,35 +270,6 @@ const seo: SEOProps = {
 </style>
 
 <script>
-  // Countdown timer - expires November 30, 2025 at 23:59:59
-  const countdownDate = new Date('November 30, 2025 23:59:59').getTime();
-
-  function updateCountdown() {
-    const now = new Date().getTime();
-    const distance = countdownDate - now;
-
-    if (distance < 0) {
-      document.getElementById('days')!.textContent = '00';
-      document.getElementById('hours')!.textContent = '00';
-      document.getElementById('minutes')!.textContent = '00';
-      document.getElementById('seconds')!.textContent = '00';
-      return;
-    }
-
-    const days = Math.floor(distance / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-
-    document.getElementById('days')!.textContent = String(days).padStart(2, '0');
-    document.getElementById('hours')!.textContent = String(hours).padStart(2, '0');
-    document.getElementById('minutes')!.textContent = String(minutes).padStart(2, '0');
-    document.getElementById('seconds')!.textContent = String(seconds).padStart(2, '0');
-  }
-
-  // Update immediately and then every second
-  updateCountdown();
-  setInterval(updateCountdown, 1000);
 
   // Form submission handler
   document.addEventListener('DOMContentLoaded', function () {

@@ -108,7 +108,7 @@ const { sectionClass }: Props = Astro.props
             <p class="text-gray-700 leading-relaxed mb-6">{testimonial.text}</p>
             <div class="flex items-center">
               {testimonial.avatar && (
-                <img 
+                <img loading="lazy" decoding="async" 
                   src={testimonial.avatar} 
                   alt={testimonial.author} 
                   class="mr-3 h-10 w-10 rounded-full object-cover border-2 border-gray-300" 

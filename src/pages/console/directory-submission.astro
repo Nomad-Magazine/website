@@ -150,7 +150,7 @@ if (Astro.request.method === 'POST' && !error) {
               <p class="muted" id="logo-help">
                 WebP, up to 2 MB. Your existing logo stays in place unless you upload a replacement.
               </p>
-              {values.image && <img src={directoryImageUrl(values.image)} alt="Current business logo" width="80" height="80" class="mt-4" />}
+              {values.image && <img loading="lazy" decoding="async" src={directoryImageUrl(values.image)} alt="Current business logo" width="80" height="80" class="mt-4" />}
             </div>
           </section>
           <div class="actions">
