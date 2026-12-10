@@ -136,7 +136,7 @@ if (Astro.request.method === 'POST' && !error) {
               <>
                 <label for="description">Description</label>
                 {/* prettier-ignore */}
-                <textarea id="description" name="description" minlength="20" maxlength="4000" rows="5" required>{values.description}</textarea>
+                <textarea id="description" name="description" maxlength="4000" rows="5" required>{values.description}</textarea>
               </>
             </div>
             <div class="field">
