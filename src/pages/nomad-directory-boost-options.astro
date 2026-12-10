@@ -81,16 +81,12 @@ const seo: SEOProps = {
       </p>
     </div>
 
-  {Astro.url.searchParams.get('success') === '1' && (
-    <p role="status" class="mx-auto max-w-2xl px-6 mb-6 text-center text-sm text-gray-300">
-      Payment received. Your sponsorship activates after Stripe confirms the subscription (usually within a minute).
-    </p>
-  )}
-  {Astro.url.searchParams.get('canceled') === '1' && (
-    <p role="status" class="mx-auto max-w-2xl px-6 mb-6 text-center text-sm text-gray-400">
-      Checkout canceled. No charge was made.
-    </p>
-  )}
+  <p id="boost-notice-success" role="status" hidden class="mx-auto max-w-2xl px-6 mb-6 text-center text-sm text-gray-300">
+    Payment received. Your sponsorship activates after Stripe confirms the subscription (usually within a minute).
+  </p>
+  <p id="boost-notice-canceled" role="status" hidden class="mx-auto max-w-2xl px-6 mb-6 text-center text-sm text-gray-400">
+    Checkout canceled. No charge was made.
+  </p>
 
     <section id="boost-checkout" class="mx-auto max-w-2xl px-6 pb-12" aria-label="Boost checkout">
       <div class="bg-gray-800/50 rounded-lg border border-gray-700/50 p-6 md:p-8 text-center">
@@ -249,6 +245,11 @@ const seo: SEOProps = {
 </Layout>
 
 <script>
+  // This page is prerendered, so the Stripe return notices must be read from the URL in the browser.
+  const returnParams = new URLSearchParams(window.location.search)
+  if (returnParams.get('success') === '1') document.getElementById('boost-notice-success')?.removeAttribute('hidden')
+  if (returnParams.get('canceled') === '1') document.getElementById('boost-notice-canceled')?.removeAttribute('hidden')
+
   const searchInput = document.getElementById('boost-listing-search') as HTMLInputElement | null
   const resultsEl = document.getElementById('boost-listing-results')
   const selectedLabel = document.getElementById('boost-selected-label')
