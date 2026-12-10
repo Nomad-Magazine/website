@@ -452,6 +452,82 @@
   padding-top: 20px;
   margin-top: 20px;
 }
+.owner-console .tag.tag-new {
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+.owner-console .tag.tag-edit {
+  color: #a16207;
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+.owner-console .review-summary {
+  margin: 4px 0 16px;
+}
+.owner-console .review-diff {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.owner-console .review-field {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+.owner-console .review-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.owner-console .review-old,
+.owner-console .review-new {
+  border: 1px solid #e7e5e4;
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.owner-console .review-old {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.owner-console .review-new {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.owner-console .review-old del {
+  color: #7f1d1d;
+  text-decoration-color: rgb(127 29 29 / 45%);
+}
+.owner-console .review-new ins {
+  color: #14532d;
+  text-decoration: none;
+}
+.owner-console .review-badge {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #78716c;
+  margin-bottom: 4px;
+}
+.owner-console .review-unchanged {
+  margin-bottom: 20px;
+}
+.owner-console .review-values img,
+.owner-console .review-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f5f5f4;
+  border: 1px solid #e7e5e4;
+}
+@media (max-width: 800px) {
+  .owner-console .review-values {
+    grid-template-columns: 1fr;
+  }
+}
 .owner-console .award-embed label {
   font-weight: 500;
 }
