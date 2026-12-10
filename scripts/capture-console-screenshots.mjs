@@ -9,6 +9,7 @@
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=before --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=after --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=status-labels --phase=after --out=pr-assets/status-labels
+ *        node scripts/capture-console-screenshots.mjs --set=review-queue --phase=after --out=pr-assets/review-queue
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -548,6 +549,9 @@ try {
       files.push(await capture(page, 'edit-draft-on-live' + suffix, '/console/directory-submission/?id=' + statusListings[0].id, width, width > 800 ? 1100 : 1900, { fixture: 'statuses' }))
       files.push(await capture(page, 'edit-changes-requested' + suffix, '/console/directory-submission/?id=' + statusListings[1].id, width, width > 800 ? 1100 : 1900, { fixture: 'statuses' }))
     }
+  } else if (captureSet === 'review-queue') {
+    files.push(await capture(page, 'review-queue', '/console/admin/directory/', 1280, 1000, { admin: true }))
+    files.push(await capture(page, 'review-queue-mobile', '/console/admin/directory/', 390, 1400, { admin: true }))
   } else if (captureSet === 'pr-sponsorship') {
     for (const state of ['inactive', 'active']) {
       for (const [width, mobile] of [
