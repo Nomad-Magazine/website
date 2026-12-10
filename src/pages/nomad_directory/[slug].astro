@@ -205,12 +205,18 @@ const seo: SEOProps = {
         <p class="mx-auto max-w-3xl text-sm text-gray-400 mb-6">
           Part of the <a href="/nomad_directory/" class="text-yellow-400 hover:text-yellow-300 underline transition-colors">Nomad Directory</a> — the living database of the digital nomad economy, built by Nomad Magazine.
         </p>
-        <div class="flex justify-center mb-4">
+        <div class="flex justify-center gap-4 flex-wrap mb-4">
           <DirectoryJoinDatabaseLink
             class="inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-6 py-2.5 rounded-lg text-yellow-400 font-bold transition duration-200"
             showIcon={true}
             label={isLocation ? `Add Your Listing in ${filterValue}` : `Add Your ${filterValue}`}
           />
+          <a
+            href="/nomad-directory-edit/"
+            class="inline-flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/20 hover:border-white/40 px-6 py-2.5 rounded-lg text-white font-semibold transition-all duration-200"
+          >
+            Edit listing
+          </a>
         </div>
       </div>
     </section>
@@ -410,7 +416,15 @@ const seo: SEOProps = {
               <p class="text-gray-300 mb-6 max-w-xl mx-auto">
                 Join the Nomad Directory and reach thousands of digital nomads looking for exactly what you offer.
               </p>
-              <DirectoryJoinDatabaseLink />
+              <div class="flex justify-center gap-4 flex-wrap">
+                <DirectoryJoinDatabaseLink />
+                <a
+                  href="/nomad-directory-edit/"
+                  class="inline-flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/20 hover:border-white/40 px-8 py-3 rounded-lg text-white font-semibold text-lg transition-all duration-200"
+                >
+                  Edit listing
+                </a>
+              </div>
             </div>
           </div>
 
