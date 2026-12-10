@@ -27,15 +27,15 @@ const seo: SEOProps = {
 }
 
 const fieldClass =
-  'w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus-visible:ring-2 focus-visible:ring-yellow-400/50 aria-[invalid=true]:border-red-400/70'
-const labelClass = 'block text-sm font-medium mb-2'
-const hintClass = 'mt-1.5 text-xs text-gray-400'
-const errorClass = 'mt-1.5 text-sm text-red-400'
+  'w-full px-4 py-3 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus-visible:ring-2 focus-visible:ring-yellow-400/70 focus-visible:border-yellow-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-red-500/20'
+const labelClass = 'block text-sm font-semibold mb-2 text-gray-900'
+const hintClass = 'mt-1.5 text-xs text-gray-600'
+const errorClass = 'mt-1.5 text-sm text-red-600'
 const halfFieldClass = 'flex-1'
 const primaryButton =
-  'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-300 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 disabled:opacity-60 disabled:cursor-wait'
+  'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-60 disabled:cursor-wait'
 const secondaryButton =
-  'inline-flex items-center justify-center px-5 py-3 border border-white/15 text-white rounded-lg hover:bg-white/10 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400'
+  'inline-flex items-center justify-center px-5 py-3 border border-gray-300 text-gray-700 bg-white rounded-lg hover:bg-gray-50 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400'
 const boostBenefits = [
   'Spotlight row at the top of the main directory',
   'Also shown on your matching category and country pages',
@@ -73,26 +73,26 @@ const boostBenefits = [
 
         <div id="wizard-progress" class="mb-8">
           <div class="flex items-center justify-between text-sm mb-2">
-            <span class="font-semibold text-yellow-400" id="progress-label" aria-live="polite">Step 1 of {ADD_LISTING_STEPS.length}</span>
-            <span class="text-gray-400" id="progress-name">{ADD_LISTING_STEPS[0].label}</span>
+            <span class="font-semibold text-yellow-600" id="progress-label" aria-live="polite">Step 1 of {ADD_LISTING_STEPS.length}</span>
+            <span class="text-gray-600" id="progress-name">{ADD_LISTING_STEPS[0].label}</span>
           </div>
-          <div class="h-2 rounded-full bg-white/10 overflow-hidden" aria-hidden="true">
+          <div class="h-2 rounded-full bg-gray-200 overflow-hidden" aria-hidden="true">
             <div id="progress-bar" class="h-full bg-yellow-400 rounded-full transition-all duration-300" style={`width:${100 / ADD_LISTING_STEPS.length}%`}></div>
           </div>
-          <ol class="hidden sm:grid mt-3 text-xs text-gray-500" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
+          <ol class="hidden sm:grid mt-3 text-xs text-gray-600" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
             {ADD_LISTING_STEPS.map((step, index) => (
               <li data-progress-step={step.id} class="text-center">{index + 1}. {step.label}</li>
             ))}
           </ol>
         </div>
 
-        <div id="wizard-alert" class="hidden mb-6 px-4 py-3 rounded-lg bg-red-400/10 border border-red-400/20 text-red-400 text-sm" role="alert"></div>
+        <div id="wizard-alert" class="hidden mb-6 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert"></div>
 
-        <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-8">
+        <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-gray-200 bg-white shadow-lg p-5 md:p-8">
           <section data-step="business" class="space-y-5">
             <div>
-              <h2 class="text-2xl font-bold">Your business</h2>
-              <p class="text-gray-400 text-sm mt-1">The basics nomads need to find you.</p>
+              <h2 class="text-2xl font-bold text-gray-900">Your business</h2>
+              <p class="text-gray-600 text-sm mt-1">The basics nomads need to find you.</p>
             </div>
             <div>
               <label for="title" class={labelClass}>Business name</label>
@@ -117,8 +117,8 @@ const boostBenefits = [
 
           <section data-step="about" class="space-y-5" hidden>
             <div>
-              <h2 class="text-2xl font-bold">Tell nomads about it</h2>
-              <p class="text-gray-400 text-sm mt-1">What you offer and why remote workers will love it.</p>
+              <h2 class="text-2xl font-bold text-gray-900">Tell nomads about it</h2>
+              <p class="text-gray-600 text-sm mt-1">What you offer and why remote workers will love it.</p>
             </div>
             <div>
               <label for="description" class={labelClass}>Short description</label>
@@ -131,8 +131,8 @@ const boostBenefits = [
               <input id="location" name="location" maxlength="300" placeholder="City, Country or Online" class={fieldClass} aria-describedby="location-error" />
               <p id="location-error" class:list={[errorClass, 'hidden']}></p>
             </div>
-            <details id="offer-details" class="rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3">
-              <summary class="cursor-pointer text-sm font-medium text-yellow-400">Add a special offer for Nomad Magazine readers (optional)</summary>
+            <details id="offer-details" class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+              <summary class="cursor-pointer text-sm font-semibold text-gray-900">Add a special offer for Nomad Magazine readers (optional)</summary>
               <div class="mt-3">
                 <label for="special_offer" class={labelClass}>Member offer</label>
                 <textarea id="special_offer" name="special_offer" rows="3" maxlength="4000" placeholder="e.g. 10% off the first month with code NOMAD10" class={fieldClass} aria-describedby="special_offer-error"></textarea>
@@ -143,18 +143,18 @@ const boostBenefits = [
 
           <section data-step="logo" class="space-y-5" hidden>
             <div>
-              <h2 class="text-2xl font-bold">Add your logo</h2>
-              <p class="text-gray-400 text-sm mt-1">A square logo looks best. PNG, JPG or WebP; we convert it for you.</p>
+              <h2 class="text-2xl font-bold text-gray-900">Add your logo</h2>
+              <p class="text-gray-600 text-sm mt-1">A square logo looks best. PNG, JPG or WebP; we convert it for you.</p>
             </div>
             <div class="flex items-center gap-5">
-              <div id="logo-preview" class="w-24 h-24 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
-                <span id="logo-initial" class="text-3xl font-bold text-gray-400" aria-hidden="true">?</span>
+              <div id="logo-preview" class="w-24 h-24 rounded-2xl bg-gray-100 border-2 border-gray-300 flex items-center justify-center overflow-hidden shrink-0">
+                <span id="logo-initial" class="text-3xl font-bold text-gray-500" aria-hidden="true">?</span>
                 <img id="logo-image" alt="Your logo preview" class="hidden w-full h-full object-contain" width="96" height="96" />
               </div>
               <div class="space-y-2">
                 <label for="logo" class={secondaryButton + ' cursor-pointer'}>Choose a logo</label>
                 <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-describedby="logo-hint logo-error" />
-                <button type="button" id="logo-remove" class="hidden block text-sm text-gray-400 underline hover:text-white">Remove logo</button>
+                <button type="button" id="logo-remove" class="hidden block text-sm text-gray-600 underline hover:text-gray-900">Remove logo</button>
               </div>
             </div>
             <p id="logo-hint" class={hintClass}>Optional. Without a logo we show the first letter of your business name.</p>
@@ -163,61 +163,61 @@ const boostBenefits = [
 
           <section data-step="boost" class="space-y-6" hidden>
             <div>
-              <h2 class="text-2xl font-bold">Preview your listing</h2>
-              <p class="text-gray-400 text-sm mt-1">This is how your card will look in the directory.</p>
+              <h2 class="text-2xl font-bold text-gray-900">Preview your listing</h2>
+              <p class="text-gray-600 text-sm mt-1">This is how your card will look in the directory.</p>
             </div>
-            <article id="card-preview" class="bg-white/5 border border-white/10 rounded-2xl p-5">
+            <article id="card-preview" class="bg-gray-50 border-2 border-gray-200 rounded-2xl p-5">
               <div class="flex items-start gap-4">
-                <div class="w-14 h-14 rounded-xl shrink-0 overflow-hidden flex items-center justify-center bg-white/10">
+                <div class="w-14 h-14 rounded-xl shrink-0 overflow-hidden flex items-center justify-center bg-gray-200 border border-gray-300">
                   <img id="card-logo" alt="" class="hidden w-full h-full object-contain" width="56" height="56" />
-                  <span id="card-initial" class="text-xl font-bold text-gray-300" aria-hidden="true"></span>
+                  <span id="card-initial" class="text-xl font-bold text-gray-500" aria-hidden="true"></span>
                 </div>
                 <div class="flex-1 min-w-0">
                   <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
-                    <h3 id="card-title" class="text-base font-bold text-white leading-tight"></h3>
-                    <span id="card-category" class="bg-yellow-400/20 text-yellow-400 px-2.5 py-0.5 rounded-full text-xs font-medium border border-yellow-400/30"></span>
+                    <h3 id="card-title" class="text-base font-bold text-gray-900 leading-tight"></h3>
+                    <span id="card-category" class="bg-yellow-100 text-yellow-800 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-yellow-200"></span>
                   </div>
-                  <p id="card-description" class="text-gray-300 text-sm leading-relaxed whitespace-pre-line"></p>
-                  <div id="card-offer" class="hidden mt-3 p-3 bg-yellow-400/10 border-l-4 border-yellow-400 rounded-r-lg">
-                    <p class="text-yellow-400 font-bold text-xs uppercase mb-1">Special Offer:</p>
-                    <p id="card-offer-text" class="text-gray-200 text-sm whitespace-pre-line"></p>
+                  <p id="card-description" class="text-gray-700 text-sm leading-relaxed whitespace-pre-line"></p>
+                  <div id="card-offer" class="hidden mt-3 p-3 bg-yellow-50 border-l-4 border-yellow-400 rounded-r-lg">
+                    <p class="text-yellow-800 font-bold text-xs uppercase mb-1">Special Offer:</p>
+                    <p id="card-offer-text" class="text-gray-800 text-sm whitespace-pre-line"></p>
                   </div>
-                  <p class="mt-2 text-blue-300 underline text-xs">Learn more →</p>
+                  <p class="mt-2 text-blue-600 underline text-xs">Learn more →</p>
                 </div>
               </div>
             </article>
 
             <fieldset class="space-y-3">
-              <legend class="text-xl font-bold mb-1">Want more visibility?</legend>
-              <p class="text-gray-400 text-sm mb-3">Optional. Boost puts your card in the Sponsored spotlight. You don't pay now: you can start Boost from your account once your listing is approved.</p>
-              <ul class="space-y-1.5 mb-4 text-sm text-gray-300">
+              <legend class="text-xl font-bold text-gray-900 mb-1">Want more visibility?</legend>
+              <p class="text-gray-600 text-sm mb-3">Optional. Boost puts your card in the Sponsored spotlight. You don't pay now: you can start Boost from your account once your listing is approved.</p>
+              <ul class="space-y-1.5 mb-4 text-sm text-gray-700">
                 {boostBenefits.map((benefit) => (
-                  <li class="flex items-start gap-2"><MaterialSymbolsCheck width="18" height="18" class="text-yellow-400 shrink-0 mt-0.5" aria-hidden="true" />{benefit}</li>
+                  <li class="flex items-start gap-2"><MaterialSymbolsCheck width="18" height="18" class="text-yellow-600 shrink-0 mt-0.5" aria-hidden="true" />{benefit}</li>
                 ))}
               </ul>
-              <label class="boost-option flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-400/10">
-                <input type="radio" name="boost" value="free" class="accent-yellow-400 w-4 h-4" checked />
-                <span class="flex-1"><span class="font-semibold">Free listing</span><span class="block text-xs text-gray-400">Standard card in the directory</span></span>
-                <span class="font-semibold">€0</span>
+              <label class="boost-option flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                <input type="radio" name="boost" value="free" class="accent-yellow-500 w-4 h-4" checked />
+                <span class="flex-1"><span class="font-semibold text-gray-900">Free listing</span><span class="block text-xs text-gray-600">Standard card in the directory</span></span>
+                <span class="font-semibold text-gray-900">€0</span>
               </label>
-              <label class="boost-option flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-400/10">
-                <input type="radio" name="boost" value="monthly" class="accent-yellow-400 w-4 h-4" />
-                <span class="flex-1"><span class="font-semibold">{ADD_LISTING_BOOST_PLANS.monthly.label}</span><span class="block text-xs text-gray-400">Sponsored spotlight, cancel any time</span></span>
-                <span class="font-semibold whitespace-nowrap">{ADD_LISTING_BOOST_PLANS.monthly.price}</span>
+              <label class="boost-option flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4" />
+                <span class="flex-1"><span class="font-semibold text-gray-900">{ADD_LISTING_BOOST_PLANS.monthly.label}</span><span class="block text-xs text-gray-600">Sponsored spotlight, cancel any time</span></span>
+                <span class="font-semibold text-gray-900 whitespace-nowrap">{ADD_LISTING_BOOST_PLANS.monthly.price}</span>
               </label>
-              <label class="boost-option flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-400/10">
-                <input type="radio" name="boost" value="yearly" class="accent-yellow-400 w-4 h-4" />
-                <span class="flex-1"><span class="font-semibold">{ADD_LISTING_BOOST_PLANS.yearly.label}</span><span class="block text-xs text-gray-400">Save 2 months</span></span>
-                <span class="font-semibold whitespace-nowrap">{ADD_LISTING_BOOST_PLANS.yearly.price}</span>
+              <label class="boost-option flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4" />
+                <span class="flex-1"><span class="font-semibold text-gray-900">{ADD_LISTING_BOOST_PLANS.yearly.label}</span><span class="block text-xs text-gray-600">Save 2 months</span></span>
+                <span class="font-semibold text-gray-900 whitespace-nowrap">{ADD_LISTING_BOOST_PLANS.yearly.price}</span>
               </label>
             </fieldset>
-            <button type="button" id="skip-boost" class="text-sm text-gray-400 underline hover:text-white">Skip, continue with a free listing</button>
+            <button type="button" id="skip-boost" class="text-sm text-gray-600 underline hover:text-gray-900">Skip, continue with a free listing</button>
           </section>
 
           <section data-step="verify" class="space-y-5" hidden>
             <div>
-              <h2 class="text-2xl font-bold">Verify your email</h2>
-              <p id="verify-intro" class="text-gray-400 text-sm mt-1">Last step. We'll email you a link. Click it to confirm it's you and send your listing for review.</p>
+              <h2 class="text-2xl font-bold text-gray-900">Verify your email</h2>
+              <p id="verify-intro" class="text-gray-600 text-sm mt-1">Last step. We'll email you a link. Click it to confirm it's you and send your listing for review.</p>
             </div>
             <div id="verify-email-field">
               <label for="email" class={labelClass}>Your email</label>
@@ -237,7 +237,7 @@ const boostBenefits = [
                 <p id="contact_last_name-error" class:list={[errorClass, 'hidden']}></p>
               </div>
             </div>
-            <p id="verify-signed-in" class="hidden rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm">You're signed in as <strong id="verify-signed-in-email"></strong>, so your email is already verified.</p>
+            <p id="verify-signed-in" class="hidden rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">You're signed in as <strong class="text-gray-900" id="verify-signed-in-email"></strong>, so your email is already verified.</p>
           </section>
 
           <div id="wizard-nav" class="mt-8 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -246,36 +246,36 @@ const boostBenefits = [
           </div>
         </form>
 
-        <section id="state-check-email" class="hidden rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-8 space-y-4" aria-live="polite">
-          <h2 class="text-2xl font-bold">Check your inbox</h2>
-          <p class="text-gray-300">We sent a link to <strong id="sent-to"></strong>. Open it <strong>in this browser</strong> to verify your email and send your listing for review.</p>
-          <p class="text-sm text-gray-400">The link expires in about an hour. Nothing is published until we review it. Can't find it? Check your spam folder.</p>
+        <section id="state-check-email" class="hidden rounded-2xl border border-gray-200 bg-white shadow-lg p-5 md:p-8 space-y-4" aria-live="polite">
+          <h2 class="text-2xl font-bold text-gray-900">Check your inbox</h2>
+          <p class="text-gray-700">We sent a link to <strong class="text-gray-900" id="sent-to"></strong>. Open it <strong>in this browser</strong> to verify your email and send your listing for review.</p>
+          <p class="text-sm text-gray-600">The link expires in about an hour. Nothing is published until we review it. Can't find it? Check your spam folder.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
             <button type="button" id="resend-link" class={secondaryButton}>Resend link</button>
             <button type="button" id="change-email" class={secondaryButton}>Use a different email</button>
           </div>
-          <p id="resend-status" class="hidden text-sm text-green-400" role="status"></p>
+          <p id="resend-status" class="hidden text-sm text-green-700" role="status"></p>
         </section>
 
-        <section id="state-submitting" class="hidden rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-8" role="status">
-          <h2 class="text-2xl font-bold">Sending your listing for review…</h2>
-          <p class="text-gray-400 mt-2">Your email is verified. One moment.</p>
+        <section id="state-submitting" class="hidden rounded-2xl border border-gray-200 bg-white shadow-lg p-5 md:p-8" role="status">
+          <h2 class="text-2xl font-bold text-gray-900">Sending your listing for review…</h2>
+          <p class="text-gray-600 mt-2">Your email is verified. One moment.</p>
         </section>
 
-        <section id="state-done" class="hidden rounded-2xl border border-yellow-400/30 bg-yellow-400/[0.06] p-5 md:p-8 space-y-4" role="status">
+        <section id="state-done" class="hidden rounded-2xl border-2 border-yellow-400 bg-yellow-50 shadow-lg p-5 md:p-8 space-y-4" role="status">
           <span class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black" aria-hidden="true"><MaterialSymbolsCheck width="24" height="24" /></span>
-          <h2 class="text-2xl md:text-3xl font-bold">Submitted for review</h2>
-          <p class="text-gray-200"><strong id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
-          <p id="done-boost" class="hidden text-gray-300 text-sm">You chose <strong id="done-boost-plan"></strong>. Once your listing is approved, start it from <a href="/console/boost/" class="text-yellow-400 underline hover:text-yellow-300">Boost in your account</a> with secure Stripe checkout. Nothing has been charged.</p>
+          <h2 class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
+          <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
+          <p id="done-boost" class="hidden text-gray-700 text-sm">You chose <strong class="text-gray-900" id="done-boost-plan"></strong>. Once your listing is approved, start it from <a href="/console/boost/" class="text-yellow-700 underline hover:text-yellow-800">Boost in your account</a> with secure Stripe checkout. Nothing has been charged.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
             <a href="/console/" class={primaryButton}>Go to my listings</a>
             <a href="/nomad_directory/" class={secondaryButton}>Back to the directory</a>
           </div>
         </section>
 
-        <section id="state-missing" class="hidden rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-8 space-y-4" role="status">
-          <h2 class="text-2xl font-bold">Your email is verified</h2>
-          <p class="text-gray-300">We couldn't find your listing form in this browser. This happens if the link was opened on another device or browser.</p>
+        <section id="state-missing" class="hidden rounded-2xl border border-gray-200 bg-white shadow-lg p-5 md:p-8 space-y-4" role="status">
+          <h2 class="text-2xl font-bold text-gray-900">Your email is verified</h2>
+          <p class="text-gray-700">We couldn't find your listing form in this browser. This happens if the link was opened on another device or browser.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
             <a href="/console/" class={primaryButton}>Go to my listings</a>
             <button type="button" id="start-over" class={secondaryButton}>Start a new listing</button>
@@ -454,18 +454,18 @@ const boostBenefits = [
     byId('progress-name').textContent = current.label
     byId('progress-bar').style.width = `${((state.step + 1) / total) * 100}%`
     document.querySelectorAll<HTMLElement>('[data-progress-step]').forEach((item, index) => {
-      item.classList.toggle('text-yellow-400', index <= state.step)
+      item.classList.toggle('text-yellow-700', index <= state.step)
       item.classList.toggle('font-semibold', index === state.step)
+      item.classList.toggle('text-gray-600', index > state.step)
     })
     backButton.classList.toggle('invisible', state.step === 0)
     if (current.id === 'boost') renderPreview()
     if (current.id === 'verify') {
       byId('verify-email-field').classList.toggle('hidden', Boolean(signedInEmail))
-      byId('verify-name-fields').classList.toggle('hidden', Boolean(signedInEmail))
       byId('verify-signed-in').classList.toggle('hidden', !signedInEmail)
       byId('verify-signed-in-email').textContent = signedInEmail
       byId('verify-intro').textContent = signedInEmail
-        ? 'Last step. Send your listing for review.'
+        ? 'Last step. Enter your name and send your listing for review.'
         : "Last step. We'll email you a link. Click it to confirm it's you and send your listing for review."
     }
     updateNextLabel()
@@ -509,7 +509,7 @@ const boostBenefits = [
     showView('submitting')
     const body = new FormData()
     body.set('intent', 'submit')
-    for (const name of ['title', 'category', 'website', 'description', 'location', 'special_offer', 'boost'] as const) body.set(name, state.values[name])
+    for (const name of ['title', 'category', 'website', 'description', 'location', 'special_offer', 'boost', 'contact_first_name', 'contact_last_name'] as const) body.set(name, state.values[name])
     if (state.logo) {
       const blob = await (await fetch(state.logo)).blob()
       body.set('logo', new File([blob], 'logo.webp', { type: 'image/webp' }))
@@ -641,13 +641,13 @@ const boostBenefits = [
     readForm()
     showAlert('')
     const current = ADD_LISTING_STEPS[state.step].id
+    const errors = validateAddListing(state.values, categories, current)
+    if (!showErrors(errors, stepFields(current))) return
     if (current === 'verify' && signedInEmail) {
       save()
       await submitListing()
       return
     }
-    const errors = validateAddListing(state.values, categories, current)
-    if (!showErrors(errors, stepFields(current))) return
     if (current === 'business') state.values.website = (field('website')!.value = state.values.website.trim())
     if (current !== 'verify') {
       state.step += 1

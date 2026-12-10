@@ -73,27 +73,22 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const payload = addListingPayload(values, image)
       const contactFirstName = values.contact_first_name.trim()
       const contactLastName = values.contact_last_name.trim()
-      const { data, error } = await supabase.rpc('directory_save_listing', {
+      const { data: listingId, error: saveError } = await supabase.rpc('directory_save_listing', {
         p_id: null,
         p_payload: payload,
         p_submit: true,
         p_version: 0,
+        p_contact_first_name: contactFirstName,
+        p_contact_last_name: contactLastName,
       })
-      if (error) throw error
-      // Update contact names separately after listing creation
-      if (contactFirstName || contactLastName) {
-        await supabase
-          .from('directory_managed_listings')
-          .update({ contact_first_name: contactFirstName, contact_last_name: contactLastName })
-          .eq('id', data)
-      }
+      if (saveError) throw saveError
       await notifyAdminListingSubmitted({
         title: payload.title,
         isNewListing: true,
         origin: url.origin,
         note: addListingBoostNote(values.boost),
       })
-      return json({ ok: true, id: data })
+      return json({ ok: true, id: listingId })
     } catch (err) {
       return json({ error: workspaceError(err) }, 400)
     }

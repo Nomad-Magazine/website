@@ -22,7 +22,7 @@ if (Astro.request.method === 'POST') {
   if (kind === 'listing') {
     const { data: row } = await client
       .from('directory_managed_listings')
-      .select('id,legacy_id,owner_id,draft,published,contact_first_name,contact_last_name')
+      .select('id,legacy_id,owner_id,draft,published')
       .eq('id', listingId)
       .single()
     if (row) {
@@ -128,9 +128,9 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
   {
     queue.map((item) => {
       const summary = reviewSummary(item)
-      const contactName = 'contact_first_name' in item && (item.contact_first_name || item.contact_last_name) 
-        ? `${String(item.contact_first_name || '').trim()} ${String(item.contact_last_name || '').trim()}`.trim()
-        : ''
+      const firstName = 'contact_first_name' in item ? String(item.contact_first_name || '').trim() : ''
+      const lastName = 'contact_last_name' in item ? String(item.contact_last_name || '').trim() : ''
+      const contactName = firstName || lastName ? `${firstName} ${lastName}`.trim() : ''
       return (
       <section class="panel">
         <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
