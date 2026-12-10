@@ -4,7 +4,7 @@ import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
-import { loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
+import { listingStatusChip, loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
   data: { user },
@@ -91,7 +91,7 @@ if (Astro.request.method === 'POST' && !error) {
           <section class="panel">
             <div class="row">
               <h3>Listing details</h3>
-              {listing && <span class={`tag ${listing.status}`}>{listing.status}</span>}
+              {listing && <span class={`tag tag-${listingStatusChip(listing).tone}`}>{listingStatusChip(listing).label}</span>}
             </div>
             <div class="grid">
               <>

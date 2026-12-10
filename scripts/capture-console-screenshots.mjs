@@ -9,6 +9,8 @@
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=before --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=after --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=copy --phase=after --out=pr-assets/console-copy
+ *        node scripts/capture-console-screenshots.mjs --set=status-labels --phase=after --out=pr-assets/status-labels
+ *        node scripts/capture-console-screenshots.mjs --set=review-queue --phase=after --out=pr-assets/review-queue
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -174,6 +176,15 @@ const allPosts = [
   },
 ]
 
+const statusListings = [
+  { ...allListings[0], id: '10000000-0000-4000-8000-000000000011', draft: { ...allListings[0].draft, title: 'Harbor Coliving Lisboa (live, unsaved draft)', special_offer: '15% off the first month' }, status: 'draft' },
+  { ...allListings[2], id: '10000000-0000-4000-8000-000000000012', draft: { ...allListings[2].draft, title: 'Nomad Grove Café (changes requested)' }, status: 'rejected', review_notes: 'Please shorten the description and add a promo code.' },
+  { ...allListings[2], id: '10000000-0000-4000-8000-000000000013', draft: { ...allListings[2].draft, title: 'Nomad Grove Café (live, update in review)' }, status: 'pending' },
+  { ...allListings[1], id: '10000000-0000-4000-8000-000000000014', draft: { ...allListings[1].draft, title: 'Summit Remote Hub (new, in review)' }, status: 'pending' },
+  { ...allListings[1], id: '10000000-0000-4000-8000-000000000015', draft: { ...allListings[1].draft, title: 'Summit Remote Hub (new draft)' }, status: 'draft' },
+  { ...allListings[0], id: '10000000-0000-4000-8000-000000000016', draft: { ...allListings[0].draft, title: 'Harbor Coliving Lisboa (live)' } },
+]
+
 const awards = [
   {
     id: '90000000-0000-4000-8000-000000000001',
@@ -231,6 +242,10 @@ let autoClaimLinked = false
 function applyFixture(mode) {
   if (mode === 'auto-claim') {
     fixtureListings = [autoClaimListing]
+    fixturePosts = []
+    autoClaimLinked = true
+  } else if (mode === 'statuses') {
+    fixtureListings = statusListings
     fixturePosts = []
     autoClaimLinked = true
   } else if (mode === 'single') {
@@ -551,6 +566,15 @@ try {
       files.push(out)
       await anon.close()
     }
+  } else if (captureSet === 'status-labels') {
+    for (const [width, suffix] of [[1280, ''], [390, '-mobile']]) {
+      files.push(await capture(page, 'listings' + suffix, '/console/', width, width > 800 ? 1500 : 2600, { fixture: 'statuses' }))
+      files.push(await capture(page, 'edit-draft-on-live' + suffix, '/console/directory-submission/?id=' + statusListings[0].id, width, width > 800 ? 1100 : 1900, { fixture: 'statuses' }))
+      files.push(await capture(page, 'edit-changes-requested' + suffix, '/console/directory-submission/?id=' + statusListings[1].id, width, width > 800 ? 1100 : 1900, { fixture: 'statuses' }))
+    }
+  } else if (captureSet === 'review-queue') {
+    files.push(await capture(page, 'review-queue', '/console/admin/directory/', 1280, 1000, { admin: true }))
+    files.push(await capture(page, 'review-queue-mobile', '/console/admin/directory/', 390, 1400, { admin: true }))
   } else if (captureSet === 'pr-sponsorship') {
     for (const state of ['inactive', 'active']) {
       for (const [width, mobile] of [

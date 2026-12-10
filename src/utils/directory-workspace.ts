@@ -23,6 +23,18 @@ export type WorkspacePost = {
   version: number
   updated_at: string
 }
+export type ListingStatusChip = { label: string; tone: 'live' | 'pending' | 'draft' | 'changes' }
+/** Owner-facing status for a listing: never show the raw database status. */
+export function listingStatusChip(listing: Pick<WorkspaceListing, 'status' | 'published' | 'review_notes'>): ListingStatusChip {
+  if (listing.status === 'rejected' || (listing.status === 'pending' && listing.review_notes?.trim())) {
+    return { label: 'Changes requested', tone: 'changes' }
+  }
+  if (listing.status === 'pending' && listing.published) return { label: 'Live · Update in review', tone: 'pending' }
+  if (listing.status === 'pending') return { label: 'In review', tone: 'pending' }
+  if (listing.published && listing.status === 'approved') return { label: 'Live', tone: 'live' }
+  if (listing.published) return { label: 'Live · Unsubmitted changes', tone: 'draft' }
+  return { label: 'Draft', tone: 'draft' }
+}
 export const emptyListing: ListingPayload = { title: '', description: '', website: '', category: '', location: '', special_offer: '', image: '' }
 export const textField = (form: FormData, key: string) => String(form.get(key) || '').trim()
 export function workspaceError(error: unknown): string {
