@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'bun:test'
+import {
+  ADD_LISTING_STEPS,
+  addListingBoostNote,
+  addListingPayload,
+  emptyAddListing,
+  normalizeWebsite,
+  validateAddListing,
+} from '../src/utils/directory-add-listing'
+import { directoryReturnTo } from '../src/utils/directory-votes'
+import { buildAdminSubmissionEmail } from '../src/utils/directory-console-email'
+
+// Labels as in DIRECTORY_CATEGORIES (that module needs the Cloudflare runtime).
+const categories = ['Coliving', 'Coworking', 'eSim']
+const valid = {
+  ...emptyAddListing,
+  title: 'Harbor Coliving',
+  category: 'Coliving',
+  website: 'harbor.example',
+  description: 'Bright rooms and a shared workspace for remote workers.',
+}
+
+describe('add-listing wizard', () => {
+  test('steps end with the upsell and email verification', () => {
+    expect(ADD_LISTING_STEPS.map((step) => step.id)).toEqual(['business', 'about', 'logo', 'boost', 'verify'])
+  })
+
+  test('website is normalised to HTTPS', () => {
+    expect(normalizeWebsite('example.com')).toBe('https://example.com')
+    expect(normalizeWebsite(' http://example.com/a ')).toBe('https://example.com/a')
+    expect(normalizeWebsite('HTTPS://example.com')).toBe('https://example.com')
+    expect(normalizeWebsite('')).toBe('')
+  })
+
+  test('each step only reports its own fields', () => {
+    const empty = { ...emptyAddListing }
+    expect(Object.keys(validateAddListing(empty, categories, 'business')).sort()).toEqual(['category', 'title', 'website'])
+    expect(Object.keys(validateAddListing(empty, categories, 'about'))).toEqual(['description'])
+    expect(validateAddListing(empty, categories, 'logo')).toEqual({})
+    expect(validateAddListing(empty, categories, 'boost')).toEqual({})
+    expect(Object.keys(validateAddListing(empty, categories, 'verify'))).toEqual(['email'])
+  })
+
+  test('matches the database limits', () => {
+    expect(validateAddListing(valid, categories)).toEqual({})
+    expect(validateAddListing({ ...valid, title: 'A' }, categories).title).toBeTruthy()
+    expect(validateAddListing({ ...valid, description: 'Too short' }, categories).description).toBeTruthy()
+    expect(validateAddListing({ ...valid, category: 'Not a category' }, categories).category).toBeTruthy()
+    expect(validateAddListing({ ...valid, website: 'ftp://x.example' }, categories).website).toBeTruthy()
+    expect(validateAddListing({ ...valid, website: 'has space.com' }, categories).website).toBeTruthy()
+    expect(validateAddListing({ ...valid, boost: 'lifetime' }, categories).boost).toBeTruthy()
+    expect(validateAddListing({ ...valid, email: 'nope' }, categories, 'verify').email).toBeTruthy()
+    expect(validateAddListing({ ...valid, email: 'owner@example.test' }, categories, 'verify')).toEqual({})
+  })
+
+  test('payload has exactly the console listing fields', () => {
+    const payload = addListingPayload({ ...valid, location: ' Lisbon ', boost: 'monthly', email: 'x@example.test' }, 'storage://a/b.webp')
+    expect(payload).toEqual({
+      title: 'Harbor Coliving',
+      description: 'Bright rooms and a shared workspace for remote workers.',
+      website: 'https://harbor.example',
+      category: 'Coliving',
+      location: 'Lisbon',
+      special_offer: '',
+      image: 'storage://a/b.webp',
+    })
+  })
+
+  test('boost choice becomes an admin note, free adds nothing', () => {
+    expect(addListingBoostNote('free')).toBe('')
+    expect(addListingBoostNote('monthly')).toContain('€19 / month')
+    expect(addListingBoostNote('yearly')).toContain('€190 / year')
+    expect(addListingBoostNote('yearly')).toContain('Nothing was charged')
+  })
+
+  test('admin email includes the note only when given', () => {
+    const base = { title: 'Harbor', submissionType: 'New listing', reviewQueueUrl: 'https://nomad-magazine.com/console/admin/directory/' }
+    const plain = buildAdminSubmissionEmail(base)
+    expect(plain.text).toBe('A new listing is waiting in the Nomad Directory console.\n\nHarbor (New listing)\n\nReview queue: https://nomad-magazine.com/console/admin/directory/')
+    const noted = buildAdminSubmissionEmail({ ...base, note: 'Owner is interested in <Boost>' })
+    expect(noted.text).toContain('Owner is interested in <Boost>')
+    expect(noted.html).toContain('Owner is interested in &lt;Boost&gt;')
+  })
+
+  test('magic link may return to the wizard', () => {
+    expect(directoryReturnTo('/nomad-directory-add/?verified=1')).toBe('/nomad-directory-add/?verified=1')
+    expect(directoryReturnTo('/nomad-directory-add-evil/')).toBe('/console/')
+  })
+})

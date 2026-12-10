@@ -1,0 +1,102 @@
+import type { ListingPayload } from './directory-workspace'
+
+/** Steps of the public add-listing wizard (/nomad-directory-add/), in order. */
+export const ADD_LISTING_STEPS = [
+  { id: 'business', label: 'Business' },
+  { id: 'about', label: 'Details' },
+  { id: 'logo', label: 'Logo' },
+  { id: 'boost', label: 'Preview' },
+  { id: 'verify', label: 'Email' },
+] as const
+export type AddListingStepId = (typeof ADD_LISTING_STEPS)[number]['id']
+export type AddListingBoost = 'free' | 'monthly' | 'yearly'
+export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string }
+export type AddListingErrors = Partial<Record<keyof AddListingValues, string>>
+
+export const emptyAddListing: AddListingValues = {
+  title: '',
+  category: '',
+  website: '',
+  description: '',
+  location: '',
+  special_offer: '',
+  boost: 'free',
+  email: '',
+}
+
+/** Paid options shown on the upsell step; prices match the existing Stripe Boost prices (console /console/boost/). */
+export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, { label: string; price: string }> = {
+  monthly: { label: 'Boost monthly', price: '€19 / month' },
+  yearly: { label: 'Boost yearly', price: '€190 / year' },
+}
+
+const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Accepts "example.com" or "http://example.com" and returns the HTTPS form the directory requires. */
+export function normalizeWebsite(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  if (/^https:\/\//i.test(trimmed)) return 'https://' + trimmed.slice(8)
+  if (/^http:\/\//i.test(trimmed)) return 'https://' + trimmed.slice(7)
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed
+  return 'https://' + trimmed.replace(/^\/+/, '')
+}
+
+const fieldsByStep: Record<AddListingStepId, (keyof AddListingValues)[]> = {
+  business: ['title', 'category', 'website'],
+  about: ['description', 'location', 'special_offer'],
+  logo: [],
+  boost: ['boost'],
+  verify: ['email'],
+}
+
+/** Same limits as the console form and public.directory_clean_payload, so the database never rejects a wizard submission. */
+export function validateAddListing(values: AddListingValues, categories: readonly string[], step?: AddListingStepId): AddListingErrors {
+  const errors: AddListingErrors = {}
+  const only = step ? new Set(fieldsByStep[step]) : null
+  const check = (field: keyof AddListingValues, message: string | false) => {
+    if (message && (!only || only.has(field))) errors[field] = message
+  }
+  const title = values.title.trim()
+  const description = values.description.trim()
+  const website = normalizeWebsite(values.website)
+  check('title', !title ? 'Enter your business name.' : title.length < 2 || title.length > 120 ? 'Use 2–120 characters for the name.' : false)
+  check('category', !categories.includes(values.category) ? 'Choose a category.' : false)
+  check('website', !website ? 'Enter your website.' : !httpsUrl.test(website) || website.length > 2000 ? 'Enter a valid website, for example https://yourbusiness.com' : false)
+  check(
+    'description',
+    !description
+      ? 'Describe your business in a few sentences.'
+      : description.length < 20
+        ? 'Add a little more detail (at least 20 characters).'
+        : description.length > 4000
+          ? 'Keep the description under 4,000 characters.'
+          : false,
+  )
+  check('location', values.location.trim().length > 300 ? 'Keep the location under 300 characters.' : false)
+  check('special_offer', values.special_offer.trim().length > 4000 ? 'Keep the offer under 4,000 characters.' : false)
+  check('boost', !['free', 'monthly', 'yearly'].includes(values.boost) ? 'Choose a listing option.' : false)
+  if (step === 'verify') check('email', !emailPattern.test(values.email.trim()) ? 'Enter a valid email address.' : false)
+  return errors
+}
+
+/** The listing payload saved through directory_save_listing (same shape as the console form). */
+export function addListingPayload(values: AddListingValues, image = ''): ListingPayload {
+  return {
+    title: values.title.trim(),
+    description: values.description.trim(),
+    website: normalizeWebsite(values.website),
+    category: values.category,
+    location: values.location.trim(),
+    special_offer: values.special_offer.trim(),
+    image,
+  }
+}
+
+/** One line for the admin review email when the owner picked a paid option on the upsell step. */
+export function addListingBoostNote(boost: AddListingBoost): string {
+  if (boost === 'free') return ''
+  const plan = ADD_LISTING_BOOST_PLANS[boost]
+  return 'Owner is interested in ' + plan.label + ' (' + plan.price + '). Nothing was charged; they can start it from Boost in the console once the listing is approved.'
+}

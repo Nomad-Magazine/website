@@ -1,0 +1,700 @@
+---
+export const prerender = false
+
+import Layout, { type SEOProps } from '~/layouts/Layout.astro'
+import { createSupabaseServerClient } from '~/utils/supabase-server'
+import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
+import { ADD_LISTING_BOOST_PLANS, ADD_LISTING_STEPS } from '~/utils/directory-add-listing'
+import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
+import MaterialSymbolsCheck from '~icons/material-symbols/check'
+
+// Test page for the step-by-step add-listing flow. Not linked anywhere yet; the public "Join the Database" buttons still open SmartSuite.
+Astro.response.headers.set('Cache-Control', 'private, no-store')
+const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
+const {
+  data: { user },
+} = await supabase.auth.getUser()
+const signedInEmail = user?.email_confirmed_at ? user.email || '' : ''
+
+const seo: SEOProps = {
+  noIndex: true,
+  title: 'Add Your Business to the Nomad Directory | Nomad Magazine',
+  description: 'List your business in the Nomad Directory in a few short steps. Add your details and logo, preview your card, verify your email and send it for review.',
+  image: 'https://nomad-magazine.com/images/Nomad-directory.webp',
+  canonical: 'https://nomad-magazine.com/nomad-directory-add/',
+  keywords: 'add nomad directory listing, list my business, digital nomad directory',
+  ogType: 'website',
+}
+
+const fieldClass =
+  'w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus-visible:ring-2 focus-visible:ring-yellow-400/50 aria-[invalid=true]:border-red-400/70'
+const labelClass = 'block text-sm font-medium mb-2'
+const hintClass = 'mt-1.5 text-xs text-gray-400'
+const errorClass = 'mt-1.5 text-sm text-red-400'
+const primaryButton =
+  'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-300 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 disabled:opacity-60 disabled:cursor-wait'
+const secondaryButton =
+  'inline-flex items-center justify-center px-5 py-3 border border-white/15 text-white rounded-lg hover:bg-white/10 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400'
+const boostBenefits = [
+  'Spotlight row at the top of the main directory',
+  'Also shown on your matching category and country pages',
+  'Clearly labelled SPONSORED, cancel any time',
+]
+---
+
+<Layout seo={seo}>
+  <style is:inline>
+    html,
+    body {
+      background-color: #121111;
+    }
+  </style>
+  <div class="bg-hoverw text-white min-h-screen">
+    <section class="pt-12 md:pt-16 pb-20">
+      <div
+        id="add-listing"
+        class="container mx-auto px-4 max-w-2xl"
+        data-signed-in-email={signedInEmail}
+        data-categories={JSON.stringify(DIRECTORY_CATEGORIES.map((category) => category.label))}
+      >
+        <p class="text-sm text-gray-400 mb-4">
+          <a href="/nomad_directory/" class="hover:text-yellow-400 transition-colors">Nomad Directory</a>
+          <span class="mx-2 text-gray-600">/</span>
+          Add your business
+        </p>
+        <div class="flex items-center gap-3 mb-3">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-black" aria-hidden="true">
+            <MaterialSymbolsElectricBolt width="22" height="22" />
+          </span>
+          <h1 class="text-3xl md:text-5xl font-bold">Add your business</h1>
+        </div>
+        <p class="text-gray-400 mb-8">Get in front of thousands of digital nomads. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.</p>
+
+        <div id="wizard-progress" class="mb-8">
+          <div class="flex items-center justify-between text-sm mb-2">
+            <span class="font-semibold text-yellow-400" id="progress-label" aria-live="polite">Step 1 of {ADD_LISTING_STEPS.length}</span>
+            <span class="text-gray-400" id="progress-name">{ADD_LISTING_STEPS[0].label}</span>
+          </div>
+          <div class="h-2 rounded-full bg-white/10 overflow-hidden" aria-hidden="true">
+            <div id="progress-bar" class="h-full bg-yellow-400 rounded-full transition-all duration-300" style={`width:${100 / ADD_LISTING_STEPS.length}%`}></div>
+          </div>
+          <ol class="hidden sm:grid mt-3 text-xs text-gray-500" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
+            {ADD_LISTING_STEPS.map((step, index) => (
+              <li data-progress-step={step.id} class="text-center">{index + 1}. {step.label}</li>
+            ))}
+          </ol>
+        </div>
+
+        <div id="wizard-alert" class="hidden mb-6 px-4 py-3 rounded-lg bg-red-400/10 border border-red-400/20 text-red-400 text-sm" role="alert"></div>
+
+        <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-8">
+          <section data-step="business" class="space-y-5">
+            <div>
+              <h2 class="text-2xl font-bold">Your business</h2>
+              <p class="text-gray-400 text-sm mt-1">The basics nomads need to find you.</p>
+            </div>
+            <div>
+              <label for="title" class={labelClass}>Business name</label>
+              <input id="title" name="title" maxlength="120" autocomplete="organization" placeholder="e.g. Harbor Coliving Lisboa" class={fieldClass} aria-describedby="title-error" />
+              <p id="title-error" class:list={[errorClass, 'hidden']}></p>
+            </div>
+            <div>
+              <label for="category" class={labelClass}>Category</label>
+              <select id="category" name="category" class={fieldClass} aria-describedby="category-error">
+                <option value="">Choose a category</option>
+                {DIRECTORY_CATEGORIES.map((category) => <option value={category.label}>{category.label}</option>)}
+              </select>
+              <p id="category-error" class:list={[errorClass, 'hidden']}></p>
+            </div>
+            <div>
+              <label for="website" class={labelClass}>Website</label>
+              <input id="website" name="website" type="url" inputmode="url" autocomplete="url" placeholder="yourbusiness.com" class={fieldClass} aria-describedby="website-hint website-error" />
+              <p id="website-hint" class={hintClass}>We'll add https:// for you.</p>
+              <p id="website-error" class:list={[errorClass, 'hidden']}></p>
+            </div>
+          </section>
+
+          <section data-step="about" class="space-y-5" hidden>
+            <div>
+              <h2 class="text-2xl font-bold">Tell nomads about it</h2>
+              <p class="text-gray-400 text-sm mt-1">What you offer and why remote workers will love it.</p>
+            </div>
+            <div>
+              <label for="description" class={labelClass}>Short description</label>
+              <textarea id="description" name="description" rows="5" maxlength="4000" placeholder="2–4 sentences: what you do, who it's for, what makes it special." class={fieldClass} aria-describedby="description-hint description-error"></textarea>
+              <p id="description-hint" class={hintClass}><span id="description-count">0</span> characters · at least 20</p>
+              <p id="description-error" class:list={[errorClass, 'hidden']}></p>
+            </div>
+            <div>
+              <label for="location" class={labelClass}>Location <span class="text-gray-500 font-normal">(optional)</span></label>
+              <input id="location" name="location" maxlength="300" placeholder="City, Country or Online" class={fieldClass} aria-describedby="location-error" />
+              <p id="location-error" class:list={[errorClass, 'hidden']}></p>
+            </div>
+            <details id="offer-details" class="rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3">
+              <summary class="cursor-pointer text-sm font-medium text-yellow-400">Add a special offer for Nomad Magazine readers (optional)</summary>
+              <div class="mt-3">
+                <label for="special_offer" class={labelClass}>Member offer</label>
+                <textarea id="special_offer" name="special_offer" rows="3" maxlength="4000" placeholder="e.g. 10% off the first month with code NOMAD10" class={fieldClass} aria-describedby="special_offer-error"></textarea>
+                <p id="special_offer-error" class:list={[errorClass, 'hidden']}></p>
+              </div>
+            </details>
+          </section>
+
+          <section data-step="logo" class="space-y-5" hidden>
+            <div>
+              <h2 class="text-2xl font-bold">Add your logo</h2>
+              <p class="text-gray-400 text-sm mt-1">A square logo looks best. PNG, JPG or WebP; we convert it for you.</p>
+            </div>
+            <div class="flex items-center gap-5">
+              <div id="logo-preview" class="w-24 h-24 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                <span id="logo-initial" class="text-3xl font-bold text-gray-400" aria-hidden="true">?</span>
+                <img id="logo-image" alt="Your logo preview" class="hidden w-full h-full object-contain" width="96" height="96" />
+              </div>
+              <div class="space-y-2">
+                <label for="logo" class={secondaryButton + ' cursor-pointer'}>Choose a logo</label>
+                <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-describedby="logo-hint logo-error" />
+                <button type="button" id="logo-remove" class="hidden block text-sm text-gray-400 underline hover:text-white">Remove logo</button>
+              </div>
+            </div>
+            <p id="logo-hint" class={hintClass}>Optional. Without a logo we show the first letter of your business name.</p>
+            <p id="logo-error" class:list={[errorClass, 'hidden']} role="alert"></p>
+          </section>
+
+          <section data-step="boost" class="space-y-6" hidden>
+            <div>
+              <h2 class="text-2xl font-bold">Preview your listing</h2>
+              <p class="text-gray-400 text-sm mt-1">This is how your card will look in the directory.</p>
+            </div>
+            <article id="card-preview" class="bg-white/5 border border-white/10 rounded-2xl p-5">
+              <div class="flex items-start gap-4">
+                <div class="w-14 h-14 rounded-xl shrink-0 overflow-hidden flex items-center justify-center bg-white/10">
+                  <img id="card-logo" alt="" class="hidden w-full h-full object-contain" width="56" height="56" />
+                  <span id="card-initial" class="text-xl font-bold text-gray-300" aria-hidden="true"></span>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+                    <h3 id="card-title" class="text-base font-bold text-white leading-tight"></h3>
+                    <span id="card-category" class="bg-yellow-400/20 text-yellow-400 px-2.5 py-0.5 rounded-full text-xs font-medium border border-yellow-400/30"></span>
+                  </div>
+                  <p id="card-description" class="text-gray-300 text-sm leading-relaxed whitespace-pre-line"></p>
+                  <div id="card-offer" class="hidden mt-3 p-3 bg-yellow-400/10 border-l-4 border-yellow-400 rounded-r-lg">
+                    <p class="text-yellow-400 font-bold text-xs uppercase mb-1">Special Offer:</p>
+                    <p id="card-offer-text" class="text-gray-200 text-sm whitespace-pre-line"></p>
+                  </div>
+                  <p class="mt-2 text-blue-300 underline text-xs">Learn more →</p>
+                </div>
+              </div>
+            </article>
+
+            <fieldset class="space-y-3">
+              <legend class="text-xl font-bold mb-1">Want more visibility?</legend>
+              <p class="text-gray-400 text-sm mb-3">Optional. Boost puts your card in the Sponsored spotlight. You don't pay now: you can start Boost from your account once your listing is approved.</p>
+              <ul class="space-y-1.5 mb-4 text-sm text-gray-300">
+                {boostBenefits.map((benefit) => (
+                  <li class="flex items-start gap-2"><MaterialSymbolsCheck width="18" height="18" class="text-yellow-400 shrink-0 mt-0.5" aria-hidden="true" />{benefit}</li>
+                ))}
+              </ul>
+              <label class="boost-option flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-400/10">
+                <input type="radio" name="boost" value="free" class="accent-yellow-400 w-4 h-4" checked />
+                <span class="flex-1"><span class="font-semibold">Free listing</span><span class="block text-xs text-gray-400">Standard card in the directory</span></span>
+                <span class="font-semibold">€0</span>
+              </label>
+              <label class="boost-option flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-400/10">
+                <input type="radio" name="boost" value="monthly" class="accent-yellow-400 w-4 h-4" />
+                <span class="flex-1"><span class="font-semibold">{ADD_LISTING_BOOST_PLANS.monthly.label}</span><span class="block text-xs text-gray-400">Sponsored spotlight, cancel any time</span></span>
+                <span class="font-semibold whitespace-nowrap">{ADD_LISTING_BOOST_PLANS.monthly.price}</span>
+              </label>
+              <label class="boost-option flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-400/10">
+                <input type="radio" name="boost" value="yearly" class="accent-yellow-400 w-4 h-4" />
+                <span class="flex-1"><span class="font-semibold">{ADD_LISTING_BOOST_PLANS.yearly.label}</span><span class="block text-xs text-gray-400">Save 2 months</span></span>
+                <span class="font-semibold whitespace-nowrap">{ADD_LISTING_BOOST_PLANS.yearly.price}</span>
+              </label>
+            </fieldset>
+            <button type="button" id="skip-boost" class="text-sm text-gray-400 underline hover:text-white">Skip, continue with a free listing</button>
+          </section>
+
+          <section data-step="verify" class="space-y-5" hidden>
+            <div>
+              <h2 class="text-2xl font-bold">Verify your email</h2>
+              <p id="verify-intro" class="text-gray-400 text-sm mt-1">Last step. We'll email you a link. Click it to confirm it's you and send your listing for review.</p>
+            </div>
+            <div id="verify-email-field">
+              <label for="email" class={labelClass}>Your email</label>
+              <input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" class={fieldClass} aria-describedby="email-hint email-error" />
+              <p id="email-hint" class={hintClass}>This becomes your login to manage the listing later. We never show it publicly.</p>
+              <p id="email-error" class:list={[errorClass, 'hidden']}></p>
+            </div>
+            <p id="verify-signed-in" class="hidden rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm">You're signed in as <strong id="verify-signed-in-email"></strong>, so your email is already verified.</p>
+          </section>
+
+          <div id="wizard-nav" class="mt-8 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+            <button type="button" id="wizard-back" class={secondaryButton}>Back</button>
+            <button type="submit" id="wizard-next" class={primaryButton}>Next</button>
+          </div>
+        </form>
+
+        <section id="state-check-email" class="hidden rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-8 space-y-4" aria-live="polite">
+          <h2 class="text-2xl font-bold">Check your inbox</h2>
+          <p class="text-gray-300">We sent a link to <strong id="sent-to"></strong>. Open it <strong>in this browser</strong> to verify your email and send your listing for review.</p>
+          <p class="text-sm text-gray-400">The link expires in about an hour. Nothing is published until we review it. Can't find it? Check your spam folder.</p>
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <button type="button" id="resend-link" class={secondaryButton}>Resend link</button>
+            <button type="button" id="change-email" class={secondaryButton}>Use a different email</button>
+          </div>
+          <p id="resend-status" class="hidden text-sm text-green-400" role="status"></p>
+        </section>
+
+        <section id="state-submitting" class="hidden rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-8" role="status">
+          <h2 class="text-2xl font-bold">Sending your listing for review…</h2>
+          <p class="text-gray-400 mt-2">Your email is verified. One moment.</p>
+        </section>
+
+        <section id="state-done" class="hidden rounded-2xl border border-yellow-400/30 bg-yellow-400/[0.06] p-5 md:p-8 space-y-4" role="status">
+          <span class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black" aria-hidden="true"><MaterialSymbolsCheck width="24" height="24" /></span>
+          <h2 class="text-2xl md:text-3xl font-bold">Submitted for review</h2>
+          <p class="text-gray-200"><strong id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
+          <p id="done-boost" class="hidden text-gray-300 text-sm">You chose <strong id="done-boost-plan"></strong>. Once your listing is approved, start it from <a href="/console/boost/" class="text-yellow-400 underline hover:text-yellow-300">Boost in your account</a> with secure Stripe checkout. Nothing has been charged.</p>
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <a href="/console/" class={primaryButton}>Go to my listings</a>
+            <a href="/nomad_directory/" class={secondaryButton}>Back to the directory</a>
+          </div>
+        </section>
+
+        <section id="state-missing" class="hidden rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-8 space-y-4" role="status">
+          <h2 class="text-2xl font-bold">Your email is verified</h2>
+          <p class="text-gray-300">We couldn't find your listing form in this browser. This happens if the link was opened on another device or browser.</p>
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <a href="/console/" class={primaryButton}>Go to my listings</a>
+            <button type="button" id="start-over" class={secondaryButton}>Start a new listing</button>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+</Layout>
+
+<script>
+  import {
+    ADD_LISTING_BOOST_PLANS,
+    ADD_LISTING_STEPS,
+    emptyAddListing,
+    validateAddListing,
+    type AddListingErrors,
+    type AddListingStepId,
+    type AddListingValues,
+  } from '~/utils/directory-add-listing'
+
+  type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
+  const STORAGE_KEY = 'nomad-directory-add-v1'
+  const root = document.getElementById('add-listing') as HTMLElement
+  const form = document.getElementById('wizard') as HTMLFormElement
+  const categories: string[] = JSON.parse(root.dataset.categories || '[]')
+  const signedInEmail = root.dataset.signedInEmail || ''
+  const fieldNames = ['title', 'category', 'website', 'description', 'location', 'special_offer', 'email'] as const
+  const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+  const alertBox = byId('wizard-alert')
+  const nextButton = byId<HTMLButtonElement>('wizard-next')
+  const backButton = byId<HTMLButtonElement>('wizard-back')
+
+  function load(): Saved {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as Partial<Saved> | null
+      if (saved && typeof saved === 'object') {
+        return {
+          values: { ...emptyAddListing, ...(saved.values || {}) },
+          step: Math.min(Math.max(Number(saved.step) || 0, 0), ADD_LISTING_STEPS.length - 1),
+          logo: typeof saved.logo === 'string' ? saved.logo : '',
+          sentTo: typeof saved.sentTo === 'string' ? saved.sentTo : '',
+        }
+      }
+    } catch {
+      /* Private mode or corrupted data: start fresh. */
+    }
+    return { values: { ...emptyAddListing }, step: 0, logo: '', sentTo: '' }
+  }
+  const state = load()
+  let logoSaveFailed = false
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      logoSaveFailed = false
+    } catch {
+      // Storage full (large logo): keep everything except the logo.
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, logo: '' }))
+        logoSaveFailed = Boolean(state.logo)
+      } catch {
+        /* Storage unavailable: progress lives only in this tab. */
+      }
+    }
+  }
+  function clearSaved() {
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function showAlert(message: string) {
+    alertBox.textContent = message
+    alertBox.classList.toggle('hidden', !message)
+  }
+
+  function field(name: string) {
+    return form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null
+  }
+
+  function fillForm() {
+    for (const name of fieldNames) {
+      const input = field(name)
+      if (input) input.value = state.values[name]
+    }
+    const boost = form.querySelector<HTMLInputElement>(`input[name="boost"][value="${state.values.boost}"]`)
+    if (boost) boost.checked = true
+    if (state.values.special_offer) (byId<HTMLDetailsElement>('offer-details')).open = true
+    updateCount()
+    renderLogo()
+  }
+
+  function readForm() {
+    for (const name of fieldNames) {
+      const input = field(name)
+      if (input) state.values[name] = input.value
+    }
+    const boost = form.querySelector<HTMLInputElement>('input[name="boost"]:checked')
+    state.values.boost = (boost?.value as AddListingValues['boost']) || 'free'
+  }
+
+  function showErrors(errors: AddListingErrors, names: readonly string[]) {
+    let first = ''
+    for (const name of names) {
+      const message = errors[name as keyof AddListingErrors] || ''
+      const input = field(name)
+      const errorEl = document.getElementById(`${name}-error`)
+      if (errorEl) {
+        errorEl.textContent = message
+        errorEl.classList.toggle('hidden', !message)
+      }
+      if (input) input.setAttribute('aria-invalid', message ? 'true' : 'false')
+      if (message && !first) first = name
+    }
+    if (first) {
+      if (first === 'special_offer') byId<HTMLDetailsElement>('offer-details').open = true
+      field(first)?.focus()
+    }
+    return !first
+  }
+
+  function updateCount() {
+    byId('description-count').textContent = String(field('description')?.value.trim().length || 0)
+  }
+
+  function renderLogo() {
+    const img = byId<HTMLImageElement>('logo-image')
+    const cardLogo = byId<HTMLImageElement>('card-logo')
+    const initial = (state.values.title.trim().charAt(0) || '?').toUpperCase()
+    byId('logo-initial').textContent = initial
+    byId('card-initial').textContent = initial
+    for (const el of [img, cardLogo]) {
+      if (state.logo) el.src = state.logo
+      else el.removeAttribute('src')
+      el.classList.toggle('hidden', !state.logo)
+    }
+    byId('logo-initial').classList.toggle('hidden', Boolean(state.logo))
+    byId('card-initial').classList.toggle('hidden', Boolean(state.logo))
+    byId('logo-remove').classList.toggle('hidden', !state.logo)
+  }
+
+  function renderPreview() {
+    byId('card-title').textContent = state.values.title.trim()
+    byId('card-category').textContent = state.values.category
+    byId('card-description').textContent = state.values.description.trim()
+    const offer = state.values.special_offer.trim()
+    byId('card-offer-text').textContent = offer
+    byId('card-offer').classList.toggle('hidden', !offer)
+    renderLogo()
+  }
+
+  function updateNextLabel() {
+    const step = ADD_LISTING_STEPS[state.step].id
+    if (step === 'boost') nextButton.textContent = state.values.boost === 'free' ? 'Continue with free listing' : 'Continue'
+    else if (step === 'verify') nextButton.textContent = signedInEmail ? 'Submit for review' : 'Send verification link'
+    else if (step === 'logo') nextButton.textContent = state.logo ? 'Next' : 'Skip for now'
+    else nextButton.textContent = 'Next'
+  }
+
+  function showView(view: 'wizard' | 'check-email' | 'submitting' | 'done' | 'missing') {
+    form.classList.toggle('hidden', view !== 'wizard')
+    byId('wizard-progress').classList.toggle('hidden', view !== 'wizard' && view !== 'check-email')
+    for (const id of ['check-email', 'submitting', 'done', 'missing']) byId(`state-${id}`).classList.toggle('hidden', view !== id)
+  }
+
+  function renderStep(focus = false) {
+    const total = ADD_LISTING_STEPS.length
+    const current = ADD_LISTING_STEPS[state.step]
+    form.querySelectorAll<HTMLElement>('[data-step]').forEach((section) => {
+      section.hidden = section.dataset.step !== current.id
+    })
+    byId('progress-label').textContent = `Step ${state.step + 1} of ${total}`
+    byId('progress-name').textContent = current.label
+    byId('progress-bar').style.width = `${((state.step + 1) / total) * 100}%`
+    document.querySelectorAll<HTMLElement>('[data-progress-step]').forEach((item, index) => {
+      item.classList.toggle('text-yellow-400', index <= state.step)
+      item.classList.toggle('font-semibold', index === state.step)
+    })
+    backButton.classList.toggle('invisible', state.step === 0)
+    if (current.id === 'boost') renderPreview()
+    if (current.id === 'verify') {
+      byId('verify-email-field').classList.toggle('hidden', Boolean(signedInEmail))
+      byId('verify-signed-in').classList.toggle('hidden', !signedInEmail)
+      byId('verify-signed-in-email').textContent = signedInEmail
+      byId('verify-intro').textContent = signedInEmail
+        ? 'Last step. Send your listing for review.'
+        : "Last step. We'll email you a link. Click it to confirm it's you and send your listing for review."
+    }
+    updateNextLabel()
+    if (focus) {
+      const heading = form.querySelector<HTMLElement>(`[data-step="${current.id}"] h2`)
+      heading?.setAttribute('tabindex', '-1')
+      heading?.focus({ preventScroll: true })
+      root.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  function stepFields(step: AddListingStepId) {
+    return step === 'business' ? ['title', 'category', 'website'] : step === 'about' ? ['description', 'location', 'special_offer'] : step === 'verify' ? ['email'] : []
+  }
+
+  async function postForm(body: FormData) {
+    const response = await fetch('/api/directory-add-listing/', { method: 'POST', body })
+    const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: string; code?: string }
+    return { response, data }
+  }
+
+  async function sendLink(email: string) {
+    const body = new FormData()
+    body.set('intent', 'send-link')
+    body.set('email', email)
+    const { response, data } = await postForm(body)
+    if (!response.ok) throw new Error(data.error || 'Could not send the link. Please try again.')
+  }
+
+  async function submitListing() {
+    const errors = validateAddListing(state.values, categories)
+    const firstInvalid = ADD_LISTING_STEPS.findIndex((step) => stepFields(step.id).some((name) => errors[name as keyof AddListingErrors]))
+    if (firstInvalid >= 0) {
+      state.step = firstInvalid
+      save()
+      showView('wizard')
+      renderStep()
+      showErrors(errors, stepFields(ADD_LISTING_STEPS[firstInvalid].id))
+      return
+    }
+    showView('submitting')
+    const body = new FormData()
+    body.set('intent', 'submit')
+    for (const name of ['title', 'category', 'website', 'description', 'location', 'special_offer', 'boost'] as const) body.set(name, state.values[name])
+    if (state.logo) {
+      const blob = await (await fetch(state.logo)).blob()
+      body.set('logo', new File([blob], 'logo.webp', { type: 'image/webp' }))
+    }
+    try {
+      const { response, data } = await postForm(body)
+      if (response.status === 401) {
+        state.sentTo = ''
+        save()
+        showView('wizard')
+        renderStep()
+        showAlert('Your sign-in link expired or was opened in another browser. Enter your email to get a new one.')
+        return
+      }
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not submit your listing. Please try again.')
+      byId('done-title').textContent = state.values.title.trim()
+      if (state.values.boost !== 'free') {
+        byId('done-boost-plan').textContent = `${ADD_LISTING_BOOST_PLANS[state.values.boost].label} (${ADD_LISTING_BOOST_PLANS[state.values.boost].price})`
+        byId('done-boost').classList.remove('hidden')
+      }
+      clearSaved()
+      showView('done')
+      history.replaceState(null, '', '/nomad-directory-add/')
+    } catch (err) {
+      showView('wizard')
+      renderStep()
+      showAlert(err instanceof Error ? err.message : 'Could not submit your listing. Please try again.')
+    }
+  }
+
+  async function convertLogo(file: File): Promise<string> {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Use a PNG, JPG or WebP image.')
+    if (file.size > 10 * 1024 * 1024) throw new Error('That image is too large. Use one under 10 MB.')
+    const url = URL.createObjectURL(file)
+    try {
+      const img = new Image()
+      img.src = url
+      await img.decode()
+      const scale = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+      const webp = canvas.toDataURL('image/webp', 0.9)
+      if (webp.startsWith('data:image/webp')) return webp
+      // Browsers without WebP encoding (older Safari) can still use a WebP original.
+      if (file.type === 'image/webp' && file.size <= 2 * 1024 * 1024) {
+        return await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result))
+          reader.onerror = () => reject(new Error('Could not read that image.'))
+          reader.readAsDataURL(file)
+        })
+      }
+      throw new Error("Your browser can't convert this image. Upload a WebP logo, or skip this step.")
+    } catch (err) {
+      if (err instanceof Error && /WebP|PNG|large/.test(err.message)) throw err
+      throw new Error('Could not read that image. Try a PNG, JPG or WebP file.')
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+
+  byId<HTMLInputElement>('logo').addEventListener('change', async (event) => {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    const errorEl = byId('logo-error')
+    errorEl.classList.add('hidden')
+    if (!file) return
+    try {
+      state.logo = await convertLogo(file)
+      save()
+      if (logoSaveFailed) {
+        errorEl.textContent = "This logo is too large to keep if you leave the page. It will still be sent if you finish in this tab."
+        errorEl.classList.remove('hidden')
+      }
+    } catch (err) {
+      errorEl.textContent = err instanceof Error ? err.message : 'Could not read that image.'
+      errorEl.classList.remove('hidden')
+    }
+    input.value = ''
+    renderLogo()
+    updateNextLabel()
+  })
+
+  byId('logo-remove').addEventListener('click', () => {
+    state.logo = ''
+    save()
+    renderLogo()
+    updateNextLabel()
+  })
+
+  form.addEventListener('input', (event) => {
+    readForm()
+    save()
+    if ((event.target as HTMLElement).id === 'description') updateCount()
+    const name = (event.target as HTMLInputElement).name
+    if (name && document.getElementById(`${name}-error`)?.textContent) {
+      showErrors(validateAddListing(state.values, categories, ADD_LISTING_STEPS[state.step].id), [name])
+    }
+    updateNextLabel()
+  })
+  form.addEventListener('change', () => {
+    readForm()
+    save()
+    updateNextLabel()
+  })
+
+  backButton.addEventListener('click', () => {
+    if (state.step === 0) return
+    readForm()
+    state.step -= 1
+    save()
+    showAlert('')
+    renderStep(true)
+  })
+
+  byId('skip-boost').addEventListener('click', () => {
+    const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
+    if (free) free.checked = true
+    readForm()
+    state.step += 1
+    save()
+    renderStep(true)
+  })
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    readForm()
+    showAlert('')
+    const current = ADD_LISTING_STEPS[state.step].id
+    if (current === 'verify' && signedInEmail) {
+      save()
+      await submitListing()
+      return
+    }
+    const errors = validateAddListing(state.values, categories, current)
+    if (!showErrors(errors, stepFields(current))) return
+    if (current === 'business') state.values.website = (field('website')!.value = state.values.website.trim())
+    if (current !== 'verify') {
+      state.step += 1
+      save()
+      renderStep(true)
+      return
+    }
+    nextButton.disabled = true
+    try {
+      await sendLink(state.values.email.trim())
+      state.sentTo = state.values.email.trim()
+      save()
+      byId('sent-to').textContent = state.sentTo
+      showView('check-email')
+    } catch (err) {
+      showAlert(err instanceof Error ? err.message : 'Could not send the link. Please try again.')
+    } finally {
+      nextButton.disabled = false
+    }
+  })
+
+  byId('resend-link').addEventListener('click', async () => {
+    const status = byId('resend-status')
+    try {
+      await sendLink(state.sentTo)
+      status.textContent = 'Sent again. Check your inbox.'
+      status.classList.remove('hidden')
+    } catch (err) {
+      showAlert(err instanceof Error ? err.message : 'Could not send the link. Please try again.')
+    }
+  })
+  byId('change-email').addEventListener('click', () => {
+    state.sentTo = ''
+    save()
+    showView('wizard')
+    renderStep()
+    field('email')?.focus()
+  })
+  byId('start-over').addEventListener('click', () => {
+    clearSaved()
+    Object.assign(state, { values: { ...emptyAddListing }, step: 0, logo: '', sentTo: '' })
+    history.replaceState(null, '', '/nomad-directory-add/')
+    fillForm()
+    showView('wizard')
+    renderStep()
+  })
+
+  // Start: restore progress, then continue where the visitor left off.
+  fillForm()
+  renderStep()
+  const params = new URLSearchParams(location.search)
+  const hasDraft = Boolean(state.values.title.trim())
+  if (params.get('verified') === '1' && signedInEmail) {
+    // Opened from the email link (or signed in via the account page): submit the form saved in this browser.
+    if (hasDraft && state.step === ADD_LISTING_STEPS.length - 1) void submitListing()
+    else if (hasDraft) showView('wizard')
+    else showView('missing')
+  } else if (state.sentTo && !signedInEmail && state.step === ADD_LISTING_STEPS.length - 1) {
+    byId('sent-to').textContent = state.sentTo
+    showView('check-email')
+  } else {
+    showView('wizard')
+  }
+</script>

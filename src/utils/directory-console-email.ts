@@ -76,16 +76,18 @@ export function buildAdminSubmissionEmail(options: {
   title: string
   submissionType: 'New listing' | 'Listing edit'
   reviewQueueUrl: string
+  note?: string
 }): AdminSubmissionEmailContent {
   const title = options.title.trim() || 'Untitled listing'
+  const note = options.note?.trim() || ''
   const subject = `Directory review: ${title}`
   const html = `<p>A ${escapeHtml(options.submissionType.toLowerCase())} is waiting in the Nomad Directory console.</p>
 <p><strong>${escapeHtml(title)}</strong> (${escapeHtml(options.submissionType)})</p>
-<p><a href="${escapeHtml(options.reviewQueueUrl)}">Open the review queue</a></p>`
+${note ? `<p>${escapeHtml(note)}</p>\n` : ''}<p><a href="${escapeHtml(options.reviewQueueUrl)}">Open the review queue</a></p>`
   const text = `A ${options.submissionType.toLowerCase()} is waiting in the Nomad Directory console.
 
 ${title} (${options.submissionType})
-
+${note ? `\n${note}\n` : ''}
 Review queue: ${options.reviewQueueUrl}`
   return { subject, html, text }
 }
