@@ -10,7 +10,7 @@ export const ADD_LISTING_STEPS = [
 ] as const
 export type AddListingStepId = (typeof ADD_LISTING_STEPS)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
-export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string }
+export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string }
 export type AddListingErrors = Partial<Record<keyof AddListingValues, string>>
 
 export const emptyAddListing: AddListingValues = {
@@ -22,6 +22,8 @@ export const emptyAddListing: AddListingValues = {
   special_offer: '',
   boost: 'free',
   email: '',
+  contact_first_name: '',
+  contact_last_name: '',
 }
 
 /** Paid options shown on the upsell step; prices match the existing Stripe Boost prices (console /console/boost/). */
@@ -48,7 +50,7 @@ const fieldsByStep: Record<AddListingStepId, (keyof AddListingValues)[]> = {
   about: ['description', 'location', 'special_offer'],
   logo: [],
   boost: ['boost'],
-  verify: ['email'],
+  verify: ['email', 'contact_first_name', 'contact_last_name'],
 }
 
 /** Same limits as the console form and public.directory_clean_payload, so the database never rejects a wizard submission. */
@@ -77,7 +79,13 @@ export function validateAddListing(values: AddListingValues, categories: readonl
   check('location', values.location.trim().length > 300 ? 'Keep the location under 300 characters.' : false)
   check('special_offer', values.special_offer.trim().length > 4000 ? 'Keep the offer under 4,000 characters.' : false)
   check('boost', !['free', 'monthly', 'yearly'].includes(values.boost) ? 'Choose a listing option.' : false)
-  if (step === 'verify') check('email', !emailPattern.test(values.email.trim()) ? 'Enter a valid email address.' : false)
+  if (step === 'verify') {
+    check('email', !emailPattern.test(values.email.trim()) ? 'Enter a valid email address.' : false)
+    const firstName = values.contact_first_name.trim()
+    const lastName = values.contact_last_name.trim()
+    check('contact_first_name', !firstName ? 'Enter your first name.' : firstName.length < 1 || firstName.length > 100 ? 'Use 1–100 characters for your first name.' : false)
+    check('contact_last_name', !lastName ? 'Enter your last name.' : lastName.length < 1 || lastName.length > 100 ? 'Use 1–100 characters for your last name.' : false)
+  }
   return errors
 }
 

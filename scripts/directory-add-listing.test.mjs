@@ -38,7 +38,7 @@ describe('add-listing wizard', () => {
     expect(Object.keys(validateAddListing(empty, categories, 'about'))).toEqual(['description'])
     expect(validateAddListing(empty, categories, 'logo')).toEqual({})
     expect(validateAddListing(empty, categories, 'boost')).toEqual({})
-    expect(Object.keys(validateAddListing(empty, categories, 'verify'))).toEqual(['email'])
+    expect(Object.keys(validateAddListing(empty, categories, 'verify')).sort()).toEqual(['contact_first_name', 'contact_last_name', 'email'])
   })
 
   test('matches the database limits', () => {
@@ -50,7 +50,10 @@ describe('add-listing wizard', () => {
     expect(validateAddListing({ ...valid, website: 'has space.com' }, categories).website).toBeTruthy()
     expect(validateAddListing({ ...valid, boost: 'lifetime' }, categories).boost).toBeTruthy()
     expect(validateAddListing({ ...valid, email: 'nope' }, categories, 'verify').email).toBeTruthy()
-    expect(validateAddListing({ ...valid, email: 'owner@example.test' }, categories, 'verify')).toEqual({})
+    expect(validateAddListing({ ...valid, email: 'owner@example.test', contact_first_name: 'John', contact_last_name: 'Doe' }, categories, 'verify')).toEqual({})
+    expect(validateAddListing({ ...valid, email: 'owner@example.test', contact_first_name: '', contact_last_name: 'Doe' }, categories, 'verify').contact_first_name).toBeTruthy()
+    expect(validateAddListing({ ...valid, email: 'owner@example.test', contact_first_name: 'John', contact_last_name: '' }, categories, 'verify').contact_last_name).toBeTruthy()
+    expect(validateAddListing({ ...valid, email: 'owner@example.test', contact_first_name: 'J', contact_last_name: 'D' }, categories, 'verify')).toEqual({})
   })
 
   test('payload has exactly the console listing fields', () => {

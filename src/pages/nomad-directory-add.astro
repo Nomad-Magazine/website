@@ -31,6 +31,7 @@ const fieldClass =
 const labelClass = 'block text-sm font-medium mb-2'
 const hintClass = 'mt-1.5 text-xs text-gray-400'
 const errorClass = 'mt-1.5 text-sm text-red-400'
+const halfFieldClass = 'flex-1'
 const primaryButton =
   'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-300 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 disabled:opacity-60 disabled:cursor-wait'
 const secondaryButton =
@@ -224,6 +225,18 @@ const boostBenefits = [
               <p id="email-hint" class={hintClass}>This becomes your login to manage the listing later. We never show it publicly.</p>
               <p id="email-error" class:list={[errorClass, 'hidden']}></p>
             </div>
+            <div id="verify-name-fields" class="flex gap-3">
+              <div class={halfFieldClass}>
+                <label for="contact_first_name" class={labelClass}>First name</label>
+                <input id="contact_first_name" name="contact_first_name" autocomplete="given-name" placeholder="Alex" class={fieldClass} aria-describedby="contact_first_name-error" />
+                <p id="contact_first_name-error" class:list={[errorClass, 'hidden']}></p>
+              </div>
+              <div class={halfFieldClass}>
+                <label for="contact_last_name" class={labelClass}>Last name</label>
+                <input id="contact_last_name" name="contact_last_name" autocomplete="family-name" placeholder="Smith" class={fieldClass} aria-describedby="contact_last_name-error" />
+                <p id="contact_last_name-error" class:list={[errorClass, 'hidden']}></p>
+              </div>
+            </div>
             <p id="verify-signed-in" class="hidden rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm">You're signed in as <strong id="verify-signed-in-email"></strong>, so your email is already verified.</p>
           </section>
 
@@ -290,7 +303,7 @@ const boostBenefits = [
   const form = document.getElementById('wizard') as HTMLFormElement
   const categories: string[] = JSON.parse(root.dataset.categories || '[]')
   const signedInEmail = root.dataset.signedInEmail || ''
-  const fieldNames = ['title', 'category', 'website', 'description', 'location', 'special_offer', 'email'] as const
+  const fieldNames = ['title', 'category', 'website', 'description', 'location', 'special_offer', 'email', 'contact_first_name', 'contact_last_name'] as const
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
   const alertBox = byId('wizard-alert')
   const nextButton = byId<HTMLButtonElement>('wizard-next')
@@ -448,6 +461,7 @@ const boostBenefits = [
     if (current.id === 'boost') renderPreview()
     if (current.id === 'verify') {
       byId('verify-email-field').classList.toggle('hidden', Boolean(signedInEmail))
+      byId('verify-name-fields').classList.toggle('hidden', Boolean(signedInEmail))
       byId('verify-signed-in').classList.toggle('hidden', !signedInEmail)
       byId('verify-signed-in-email').textContent = signedInEmail
       byId('verify-intro').textContent = signedInEmail
@@ -464,7 +478,7 @@ const boostBenefits = [
   }
 
   function stepFields(step: AddListingStepId) {
-    return step === 'business' ? ['title', 'category', 'website'] : step === 'about' ? ['description', 'location', 'special_offer'] : step === 'verify' ? ['email'] : []
+    return step === 'business' ? ['title', 'category', 'website'] : step === 'about' ? ['description', 'location', 'special_offer'] : step === 'verify' ? ['email', 'contact_first_name', 'contact_last_name'] : []
   }
 
   async function postForm(body: FormData) {
