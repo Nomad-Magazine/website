@@ -54,6 +54,15 @@ describe('directory console email templates', () => {
     expect(content.text).toContain('— Valeria')
   })
 
+  test('changes requested email says the update, not the listing, is waiting when already live', () => {
+    const base = { title: 'Cafe Nomad', feedback: 'Add hours.', consoleUrl: 'https://nomad-magazine.com/console/' }
+    const live = buildOwnerChangesRequestedEmail({ ...base, isLive: true })
+    expect(live.text).toContain('before your update goes live')
+    expect(live.html).toContain('before your update goes live')
+    const fresh = buildOwnerChangesRequestedEmail(base)
+    expect(fresh.text).toContain('before it can go live')
+  })
+
   test('admin submission email types', () => {
     const edit = buildAdminSubmissionEmail({
       title: 'Workspace One',

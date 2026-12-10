@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import CheckIcon from '~icons/ic/baseline-check'
 import ArrowRightIcon from '~icons/ic/baseline-arrow-forward'
+import SponsoredHighlightOffer from '~/components/SponsoredHighlightOffer.astro'
 
 const seo: SEOProps = {
   title: 'Partner with Nomad Magazine - B2B Partnership Opportunities',
@@ -42,7 +43,7 @@ const partnershipTiers = [
       'Newsletter note contribution opportunity'
     ],
     cta: 'Join Directory',
-    ctaUrl: 'https://form.smartsuite.com/s4tmc086/8sFlvrVlDC',
+    ctaUrl: 'https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad-directory-confirmation%2F',
     popular: true,
     bgColor: 'bg-gray-800/50',
     borderColor: 'border-gray-700/50'
@@ -123,14 +124,14 @@ const whyPartnerReasons = [
             <div class="flex flex-col gap-4 sm:flex-row">
               <a
                 href="#partnership-options"
-                class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition-all hover:bg-yellow-300 hover:scale-105"
+                class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition hover:bg-yellow-300 hover:scale-105"
               >
                 View Partnerships
                 <ArrowRightIcon class="h-5 w-5" />
               </a>
               <a
                 href="/nomad-directory-boost-options/"
-                class="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-yellow-400 px-8 py-4 text-lg font-bold text-yellow-400 transition-all hover:bg-yellow-400 hover:text-black"
+                class="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-yellow-400 px-8 py-4 text-lg font-bold text-yellow-400 transition hover:bg-yellow-400 hover:text-black"
               >
                 Directory Boosts
               </a>
@@ -139,7 +140,7 @@ const whyPartnerReasons = [
           
           <div class="flex justify-center lg:justify-end">
             <img 
-              src="/images/edition-001-nomad-mag-brand-placement.webp" 
+              width="2048" height="1463" src="/images/edition-001-nomad-mag-brand-placement.webp" 
               alt="Nomad Magazine brand placement opportunities" 
               class="max-w-full rounded-2xl shadow-2xl" 
               loading="eager"
@@ -184,7 +185,7 @@ const whyPartnerReasons = [
 
         <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 items-stretch">
           {partnershipTiers.map((tier) => (
-            <div class={`relative overflow-hidden rounded-3xl border-2 ${tier.borderColor} ${tier.bgColor} p-8 backdrop-blur-sm transition-all hover:scale-105 flex flex-col h-full ${tier.popular ? 'ring-4 ring-yellow-400' : ''}`}>
+            <div class={`relative overflow-hidden rounded-3xl border-2 ${tier.borderColor} ${tier.bgColor} p-8 backdrop-blur-sm transition hover:scale-105 flex flex-col h-full ${tier.popular ? 'ring-4 ring-yellow-400' : ''}`}>
               {tier.popular && (
                 <div class="absolute top-0 right-0 bg-yellow-400 text-black px-4 py-2 text-sm font-bold rounded-bl-lg">
                   Most Popular
@@ -221,7 +222,7 @@ const whyPartnerReasons = [
                   href={tier.ctaUrl}
                   target={tier.ctaUrl.startsWith('http') ? '_blank' : '_self'}
                   rel={tier.ctaUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  class={`block w-full rounded-lg py-4 text-center font-bold transition-all mt-auto ${
+                  class={`block w-full rounded-lg py-4 text-center font-bold transition mt-auto ${
                     tier.popular 
                       ? 'bg-yellow-400 text-black hover:bg-yellow-300' 
                       : 'border-2 border-yellow-400 text-yellow-400 hover:bg-yellow-400 hover:text-black'
@@ -234,11 +235,15 @@ const whyPartnerReasons = [
           ))}
         </div>
 
+        <div class="mt-12 max-w-xl mx-auto">
+          <SponsoredHighlightOffer variant="promo-card" promoStyle="boost" />
+        </div>
+
         <div class="mt-12 text-center">
           <div class="flex flex-col gap-4 sm:flex-row sm:justify-center">
             <a
               href="/nomad-directory-boost-options/"
-              class="inline-flex items-center gap-2 rounded-lg border border-yellow-400 px-6 py-3 text-yellow-400 transition-all hover:bg-yellow-400 hover:text-black"
+              class="inline-flex items-center gap-2 rounded-lg border border-yellow-400 px-6 py-3 text-yellow-400 transition hover:bg-yellow-400 hover:text-black"
             >
               Directory Boosts
               <ArrowRightIcon class="h-4 w-4" />
@@ -275,11 +280,11 @@ const whyPartnerReasons = [
         
         <div class="flex flex-col gap-4 sm:flex-row sm:justify-center">
           <a
-            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC"
+            href="https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad-directory-confirmation%2F"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Submit your project to the Nomad Directory"
-            class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition-all hover:bg-yellow-300 hover:scale-105"
+            class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition hover:bg-yellow-300 hover:scale-105"
           >
             Start with Directory Listing
             <ArrowRightIcon class="h-5 w-5" />

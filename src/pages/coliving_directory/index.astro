@@ -114,7 +114,7 @@ const seo: SEOProps = {
           <p class="text-lg text-gray-300 mb-2">
             Vetted coliving communities for digital nomads — curated by Nomad Magazine
           </p>
-          <div class="flex items-center justify-center gap-6 text-sm text-gray-400 mt-6">
+          <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-gray-400 mt-6">
             <div class="flex items-center gap-2">
               <span class="text-2xl font-bold text-yellow-400" id="stat-total">{colivingSpaces.length}</span>
               <span>Spaces</span>
@@ -138,7 +138,7 @@ const seo: SEOProps = {
             <input type="text" id="search-input"
               placeholder="Search by name, city, country..."
               aria-label="Search coliving spaces"
-              class="w-full px-4 py-3 pl-12 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400 focus:bg-white/15 transition-all duration-200" />
+              class="w-full px-4 py-3 pl-12 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400 focus:bg-white/15 transition duration-200" />
             <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
             </svg>
@@ -152,7 +152,7 @@ const seo: SEOProps = {
             <div class="flex flex-wrap justify-center gap-2 mb-4">
               {continentLinks.map(([continent, count]) => (
                 <a href={`/coliving_directory/${slugify(continent)}/`}
-                  class="inline-flex items-center gap-1.5 px-4 py-2 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition-all duration-200">
+                  class="inline-flex items-center gap-1.5 px-4 py-2 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition duration-200">
                   {continent}
                   <span class="px-1.5 py-0.5 bg-white/20 rounded-full text-xs">{count}</span>
                 </a>
@@ -167,7 +167,7 @@ const seo: SEOProps = {
             <div class="flex flex-wrap justify-center gap-2">
               {countryLinks.map(([country, count]) => (
                 <a href={`/coliving_directory/${slugify(country)}/`}
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition-all duration-200">
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition duration-200">
                   {country}
                   <span class="px-1.5 py-0.5 bg-white/20 rounded-full text-xs">{count}</span>
                 </a>
@@ -191,7 +191,7 @@ const seo: SEOProps = {
         </div>
         <div id="load-more-container" class="text-center mt-8 hidden">
           <button id="load-more-btn"
-            class="px-8 py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-white font-medium transition-all duration-200">
+            class="px-8 py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-white font-medium transition duration-200">
             Load More
           </button>
         </div>
@@ -207,7 +207,7 @@ const seo: SEOProps = {
             Get your coliving space in front of thousands of digital nomads. Join the Nomad Magazine directory.
           </p>
           <a href="/coworking-coliving-shipments/"
-            class="inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition-all duration-200">
+            class="inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition duration-200">
             <MaterialSymbolsElectricBolt width="20" height="20" />
             Get Listed
           </a>
@@ -241,7 +241,7 @@ const seo: SEOProps = {
     const thumbHtml = thumb
       ? '<div class="shrink-0 w-24 h-20 rounded-lg overflow-hidden bg-neutral-800"><img src="' + esc(thumb) + '" alt="' + esc(s.name) + '" class="w-full h-full object-cover" loading="lazy" /></div>'
       : '<div class="shrink-0 w-24 h-20 rounded-lg bg-neutral-800 flex items-center justify-center"><span class="text-2xl font-bold text-neutral-500">' + esc((s.name||'C').charAt(0).toUpperCase()) + '</span></div>';
-    return '<div class="group flex items-start gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/8 transition-all duration-200">' +
+    return '<div class="group flex items-start gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/8 transition duration-200">' +
       thumbHtml +
       '<div class="flex-1 min-w-0">' +
         '<h3 class="font-bold text-white text-sm leading-tight group-hover:text-yellow-400 transition-colors mb-1">' + esc(s.name) + '</h3>' +

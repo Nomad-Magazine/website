@@ -1,5 +1,6 @@
 ---
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
+import { directoryImageUrl } from '~/utils/directory-public'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { notifyOwnerListingApproved, notifyOwnerListingChangesRequested } from '~/utils/directory-console-notify'
 import { loadWorkspace, workspaceError, type WorkspaceListing, type WorkspacePost } from '~/utils/directory-workspace'
@@ -16,12 +17,12 @@ if (Astro.request.method === 'POST') {
   const approve = form.get('decision') === 'approve'
   const notes = String(form.get('notes') || '').trim()
   let listingReview:
-    | { ownerId: string; title: string; hadPublished: boolean }
+    | { ownerId: string; title: string; hadPublished: boolean; publicId: string }
     | undefined
   if (kind === 'listing') {
     const { data: row } = await client
       .from('directory_managed_listings')
-      .select('owner_id,draft,published')
+      .select('id,legacy_id,owner_id,draft,published')
       .eq('id', listingId)
       .single()
     if (row) {
@@ -30,6 +31,7 @@ if (Astro.request.method === 'POST') {
         ownerId: row.owner_id,
         title: String(draft?.title || 'Your listing'),
         hadPublished: row.published != null,
+        publicId: String(row.legacy_id || row.id),
       }
     }
   }
@@ -48,6 +50,7 @@ if (Astro.request.method === 'POST') {
           ownerId: listingReview.ownerId,
           title: listingReview.title,
           firstPublish: !listingReview.hadPublished,
+          listingId: listingReview.publicId,
           origin: Astro.url.origin,
         })
       } else {
@@ -55,6 +58,7 @@ if (Astro.request.method === 'POST') {
           ownerId: listingReview.ownerId,
           title: listingReview.title,
           feedback: notes,
+          isLive: listingReview.hadPublished,
           origin: Astro.url.origin,
         })
       }
@@ -68,6 +72,39 @@ try {
   error = workspaceError(err)
 }
 const queue = [...listings.filter((l) => l.status === 'pending').map((l) => ({ ...l, kind: 'listing' })), ...posts.filter((p) => p.status === 'pending')]
+
+const fieldOrder = ['title', 'category', 'website', 'location', 'description', 'special_offer', 'image', 'body', 'url']
+const fieldLabels: Record<string, string> = {
+  title: 'Title',
+  category: 'Category',
+  website: 'Website',
+  location: 'Location',
+  description: 'Description',
+  special_offer: 'Member offer',
+  image: 'Logo',
+  body: 'Update',
+  url: 'Link',
+}
+const fieldLabel = (key: string) => fieldLabels[key] ?? key.replaceAll('_', ' ')
+const fieldValue = (key: string, value: unknown) => {
+  const text = String(value ?? '').trim()
+  return key === 'image' && text ? { image: directoryImageUrl(text), text } : { image: '', text }
+}
+// Compare the submitted draft with the live version so reviewers see exactly what changed.
+function reviewSummary(item: { kind: string; draft: Record<string, unknown>; published: Record<string, unknown> | null }) {
+  const draft = item.draft ?? {}
+  const published = item.published
+  const keys = [...new Set([...Object.keys(draft), ...Object.keys(published ?? {})])].sort(
+    (a, b) => (fieldOrder.indexOf(a) + 1 || 99) - (fieldOrder.indexOf(b) + 1 || 99),
+  )
+  const same = (key: string) => String(draft[key] ?? '').trim() === String(published?.[key] ?? '').trim()
+  const isNew = !published
+  const changed = isNew ? [] : keys.filter((key) => !same(key))
+  const shown = keys.filter((key) => String(draft[key] ?? '').trim() && (isNew || same(key)))
+  const name = item.kind === 'listing' ? 'listing' : 'update'
+  const label = item.kind === 'affiliate' ? 'Affiliate programme' : isNew ? `New ${name}` : `${name[0].toUpperCase()}${name.slice(1)} edit`
+  return { isNew, changed, shown, label, draft, published: published ?? {} }
+}
 ---
 
 <ConsoleLayout title="Review queue" currentPage="review">
@@ -89,34 +126,69 @@ const queue = [...listings.filter((l) => l.status === 'pending').map((l) => ({ .
   }
   <p class="muted actions">{queue.length} submissions awaiting review</p>
   {
-    queue.map((item) => (
+    queue.map((item) => {
+      const summary = reviewSummary(item)
+      return (
       <section class="panel">
-        <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class="tag pending">{item.kind}</span></div>
-        <dl>
-          {Object.entries(item.draft)
-            .filter(([, value]) => value)
-            .map(([key, value]) => (
-              <div class="field">
-                <dt class="muted">{key.replaceAll('_', ' ')}</dt>
-                <dd class="break-words whitespace-pre-wrap">{String(value)}</dd>
-              </div>
-            ))}
-        </dl>
-        {item.published && (
-          <details class="history">
-            <summary>Current published version</summary>
-            <dl>
-              {Object.entries(item.published)
-                .filter(([, value]) => value)
-                .map(([key, value]) => (
-                  <div class="field">
-                    <dt class="muted">{key.replaceAll('_', ' ')}</dt>
-                    <dd class="break-words">{String(value)}</dd>
+        <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
+        {summary.isNew ? (
+          <p class="muted review-summary">Nothing from this submission is live yet. Check every field.</p>
+        ) : summary.changed.length ? (
+          <p class="muted review-summary">{summary.changed.length === 1 ? '1 field changed' : `${summary.changed.length} fields changed`} compared with the live version.</p>
+        ) : (
+          <p class="muted review-summary">No changes compared with the live version.</p>
+        )}
+        {summary.changed.length > 0 && (
+          <div class="review-diff">
+            {summary.changed.map((key) => {
+              const before = fieldValue(key, summary.published[key])
+              const after = fieldValue(key, summary.draft[key])
+              return (
+                <div class="review-change">
+                  <p class="review-field">{fieldLabel(key)}</p>
+                  <div class="review-values">
+                    <div class="review-old">
+                      <span class="review-badge">Live now</span>
+                      {before.image ? <img loading="lazy" decoding="async" src={before.image} alt={`Current ${fieldLabel(key).toLowerCase()}`} width="64" height="64" /> : before.text ? <del class="break-words whitespace-pre-wrap">{before.text}</del> : <span class="muted">Empty</span>}
+                    </div>
+                    <div class="review-new">
+                      <span class="review-badge">Proposed</span>
+                      {after.image ? <img loading="lazy" decoding="async" src={after.image} alt={`Proposed ${fieldLabel(key).toLowerCase()}`} width="64" height="64" /> : after.text ? <ins class="break-words whitespace-pre-wrap">{after.text}</ins> : <span class="muted">Empty</span>}
+                    </div>
                   </div>
-                ))}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {summary.shown.length > 0 && (summary.isNew ? (
+          <dl>
+            {summary.shown.map((key) => {
+              const value = fieldValue(key, summary.draft[key])
+              return (
+                <div class="field">
+                  <dt class="muted">{fieldLabel(key)}</dt>
+                  <dd class="break-words whitespace-pre-wrap">{value.image ? <img loading="lazy" decoding="async" src={value.image} alt="Submitted logo" width="64" height="64" class="review-logo" /> : value.text}</dd>
+                </div>
+              )
+            })}
+          </dl>
+        ) : (
+          <details class="history review-unchanged">
+            <summary>Unchanged fields ({summary.shown.length})</summary>
+            <dl>
+              {summary.shown.map((key) => {
+                const value = fieldValue(key, summary.draft[key])
+                return (
+                  <div class="field">
+                    <dt class="muted">{fieldLabel(key)}</dt>
+                    <dd class="break-words whitespace-pre-wrap">{value.image ? <img loading="lazy" decoding="async" src={value.image} alt="Current logo" width="64" height="64" class="review-logo" /> : value.text}</dd>
+                  </div>
+                )
+              })}
             </dl>
           </details>
-        )}
+        ))}
         <form method="POST" aria-label={`Review ${item.draft.title || item.kind}`}>
           <>
             <input type="hidden" name="id" value={item.id} />
@@ -141,7 +213,8 @@ const queue = [...listings.filter((l) => l.status === 'pending').map((l) => ({ .
           </>
         </form>
       </section>
-    ))
+      )
+    })
   }
   {queue.length === 0 && !error && <p class="panel">You’re all caught up.</p>}
 </ConsoleLayout>

@@ -87,18 +87,21 @@ const chapters = [
 </div>
 
 <!-- Mobile Top Bar -->
-<div class="lg:hidden sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
-  <a href="/digital-nomad-wiki/" class="flex items-center gap-2">
+<div class="lg:hidden sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-2 flex items-center justify-between gap-3">
+  <a href="/digital-nomad-wiki/" class="flex min-w-0 items-center gap-2">
     <div class="bg-yellow-400 text-black px-2 py-0.5 rounded text-xs font-bold">WIKI</div>
-    <span class="text-sm font-semibold text-gray-700">
+    <span class="truncate text-sm font-semibold text-gray-700">
       {currentChapter === 0 ? 'Introduction' : `Ch. ${currentChapter} · ${chapters[currentChapter - 1]?.desc}`}
     </span>
   </a>
   <button
     id="wiki-mobile-menu-button"
     type="button"
-    aria-label="Toggle chapter navigation"
-    class="p-2 rounded-lg border border-gray-200 text-gray-600"
+    aria-label="Open chapter navigation"
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls="wiki-mobile-drawer"
+    class="-mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 active:bg-gray-100"
   >
     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
@@ -107,15 +110,15 @@ const chapters = [
 </div>
 
 <!-- Mobile Drawer -->
-<div id="wiki-mobile-drawer" class="lg:hidden fixed inset-0 z-50 hidden">
-  <div id="wiki-mobile-backdrop" class="fixed inset-0 bg-black bg-opacity-40"></div>
-  <div id="wiki-mobile-panel" class="fixed top-0 left-0 w-72 h-full bg-white shadow-xl transform -translate-x-full transition-transform duration-300 overflow-y-auto">
+<div id="wiki-mobile-drawer" class="lg:hidden fixed inset-0 z-[130] hidden" role="dialog" aria-modal="true" aria-label="Wiki chapters">
+  <div id="wiki-mobile-backdrop" class="fixed inset-0 bg-black/40 opacity-0 transition-opacity duration-250 ease-(--ease-out)"></div>
+  <div id="wiki-mobile-panel" class="fixed top-0 left-0 h-full w-72 max-w-[85vw] -translate-x-full overflow-y-auto overscroll-contain bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-xl transition-transform duration-250 ease-(--ease-drawer)">
     <div class="p-5 border-b border-gray-200 flex items-center justify-between">
       <div class="flex items-center gap-2">
         <div class="bg-yellow-400 text-black px-2 py-0.5 rounded text-xs font-bold">WIKI</div>
         <span class="text-sm font-semibold text-gray-700">Chapters</span>
       </div>
-      <button id="wiki-mobile-close" type="button" aria-label="Close navigation" class="text-gray-400 hover:text-gray-600">
+      <button id="wiki-mobile-close" type="button" aria-label="Close navigation" class="-mr-2 flex size-11 items-center justify-center rounded-lg text-gray-500 hover:text-gray-700 active:bg-gray-100">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
         </svg>
@@ -173,14 +176,35 @@ const chapters = [
   const panel = document.getElementById('wiki-mobile-panel');
   const close = document.getElementById('wiki-mobile-close');
   const backdrop = document.getElementById('wiki-mobile-backdrop');
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') closeDrawer();
+  }
   function openDrawer() {
-    drawer?.classList.remove('hidden');
-    setTimeout(() => panel?.classList.remove('-translate-x-full'), 10);
+    if (!drawer || !panel) return;
+    clearTimeout(hideTimer);
+    drawer.classList.remove('hidden');
+    // Next frame, so the transition starts from the closed position.
+    requestAnimationFrame(() => {
+      panel.classList.remove('-translate-x-full');
+      backdrop?.classList.remove('opacity-0');
+    });
+    btn?.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKeydown);
+    close?.focus();
   }
   function closeDrawer() {
-    panel?.classList.add('-translate-x-full');
-    setTimeout(() => drawer?.classList.add('hidden'), 300);
+    if (!drawer || !panel) return;
+    panel.classList.add('-translate-x-full');
+    backdrop?.classList.add('opacity-0');
+    btn?.setAttribute('aria-expanded', 'false');
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', onKeydown);
+    btn?.focus();
+    // Hide after the 250ms slide-out so it stays out of the tab order.
+    hideTimer = setTimeout(() => drawer.classList.add('hidden'), 250);
   }
 
   btn?.addEventListener('click', openDrawer);

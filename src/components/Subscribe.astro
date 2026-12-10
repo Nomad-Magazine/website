@@ -9,7 +9,7 @@ const { tag } = Astro.props
     <div class="grid grid-cols-1 items-center gap-16 md:grid-cols-2">
       {/* Mobile Image */}
       <div class="md:hidden">
-        <img src="/images/hands_pointing-left.webp" alt="Hand pointing towards the subscription form" class="w-full -rotate-45" loading="lazy" />
+        <img width="1286" height="872" src="/images/hands_pointing-left.webp" alt="Hand pointing towards the subscription form" class="w-full -rotate-45" loading="lazy" />
       </div>
       {/* Text and Form */}
       <div class="space-y-6 text-center md:text-left">
@@ -17,7 +17,7 @@ const { tag } = Astro.props
         <p class="text-lg text-neutral-400">Stay in the loop with Nomad Gossip Newsletters.</p>
         <SubscribeInput {tag} />
         {/* Stats - visible on desktop */}
-        <div animate-fade-in-up class="flex flex-col items-center gap-y-12 pt-10 opacity-0 md:flex-row md:gap-x-12 md:gap-y-0">
+        <div class="flex flex-col items-center gap-y-12 pt-10 md:flex-row md:gap-x-12 md:gap-y-0">
           <div class="md:text-left">
             <p class="text-5xl font-bold">+900</p>
             <p class="mt-1 text-neutral-400">Subscribers</p>
@@ -30,7 +30,7 @@ const { tag } = Astro.props
       </div>
       {/* Desktop Image */}
       <div class="hidden md:block">
-        <img src="/images/hands_pointing-left.webp" alt="Hand pointing towards the subscription form" class="w-full" loading="lazy" />
+        <img width="1286" height="872" src="/images/hands_pointing-left.webp" alt="Hand pointing towards the subscription form" class="w-full" loading="lazy" />
       </div>
     </div>
   </div>

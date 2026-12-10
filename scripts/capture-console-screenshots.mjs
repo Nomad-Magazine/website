@@ -8,6 +8,10 @@
  *        node scripts/capture-console-screenshots.mjs --set=pr-54 --phase=after --out=pr-assets/pr-54
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=before --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=after --out=pr-assets/pr-56
+ *        node scripts/capture-console-screenshots.mjs --set=owner-edits --phase=after --out=pr-assets/owner-edits
+ *        node scripts/capture-console-screenshots.mjs --set=copy --phase=after --out=pr-assets/console-copy
+ *        node scripts/capture-console-screenshots.mjs --set=status-labels --phase=after --out=pr-assets/status-labels
+ *        node scripts/capture-console-screenshots.mjs --set=review-queue --phase=after --out=pr-assets/review-queue
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -173,6 +177,31 @@ const allPosts = [
   },
 ]
 
+// Published rows the public directory RPC returns for the owner-edits capture: one owner-approved edit to an existing listing.
+const ownerEditRows = [
+  {
+    id: '6b098148150e7b2f4c791752',
+    payload: {
+      title: 'ViraSIM eSim',
+      description: 'Owner-approved edit: instant eSIM data for 190+ countries with a new 24/7 chat support line.',
+      website: 'https://example.com/virasim/',
+      category: 'eSim',
+      location: '',
+      special_offer: 'Use code NOMAD10 for 10% off your first plan.',
+      image: '',
+    },
+  },
+]
+
+const statusListings = [
+  { ...allListings[0], id: '10000000-0000-4000-8000-000000000011', draft: { ...allListings[0].draft, title: 'Harbor Coliving Lisboa (live, unsaved draft)', special_offer: '15% off the first month' }, status: 'draft' },
+  { ...allListings[2], id: '10000000-0000-4000-8000-000000000012', draft: { ...allListings[2].draft, title: 'Nomad Grove Café (changes requested)' }, status: 'rejected', review_notes: 'Please shorten the description and add a promo code.' },
+  { ...allListings[2], id: '10000000-0000-4000-8000-000000000013', draft: { ...allListings[2].draft, title: 'Nomad Grove Café (live, update in review)' }, status: 'pending' },
+  { ...allListings[1], id: '10000000-0000-4000-8000-000000000014', draft: { ...allListings[1].draft, title: 'Summit Remote Hub (new, in review)' }, status: 'pending' },
+  { ...allListings[1], id: '10000000-0000-4000-8000-000000000015', draft: { ...allListings[1].draft, title: 'Summit Remote Hub (new draft)' }, status: 'draft' },
+  { ...allListings[0], id: '10000000-0000-4000-8000-000000000016', draft: { ...allListings[0].draft, title: 'Harbor Coliving Lisboa (live)' } },
+]
+
 const awards = [
   {
     id: '90000000-0000-4000-8000-000000000001',
@@ -232,6 +261,10 @@ function applyFixture(mode) {
     fixtureListings = [autoClaimListing]
     fixturePosts = []
     autoClaimLinked = true
+  } else if (mode === 'statuses') {
+    fixtureListings = statusListings
+    fixturePosts = []
+    autoClaimLinked = true
   } else if (mode === 'single') {
     fixtureListings = [allListings[0]]
     fixturePosts = allPosts.filter((post) => post.status !== 'pending')
@@ -284,6 +317,12 @@ function createMock() {
     }
     try {
       if (url.pathname === '/auth/v1/otp') {
+        const { email } = await bodyJson(req)
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? ''))) {
+          res.statusCode = 400
+          res.end(JSON.stringify({ code: 400, error_code: 'validation_failed', msg: 'Unable to validate email address: invalid format' }))
+          return
+        }
         res.end('{}')
         return
       }
@@ -337,7 +376,7 @@ function createMock() {
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_public_listings') {
-        res.end('[]')
+        res.end(JSON.stringify(captureSet === 'owner-edits' ? ownerEditRows : []))
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_award_vote_spike_flags') {
@@ -477,7 +516,7 @@ try {
 
   await waitForServer(`${base}/nomad-directory-edit/`)
 
-  const browser = await chromium.launch({ headless: true })
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined })
   const context = await browser.newContext()
   const page = await context.newPage()
 
@@ -528,6 +567,52 @@ try {
       files.push(await capture(page, 'listings-more-open', '/console/', 1280, 1000, { fixture: 'multi', openMore: true, admin: false }))
       files.push(await capture(page, 'listings-more-open-mobile', '/console/', 390, 1200, { fixture: 'multi', openMore: true, admin: false }))
     }
+  } else if (captureSet === 'owner-edits') {
+    for (const [width, height, suffix] of [[1280, 900, ''], [390, 1100, '-mobile']]) {
+      const anon = await browser.newContext({ viewport: { width, height } })
+      const anonPage = await anon.newPage()
+      await anonPage.goto(base + '/', { waitUntil: 'load', timeout: 120000 }); await anonPage.waitForTimeout(2500)
+      await anonPage.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+      const homeCard = anonPage.locator('a[href*="listing-6b098148150e7b2f4c791752"]').first()
+      await homeCard.scrollIntoViewIfNeeded()
+      const homeOut = path.join(outDir, phase + '-home-directory' + suffix + '-' + width + '.png')
+      await anonPage.screenshot({ path: homeOut })
+      files.push(homeOut)
+      await anonPage.goto(base + '/nomad-directory-edit/', { waitUntil: 'networkidle' })
+      await anonPage.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+      await anonPage.fill('#listing-search', 'ViraSIM')
+      await anonPage.waitForSelector('#listing-results article')
+      await anonPage.locator('#listing-results').scrollIntoViewIfNeeded()
+      const prevOut = path.join(outDir, phase + '-see-how-it-looks' + suffix + '-' + width + '.png')
+      await anonPage.screenshot({ path: prevOut })
+      files.push(prevOut)
+      await anon.close()
+    }
+  } else if (captureSet === 'copy') {
+    for (const [width, height, suffix] of [[1280, 900, ''], [390, 1300, '-mobile']]) {
+      files.push(await capture(page, 'add-listing' + suffix, '/console/directory-submission/?new=1', width, height, { fixture: 'multi' }))
+      const anon = await browser.newContext({ viewport: { width, height } })
+      const anonPage = await anon.newPage()
+      await anonPage.goto(base + '/nomad-directory-edit/', { waitUntil: 'networkidle' })
+      await anonPage.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+      await anonPage.evaluate(() => { document.querySelector('form[method=POST]').noValidate = true })
+      await anonPage.fill('#email', 'not-an-email@@example')
+      await anonPage.click('form[method=POST] button[type=submit]')
+      await anonPage.waitForSelector('[role=alert]')
+      const out = path.join(outDir, phase + '-login-invalid-email' + suffix + '-' + width + '.png')
+      await anonPage.screenshot({ path: out })
+      files.push(out)
+      await anon.close()
+    }
+  } else if (captureSet === 'status-labels') {
+    for (const [width, suffix] of [[1280, ''], [390, '-mobile']]) {
+      files.push(await capture(page, 'listings' + suffix, '/console/', width, width > 800 ? 1500 : 2600, { fixture: 'statuses' }))
+      files.push(await capture(page, 'edit-draft-on-live' + suffix, '/console/directory-submission/?id=' + statusListings[0].id, width, width > 800 ? 1100 : 1900, { fixture: 'statuses' }))
+      files.push(await capture(page, 'edit-changes-requested' + suffix, '/console/directory-submission/?id=' + statusListings[1].id, width, width > 800 ? 1100 : 1900, { fixture: 'statuses' }))
+    }
+  } else if (captureSet === 'review-queue') {
+    files.push(await capture(page, 'review-queue', '/console/admin/directory/', 1280, 1000, { admin: true }))
+    files.push(await capture(page, 'review-queue-mobile', '/console/admin/directory/', 390, 1400, { admin: true }))
   } else if (captureSet === 'pr-sponsorship') {
     for (const state of ['inactive', 'active']) {
       for (const [width, mobile] of [

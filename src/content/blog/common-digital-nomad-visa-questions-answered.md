@@ -6,7 +6,7 @@ author: Martin Donadieu
 author_image_url: https://avatars.githubusercontent.com/u/4084527?v=4
 author_url: https://github.com/riderx
 created_at: 2025-02-11T00:25:19.322Z
-updated_at: 2026-11-22T22:10:40.000Z
+updated_at: 2026-12-01T13:21:50.000Z
 head_image: https://assets.seobotai.com/nomadgossip.com/67a9585a762bb46adb4491b7-1739233534204.jpg
 head_image_alt: Digital Nomad Lifestyle
 keywords: Digital Nomad Visa, Remote Work, Visa Requirements, Expat Life, Income Requirements
@@ -122,7 +122,7 @@ Make sure you meet the eligibility criteria and start gathering the necessary do
 | Online Submission | Upload required documents digitally. |
 | Embassy Appointment | Includes biometric data collection. |
 
-3\. **[Post-Submission Steps](https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A//nomad-magazine.com/nomad-directory-boost-options)**
+3\. **[Post-Submission Steps](https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad-directory-confirmation%2F)**
 
 Once approved, additional steps are often required within a set timeframe. For instance, Estonia and Germany require you to register locally within 7-14 days of arrival [\[2\]](https://www.globalpassport.ai/blog/the-ultimate-guide-to-digital-nomad-visas)[\[6\]](https://visaguide.world/digital-nomad-visa/). These final steps wrap up the process, but choosing the right destination involves understanding specific country programs, which we’ll cover next.
 

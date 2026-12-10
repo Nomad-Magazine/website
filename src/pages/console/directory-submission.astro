@@ -4,7 +4,7 @@ import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
-import { loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
+import { listingStatusChip, loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
   data: { user },
@@ -54,7 +54,9 @@ if (Astro.request.method === 'POST' && !error) {
 
 <ConsoleLayout title={listing ? 'Edit listing' : 'Add a listing'} currentPage="directory">
   <p class="eyebrow">Your business, your story</p><h2>{listing ? 'Keep your listing up to date.' : 'Introduce your business to nomads.'}</h2><p class="muted">
-    Save a draft or send it for review. Your current published listing stays visible while changes are reviewed.
+    {listing?.published
+      ? 'Save a draft or send it for review. Your current published listing stays visible while changes are reviewed.'
+      : 'Save a draft or send it for review. Your listing appears in the directory once we approve it.'}
   </p>
   {
     error && (
@@ -89,7 +91,7 @@ if (Astro.request.method === 'POST' && !error) {
           <section class="panel">
             <div class="row">
               <h3>Listing details</h3>
-              {listing && <span class={`tag ${listing.status}`}>{listing.status}</span>}
+              {listing && <span class={`tag tag-${listingStatusChip(listing).tone}`}>{listingStatusChip(listing).label}</span>}
             </div>
             <div class="grid">
               <>
@@ -150,7 +152,7 @@ if (Astro.request.method === 'POST' && !error) {
               <p class="muted" id="logo-help">
                 WebP, up to 2 MB. Your existing logo stays in place unless you upload a replacement.
               </p>
-              {values.image && <img src={directoryImageUrl(values.image)} alt="Current business logo" width="80" height="80" class="mt-4" />}
+              {values.image && <img loading="lazy" decoding="async" src={directoryImageUrl(values.image)} alt="Current business logo" width="80" height="80" class="mt-4" />}
             </div>
           </section>
           <div class="actions">

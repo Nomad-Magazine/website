@@ -79,6 +79,7 @@ const { items } = Astro.props
   background: linear-gradient(135deg, #171717 0%, #262626 100%);
   border-top: 1px solid #404040;
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .close-btn {
@@ -89,7 +90,9 @@ const { items } = Astro.props
   z-index: 10;
   padding: 0.625rem;
   color: #fbbf24;
-  transition: all 0.3s ease;
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
   border-radius: 0.5rem;
   background: rgba(0, 0, 0, 0.6);
   border: 2px solid #fbbf24;
@@ -102,17 +105,35 @@ const { items } = Astro.props
   pointer-events: none;
 }
 
-.ticker-wrapper:hover .close-btn {
+/* Touch screens have no hover, so the close button is always shown there. */
+@media (hover: none), (pointer: coarse) {
+  .close-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.ticker-wrapper:focus-within .close-btn {
   opacity: 1;
   pointer-events: auto;
 }
 
-.close-btn:hover {
-  color: #000;
-  background: #fbbf24;
-  border-color: #fbbf24;
-  transform: translateY(-50%) scale(1.1);
-  box-shadow: 0 4px 12px rgba(251, 191, 36, 0.5);
+@media (hover: hover) and (pointer: fine) {
+  .ticker-wrapper:hover .close-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .close-btn:hover {
+    color: #000;
+    background: #fbbf24;
+    border-color: #fbbf24;
+    box-shadow: 0 4px 12px rgba(251, 191, 36, 0.5);
+  }
+}
+
+.close-btn:active {
+  transform: translateY(-50%) scale(0.95);
 }
 
 .close-btn:active {
@@ -134,7 +155,8 @@ const { items } = Astro.props
   will-change: transform;
 }
 
-.ticker-track:hover {
+.ticker-track:hover,
+.ticker-track:focus-within {
   animation-play-state: paused;
 }
 
@@ -154,11 +176,19 @@ const { items } = Astro.props
   padding: 1rem 3rem;
   flex-shrink: 0;
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
   border-right: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.ticker-item:hover {
+@media (hover: hover) and (pointer: fine) {
+  .ticker-item:hover {
+    background: rgba(251, 191, 36, 0.1);
+  }
+}
+
+.ticker-item:active {
   background: rgba(251, 191, 36, 0.1);
 }
 
@@ -193,7 +223,9 @@ const { items } = Astro.props
   height: 0.875rem;
   color: #737373;
   flex-shrink: 0;
-  transition: all 0.2s;
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .ticker-item:hover .ticker-arrow {
@@ -226,8 +258,13 @@ const { items } = Astro.props
 
 /* Reduce motion for accessibility */
 @media (prefers-reduced-motion: reduce) {
+  .ticker-container {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
   .ticker-track {
-    animation: scroll-left 160s linear infinite;
+    animation: none;
   }
 }
 </style>

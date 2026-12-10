@@ -66,40 +66,14 @@ const seo: SEOProps = {
           Download all four editions instantly and dive into stories, tips, and insights from digital nomads around the world.
         </p>
         
-        <!-- Countdown Timer -->
-        <div class="mt-8 inline-block bg-linear-to-r from-red-500 to-orange-500 text-white px-6 py-4 rounded-xl shadow-lg">
-          <p class="text-sm font-semibold uppercase tracking-wider mb-2">⏰ Limited Time Offer Ends In:</p>
-          <div id="countdown" class="flex gap-4 justify-center text-center">
-            <div>
-              <div class="text-3xl font-bold" id="days">00</div>
-              <div class="text-xs uppercase">Days</div>
-            </div>
-            <div class="text-3xl font-bold">:</div>
-            <div>
-              <div class="text-3xl font-bold" id="hours">00</div>
-              <div class="text-xs uppercase">Hours</div>
-            </div>
-            <div class="text-3xl font-bold">:</div>
-            <div>
-              <div class="text-3xl font-bold" id="minutes">00</div>
-              <div class="text-xs uppercase">Minutes</div>
-            </div>
-            <div class="text-3xl font-bold">:</div>
-            <div>
-              <div class="text-3xl font-bold" id="seconds">00</div>
-              <div class="text-xs uppercase">Seconds</div>
-            </div>
-          </div>
-          <p id="expiry-text" class="text-xs mt-3 opacity-90">Offer valid until December 31, 2025</p>
-        </div>
       </div>
 
       <!-- Magazine Covers -->
       <div class="mb-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-center justify-items-center max-w-6xl mx-auto">
-        <div class="group transition-all duration-300 hover:scale-105 w-full">
+        <div class="group transition duration-300 hover:scale-105 w-full">
           <div class="relative rounded-xl overflow-hidden shadow-lg aspect-5/6">
             <img 
-              src="/images/first-edition-cover-hd.webp" 
+              width="1296" height="1590" src="/images/first-edition-cover-hd.webp" 
               alt="Nomad Magazine First Edition" 
               class="w-full h-full object-cover"
               loading="eager"
@@ -113,10 +87,10 @@ const seo: SEOProps = {
           </div>
         </div>
         
-        <div class="group transition-all duration-300 hover:scale-105 w-full">
+        <div class="group transition duration-300 hover:scale-105 w-full">
           <div class="relative rounded-xl overflow-hidden shadow-lg aspect-5/6">
             <img 
-              src="/images/edition-002-cover.webp" 
+              width="2000" height="2450" src="/images/edition-002-cover.webp" 
               alt="Nomad Magazine Second Edition" 
               class="w-full h-full object-cover"
               loading="eager"
@@ -130,10 +104,10 @@ const seo: SEOProps = {
           </div>
         </div>
         
-        <div class="group transition-all duration-300 hover:scale-105 w-full">
+        <div class="group transition duration-300 hover:scale-105 w-full">
           <div class="relative rounded-xl overflow-hidden shadow-lg aspect-5/6">
             <img 
-              src="/images/third-edition-cover-hd.webp" 
+              width="1200" height="1404" src="/images/third-edition-cover-hd.webp" 
               alt="Nomad Magazine Third Edition" 
               class="w-full h-full object-cover"
               loading="eager"
@@ -147,10 +121,10 @@ const seo: SEOProps = {
           </div>
         </div>
 
-        <div class="group transition-all duration-300 hover:scale-105 w-full">
+        <div class="group transition duration-300 hover:scale-105 w-full">
           <div class="relative rounded-xl overflow-hidden shadow-lg aspect-5/6">
             <img 
-              src="/images/edition-004-cover.webp" 
+              width="1181" height="1447" src="/images/edition-004-cover.webp" 
               alt="Nomad Magazine Fourth Edition" 
               class="w-full h-full object-cover"
               loading="eager"
@@ -249,8 +223,8 @@ const seo: SEOProps = {
             </div>
             <p class="text-gray-700 mb-4 italic">"Nomad Magazine saves me hours of searching online, wrapping up useful tips in a design so beautiful, I actually want to hold it in my hands."</p>
             <div class="flex items-center">
-              <img 
-                src="/images/edition-002-francesco-silicani.webp" 
+              <img loading="lazy" decoding="async" 
+                width="1386" height="1542" src="/images/edition-002-francesco-silicani.webp" 
                 alt="Francesco Silicani" 
                 class="w-10 h-10 rounded-full object-cover border-2 border-gray-300"
               />
@@ -267,8 +241,8 @@ const seo: SEOProps = {
             </div>
             <p class="text-gray-700 mb-4 italic">"I love the Founder's passion and vision behind this magazine - her desire to share the real and inspiring stories of nomads."</p>
             <div class="flex items-center">
-              <img 
-                src="/images/anna-shcherbyna-remotivate.webp" 
+              <img loading="lazy" decoding="async" 
+                width="400" height="400" src="/images/anna-shcherbyna-remotivate.webp" 
                 alt="Anna Shcherbyna" 
                 class="w-10 h-10 rounded-full object-cover border-2 border-gray-300"
               />
@@ -462,109 +436,13 @@ const seo: SEOProps = {
       }
     }
 
-    // Handle date text and limit code
-    const expiryText = document.getElementById('expiry-text');
+    // Pass the campaign code (DDMM) through to the signup form
     const limitField = document.getElementById('limit-field') as HTMLInputElement;
-
-    if (limitCode && limitCode.length === 4) {
-      const day = parseInt(limitCode.substring(0, 2));
-      const month = parseInt(limitCode.substring(2, 4)) - 1; // JS months are 0-indexed
-      const currentYear = new Date().getFullYear();
-      
-      if (month >= 0 && month <= 11 && day >= 1 && day <= 31) {
-        const date = new Date(currentYear, month, day);
-        const displayDateText = date.toLocaleDateString('en-US', { 
-          year: 'numeric', 
-          month: 'long', 
-          day: 'numeric' 
-        });
-        
-        if (expiryText) {
-          expiryText.textContent = `Offer valid until ${displayDateText}`;
-        }
-        
-        if (limitField) {
-          limitField.value = limitCode;
-        }
-      }
-    } else {
-      // Show personal deadline based on first visit
-      const deadline = new Date(personalDeadline);
-      const displayDateText = deadline.toLocaleDateString('en-US', {
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      if (expiryText) {
-        expiryText.textContent = `Your offer expires ${displayDateText}`;
-      }
+    if (limitField && limitCode && /^(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])$/.test(limitCode)) {
+      limitField.value = limitCode;
     }
   });
   
-  // Parse limit code as date (DDMM format)
-  let extendedDate = null;
-  if (limitCode && limitCode.length === 4) {
-    const day = parseInt(limitCode.substring(0, 2));
-    const month = parseInt(limitCode.substring(2, 4)) - 1; // JS months are 0-indexed
-    const currentYear = new Date().getFullYear();
-    const nextYear = currentYear + 1;
-    
-    // Create date for this year and next year
-    const thisYearDate = new Date(currentYear, month, day, 23, 59, 59);
-    const nextYearDate = new Date(nextYear, month, day, 23, 59, 59);
-    
-    // Use next year's date if this year's date has passed, otherwise use this year's
-    extendedDate = thisYearDate.getTime() > Date.now() ? thisYearDate : nextYearDate;
-  }
-  
-  // Personal countdown: 48 hours from first visit, persisted in localStorage
-  const STORAGE_KEY = 'ngm_giveaway_deadline';
-  const COUNTDOWN_HOURS = 48;
-  let personalDeadline: number;
-  
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored) {
-    personalDeadline = parseInt(stored, 10);
-    // Reset if corrupted or in the past by more than 1 day (give grace period)
-    if (isNaN(personalDeadline) || personalDeadline < Date.now() - 86400000) {
-      personalDeadline = Date.now() + COUNTDOWN_HOURS * 3600000;
-      localStorage.setItem(STORAGE_KEY, String(personalDeadline));
-    }
-  } else {
-    personalDeadline = Date.now() + COUNTDOWN_HOURS * 3600000;
-    localStorage.setItem(STORAGE_KEY, String(personalDeadline));
-  }
-
-  // Priority: utm_campaign date override > personal 48h deadline
-  const countdownDate = extendedDate ? extendedDate.getTime() : personalDeadline;
-
-  function updateCountdown() {
-    const now = new Date().getTime();
-    const distance = countdownDate - now;
-
-    if (distance < 0) {
-      document.getElementById('days')!.textContent = '00';
-      document.getElementById('hours')!.textContent = '00';
-      document.getElementById('minutes')!.textContent = '00';
-      document.getElementById('seconds')!.textContent = '00';
-      return;
-    }
-
-    const days = Math.floor(distance / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-
-    document.getElementById('days')!.textContent = String(days).padStart(2, '0');
-    document.getElementById('hours')!.textContent = String(hours).padStart(2, '0');
-    document.getElementById('minutes')!.textContent = String(minutes).padStart(2, '0');
-    document.getElementById('seconds')!.textContent = String(seconds).padStart(2, '0');
-  }
-
-  // Update immediately and then every second
-  updateCountdown();
-  setInterval(updateCountdown, 1000);
 
   // Form submission handler
   document.addEventListener('DOMContentLoaded', function () {

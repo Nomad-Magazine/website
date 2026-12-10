@@ -15,6 +15,39 @@
   font-family: "Inter";
   font-display: swap;
   src: url(/fonts/inter-display/InterVariable.woff2);
+  /* Only what Inter covers beyond the Latin subset below (Greek, Cyrillic,
+     symbols). Without this range, emoji on a page would make the browser
+     fetch this 345KB file even though Inter has no emoji. */
+  unicode-range:
+    U+0250-032C, U+0337-0338, U+0342-03DD, U+03F0-04FF, U+052F, U+0E3F,
+    U+1D43-1D65, U+1D9C-1DA0, U+1DBB-1DFF, U+1F00-1FFE, U+2070-20BF,
+    U+20DB-20DE, U+20E8-20F0, U+2100-2109, U+2113-2132, U+213B, U+214D-2189,
+    U+2194-2199, U+21A9-21BB, U+21D0-21D4, U+21DE-21EA, U+2202-2206,
+    U+220F-2211, U+221A-221E, U+222B, U+2236, U+2248, U+2260-2265,
+    U+2295-2298, U+2303-2305, U+2318, U+2325-232B, U+2380-238B, U+23CE-23CF,
+    U+2423, U+2460-2468, U+24B6-24CF, U+24EA, U+25A0-25CF, U+25E6, U+25EF,
+    U+2600-2606, U+263C, U+2661-2665, U+26A0, U+2713-2717, U+2756, U+2764,
+    U+2780-2788, U+27EF-27FA, U+2913, U+2A38, U+2B06, U+2B12-2B13,
+    U+2B1C-2B24, U+2C7C-2C7F, U+2DFF, U+2E18, U+A69F, U+A7FF, U+A92E,
+    U+E000-E05E, U+E06A-E0BD, U+E0C8-E0CC, U+E0D7-E0E6, U+E0F3-E0F5,
+    U+E106-E118, U+E121-E163, U+E1C3, U+E1D2-E2DC, U+EE01-EEE1, U+F6C3,
+    U+1F12F-1F149, U+1F16A-1F16B, U+1F850-1F852;
+}
+
+/* Latin subset plus common symbols (~130KB instead of 345KB). The browser
+   uses it for these characters and only downloads the full file above when
+   a page contains one of the extra characters Inter supports. */
+@font-face {
+  font-weight: 100 900;
+  font-style: normal;
+  font-family: "Inter";
+  font-display: swap;
+  src: url(/fonts/inter-display/InterVariable-latin.woff2) format("woff2");
+  unicode-range:
+    U+0000-024F, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+1E00-1EFF, U+2000-206F, U+2082, U+20A8, U+20AC, U+2122, U+2190-2194,
+    U+2197, U+2212, U+2215, U+221A, U+221E, U+2248, U+25B6, U+25CB, U+2600,
+    U+2605, U+26A0, U+2713, U+2717, U+2764, U+2B06, U+FEFF, U+FFFD;
 }
 
 @font-face {
@@ -81,34 +114,13 @@
   line-gap-override: 0%;
 }
 
-/* Custom animations */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Apply animations to components */
-.animate-fade-in-up {
-  animation: fadeInUp 0.8s ease-out;
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.8s ease-out;
+/* Motion tokens: reuse these instead of inventing new curves. */
+@theme static {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: ease;
 }
 
 /* Custom scrollbar */
@@ -129,9 +141,38 @@
   background: #94a3b8;
 }
 
-/* Smooth scrolling */
 html {
-  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Smooth scrolling only for people who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Remove the 300ms double-tap delay and give touch users press feedback. */
+a,
+button,
+[role="button"],
+input[type="submit"],
+input[type="button"],
+label[for],
+summary {
+  touch-action: manipulation;
+}
+
+/* Reduced motion: keep fades, drop movement, loops and long transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Additional styles for Nomad Magazine replica */
@@ -146,9 +187,26 @@ body {
 /* Message animations */
 #success-message,
 #error-message {
-  transition: all 0.3s ease-in-out;
+  transition: opacity 200ms var(--ease-out);
 }
 
 .dot {
   @apply h-16 w-16 rounded-full bg-white;
+}
+
+/* Wide tables in articles scroll inside their own box instead of widening the page on phones. */
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.prose :where(code):not(:where(pre *)) {
+  overflow-wrap: anywhere;
+}
+
+/* Long URLs and words in article text wrap instead of widening the page. */
+.prose :where(p, li, blockquote, h1, h2, h3, h4, figcaption) {
+  overflow-wrap: anywhere;
 }

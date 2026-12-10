@@ -7,6 +7,7 @@ import MaterialSymbolsArrowOutward from '~icons/material-symbols/arrow-outward'
 import MaterialSymbolsSchedule from '~icons/material-symbols/schedule'
 import MaterialSymbolsPrint from '~icons/material-symbols/print'
 import SubstackFollow from '~/components/SubstackFollow.astro'
+import SponsoredHighlightOffer from '~/components/SponsoredHighlightOffer.astro'
 
 const seo: SEOProps = {
   title: 'Nomad Directory Submission Successful - Next Steps',
@@ -60,6 +61,9 @@ const seo: SEOProps = {
         <h3 class="text-xl font-bold text-gray-900 mb-2">Weekly Releases</h3>
         <p class="text-gray-600">We release 3-5 new directories every week to keep our community updated with fresh listings and quality nomad resources.</p>
       </div>
+      <div class="mt-12 max-w-2xl mx-auto">
+        <SponsoredHighlightOffer />
+      </div>
     </div>
   </div>
 
@@ -76,7 +80,7 @@ const seo: SEOProps = {
         <p class="text-center mb-8">
           <a
             href="/5th-edition-waitlist/"
-            class="inline-flex items-center gap-2 bg-yellow-500 hover:bg-yellow-600 text-white px-8 py-4 rounded-lg font-bold text-lg transition-all duration-200 hover:scale-105"
+            class="inline-flex items-center gap-2 bg-yellow-500 hover:bg-yellow-600 text-white px-8 py-4 rounded-lg font-bold text-lg transition duration-200 hover:scale-105"
           >
             <MaterialSymbolsPrint class="h-5 w-5" />
             Join the 5th Edition Waitlist
@@ -88,11 +92,11 @@ const seo: SEOProps = {
       <div class="max-w-6xl mx-auto">
         <a 
           href="/5th-edition-waitlist/"
-          class="block bg-gray-50 rounded-2xl p-8 hover:bg-gray-100 transition-all duration-200 hover:shadow-lg"
+          class="block bg-gray-50 rounded-2xl p-8 hover:bg-gray-100 transition duration-200 hover:shadow-lg"
         >
           <div class="text-center">
             <img 
-              src="/images/NGM-04_NomadDirectory_Proposal_Page_1.webp" 
+              width="2370" height="1452" src="/images/NGM-04_NomadDirectory_Proposal_Page_1.webp" 
               alt="Nomad Directory print magazine spread with company listings" 
               class="w-full h-auto rounded-xl shadow-lg mb-6"
               loading="lazy"

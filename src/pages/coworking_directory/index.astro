@@ -138,13 +138,13 @@ const seo: SEOProps = {
             <input type="text" id="search-input"
               placeholder="Search by name, city, or country..."
               aria-label="Search coworking spaces"
-              class="w-full px-4 py-3 pl-12 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400 focus:bg-white/15 transition-all duration-200" />
+              class="w-full px-4 py-3 pl-12 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400 focus:bg-white/15 transition duration-200" />
             <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
             </svg>
           </div>
           <!-- Stats -->
-          <div class="flex items-center justify-center gap-6 text-sm text-gray-400 mb-6">
+          <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-gray-400 mb-6">
             <div class="flex items-center gap-2">
               <span class="text-2xl font-bold text-yellow-400" id="stat-spaces">0</span>
               <span>Spaces</span>
@@ -169,7 +169,7 @@ const seo: SEOProps = {
             <div class="flex flex-wrap justify-center gap-2">
               {continentLinks.map(([continent, count]) => (
                 <a href={`/coworking_directory/${slugify(continent)}/`}
-                  class="inline-flex items-center gap-1.5 px-4 py-2 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition-all duration-200">
+                  class="inline-flex items-center gap-1.5 px-4 py-2 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition duration-200">
                   {continent}
                   <span class="px-1.5 py-0.5 bg-white/20 rounded-full text-xs">{count}</span>
                 </a>
@@ -183,7 +183,7 @@ const seo: SEOProps = {
             <div class="flex flex-wrap justify-center gap-2">
               {countryLinks.map(([country, count]) => (
                 <a href={`/coworking_directory/${slugify(country)}/`}
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition-all duration-200">
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition duration-200">
                   {country}
                   <span class="px-1.5 py-0.5 bg-white/20 rounded-full text-xs">{count}</span>
                 </a>
@@ -220,7 +220,7 @@ const seo: SEOProps = {
 
         <div id="load-more-container" class="text-center mt-8 hidden">
           <button id="load-more-btn"
-            class="px-8 py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-white font-medium transition-all duration-200">
+            class="px-8 py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-white font-medium transition duration-200">
             Load More
           </button>
         </div>
@@ -238,7 +238,7 @@ const seo: SEOProps = {
             Host Nomad Magazine and get featured in our directory. We ship 5 free copies to coworking spaces, colivings, and nomad-friendly cafes.
           </p>
           <a href="/coworking-coliving-shipments/"
-            class="inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition-all duration-200">
+            class="inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition duration-200">
             <MaterialSymbolsElectricBolt width="20" height="20" />
             Get Free Magazines
           </a>
@@ -282,7 +282,7 @@ const seo: SEOProps = {
       ? '<div class="shrink-0 w-24 h-20 rounded-lg overflow-hidden bg-neutral-800"><img src="' + esc(thumbUrl) + '" alt="' + esc(loc.name) + '" class="w-full h-full object-cover cursor-pointer" data-img="' + esc(thumbUrl) + '" data-loc="' + esc(loc.name) + '" loading="lazy" /></div>'
       : '<div class="shrink-0 w-24 h-20 rounded-lg bg-neutral-800 flex items-center justify-center"><svg class="w-7 h-7 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg></div>';
 
-    return '<div class="group flex items-start gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/8 transition-all duration-200">' +
+    return '<div class="group flex items-start gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/8 transition duration-200">' +
       thumbHtml +
       '<div class="flex-1 min-w-0">' +
         '<div class="flex items-start justify-between gap-2 mb-1">' +
@@ -388,7 +388,7 @@ const seo: SEOProps = {
       const toShow = limit ? sorted.slice(0, limit) : sorted;
       container.innerHTML = toShow.map(([cityCountry, count]) => {
         const city = cityCountry.split(', ')[0];
-        return '<button class="city-pill px-3 py-1.5 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition-all duration-200 flex items-center gap-1.5" data-city="' + esc(city) + '">' +
+        return '<button class="city-pill px-3 py-1.5 bg-white/10 hover:bg-yellow-400 hover:text-black border border-white/20 hover:border-yellow-400 rounded-full text-sm font-medium text-white transition duration-200 flex items-center gap-1.5" data-city="' + esc(city) + '">' +
           '<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/></svg>' +
           '<span>' + esc(city) + '</span>' +
           '<span class="px-1.5 py-0.5 bg-white/20 rounded-full text-xs">' + count + '</span>' +

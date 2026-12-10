@@ -276,7 +276,7 @@ const sponsors = [
         
         <div class="flex justify-center">
           <img 
-            src="/images/edition-001-nomad-cruise-double-page-advertising.webp" 
+            width="2048" height="1463" src="/images/edition-001-nomad-cruise-double-page-advertising.webp" 
             alt="Nomad Magazine brand placement example" 
             class="rounded-lg shadow-2xl max-w-full h-auto"
             loading="eager"
@@ -430,7 +430,7 @@ const sponsors = [
       <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
         {adSizes.map((ad: any) => (
           ad.learnMoreUrl ? (
-            <a href={ad.learnMoreUrl} class={`relative overflow-hidden rounded-2xl bg-white p-8 shadow-lg transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 flex flex-col h-full ${ad.popular ? 'ring-4 ring-yellow-400' : ''} cursor-pointer`}>
+            <a href={ad.learnMoreUrl} class={`relative overflow-hidden rounded-2xl bg-white p-8 shadow-lg transition duration-300 hover:shadow-2xl hover:-translate-y-1 flex flex-col h-full ${ad.popular ? 'ring-4 ring-yellow-400' : ''} cursor-pointer`}>
               {ad.popular && (
                 <div class="absolute top-0 right-0 bg-yellow-400 text-black px-4 py-2 text-sm font-bold rounded-bl-lg">
                   Most Popular
@@ -483,7 +483,7 @@ const sponsors = [
               </div>
             </a>
           ) : (
-            <div class={`relative overflow-hidden rounded-2xl bg-white p-8 shadow-lg transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 flex flex-col h-full ${ad.popular ? 'ring-4 ring-yellow-400' : ''}`}>
+            <div class={`relative overflow-hidden rounded-2xl bg-white p-8 shadow-lg transition duration-300 hover:shadow-2xl hover:-translate-y-1 flex flex-col h-full ${ad.popular ? 'ring-4 ring-yellow-400' : ''}`}>
               {ad.popular && (
                 <div class="absolute top-0 right-0 bg-yellow-400 text-black px-4 py-2 text-sm font-bold rounded-bl-lg">
                   Most Popular
@@ -543,7 +543,7 @@ const sponsors = [
         {testimonials.map((testimonial) => (
           <div class="bg-gray-50 rounded-2xl p-8 max-w-2xl">
             <div class="flex items-center mb-6">
-              <img
+              <img loading="lazy" decoding="async"
                 src={testimonial.logo}
                 alt={`${testimonial.company} logo`}
                 class="h-12 object-contain grayscale"
@@ -603,14 +603,9 @@ const sponsors = [
 
 <style>
   .glow-animate {
-    animation: glow 1.5s infinite;
+    box-shadow: 0 0 12px 2px rgb(253 224 71 / 0.55);
   }
   
-  @keyframes glow {
-    0% { box-shadow: 0 0 0 0 #fde047; }
-    50% { box-shadow: 0 0 16px 4px #fde047; }
-    100% { box-shadow: 0 0 0 0 #fde047; }
-  }
 
   .animate-scroll {
     animation: scroll 30s linear infinite;

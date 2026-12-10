@@ -164,10 +164,10 @@ const recentNewsletters = [
       <div class="space-y-4">
         {recentNewsletters.map((newsletter) => (
           <a href={`/${newsletter.slug}`} class="block">
-            <article class="group overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition-all duration-200 hover:border-gray-300 hover:shadow-md cursor-pointer">
+            <article class="group overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition duration-200 hover:border-gray-300 hover:shadow-md cursor-pointer">
               <div class="flex gap-4 p-4">
                 <div class="shrink-0">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={newsletter.image}
                     alt={newsletter.title}
                     class="h-32 w-24 rounded-md object-cover"

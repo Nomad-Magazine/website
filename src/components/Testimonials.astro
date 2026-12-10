@@ -79,7 +79,7 @@ const { sectionClass }: Props = Astro.props
       <p class="text-lg text-gray-600 max-w-2xl mx-auto mb-6">
         Real stories from nomads who use our content to make life-changing travel decisions
       </p>
-      <a href="/add-testimonials/" class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-4 py-2 text-sm font-bold text-black transition-all hover:bg-yellow-300">
+      <a href="/add-testimonials/" class="inline-flex items-center gap-2 rounded-lg bg-yellow-400 px-4 py-2 text-sm font-bold text-black transition hover:bg-yellow-300">
         <SubmitIcon class="h-4 w-4" />
         <span>Submit Review</span>
       </a>
@@ -89,7 +89,7 @@ const { sectionClass }: Props = Astro.props
     <div class="columns-1 gap-8 md:columns-2 lg:columns-3 max-w-6xl mx-auto space-y-0">
       {
         sortedTestimonials.map((testimonial, index) => (
-          <div class={`p-8 rounded-2xl transition-all hover:scale-105 mb-8 break-inside-avoid ${
+          <div class={`p-8 rounded-2xl transition hover:scale-105 mb-8 break-inside-avoid ${
             index % 6 === 0 
               ? 'bg-linear-to-br from-yellow-50 to-orange-50 border-2 border-yellow-200' 
               : index % 6 === 1 
@@ -108,7 +108,7 @@ const { sectionClass }: Props = Astro.props
             <p class="text-gray-700 leading-relaxed mb-6">{testimonial.text}</p>
             <div class="flex items-center">
               {testimonial.avatar && (
-                <img 
+                <img loading="lazy" decoding="async" 
                   src={testimonial.avatar} 
                   alt={testimonial.author} 
                   class="mr-3 h-10 w-10 rounded-full object-cover border-2 border-gray-300" 

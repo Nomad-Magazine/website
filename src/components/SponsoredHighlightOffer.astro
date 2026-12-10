@@ -1,0 +1,179 @@
+---
+import MaterialSymbolsCheck from '~icons/material-symbols/check'
+import SponsoredHighlightPlacementPreviews from '~/components/SponsoredHighlightPlacementPreviews.astro'
+import { SPONSORED_HIGHLIGHT_OFFER } from '~/const/sponsoredHighlightOffer'
+
+interface Props {
+  variant?: 'card' | 'link' | 'promo-card'
+  theme?: 'light' | 'dark'
+  linkLabel?: string
+  /** Grid tile styling on partners (yellow) vs boost-options (dark section). */
+  promoStyle?: 'partners' | 'boost'
+  showOptionalLabel?: boolean
+}
+
+const {
+  variant = 'card',
+  theme = 'light',
+  linkLabel = 'Sponsored Highlight',
+  promoStyle = 'boost',
+  showOptionalLabel = variant === 'card' && theme === 'light',
+} = Astro.props
+const { name, description, monthly, annual } = SPONSORED_HIGHLIGHT_OFFER
+const showAnnual = Boolean(annual.checkoutUrl)
+---
+
+{
+  variant === 'link' ? (
+    <a
+      href={monthly.checkoutUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      class:list={[
+        'text-sm underline-offset-2 transition-colors focus-visible:rounded focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none',
+        theme === 'dark'
+          ? 'text-gray-400 hover:text-yellow-400'
+          : 'text-gray-600 hover:text-gray-900',
+      ]}
+      aria-label={`${linkLabel} — ${monthly.priceDisplay}${monthly.periodLabel} (opens payment page in new tab)`}
+    >
+      {linkLabel}
+    </a>
+  ) : variant === 'promo-card' ? (
+    <div
+      class:list={[
+        'rounded-2xl p-8 text-center h-full flex flex-col',
+        promoStyle === 'partners'
+          ? 'bg-linear-to-br from-yellow-500/20 to-orange-500/20 border border-yellow-500/30'
+          : 'bg-linear-to-br from-yellow-500/10 to-orange-500/10 border border-yellow-500/20',
+      ]}
+    >
+      <h3 class:list={['text-2xl font-bold mb-2', promoStyle === 'partners' ? 'text-white' : 'text-white']}>{name}</h3>
+      <p
+        class:list={[
+          'text-sm mb-6',
+          promoStyle === 'partners' ? 'text-gray-300' : 'text-gray-400',
+        ]}
+      >
+        {description}
+      </p>
+      <SponsoredHighlightPlacementPreviews promo />
+      <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mb-6 mt-4">
+        <div class="text-3xl font-bold text-yellow-400">
+          {monthly.priceDisplay}
+          <span class="text-sm font-normal text-gray-300">{monthly.periodLabel}</span>
+        </div>
+        {showAnnual && (
+          <div class="text-3xl font-bold text-yellow-400">
+            {annual.priceDisplay}
+            <span class="text-sm font-normal text-gray-300">{annual.periodLabel}</span>
+            {annual.savingsNote && <span class="block text-xs text-gray-500 mt-1">{annual.savingsNote}</span>}
+          </div>
+        )}
+      </div>
+      <ul class="space-y-3 mb-8 text-left grow max-w-sm mx-auto w-full">
+        <li class="flex items-center">
+          <MaterialSymbolsCheck class="mr-3 h-5 w-5 shrink-0 text-yellow-400" aria-hidden="true" />
+          <span class="text-gray-300">Homepage Digital Nomad Directory block</span>
+        </li>
+        <li class="flex items-center">
+          <MaterialSymbolsCheck class="mr-3 h-5 w-5 shrink-0 text-yellow-400" aria-hidden="true" />
+          <span class="text-gray-300">Directory Spotlight row</span>
+        </li>
+      </ul>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center mt-auto w-full">
+        <a
+          href={monthly.checkoutUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-block w-full sm:w-auto bg-yellow-500 text-black px-6 py-3 rounded-lg font-bold hover:bg-yellow-400 transition"
+          aria-label={`${monthly.buyLabel} — ${name} (opens payment page in new tab)`}
+        >
+          {monthly.buyLabel}
+        </a>
+        {showAnnual && annual.checkoutUrl && (
+          <a
+            href={annual.checkoutUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-block w-full sm:w-auto border-2 border-yellow-400 text-yellow-400 px-6 py-3 rounded-lg font-bold hover:bg-yellow-400 hover:text-black transition"
+            aria-label={`${annual.buyLabel} — ${name} (opens payment page in new tab)`}
+          >
+            {annual.buyLabel}
+          </a>
+        )}
+      </div>
+    </div>
+  ) : (
+    <div
+      class:list={[
+        'rounded-xl border p-6 md:p-8',
+        theme === 'dark' ? 'border-gray-700/50 bg-gray-800/40' : 'border-gray-200 bg-gray-50',
+      ]}
+    >
+      {showOptionalLabel && (
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Optional</p>
+      )}
+      <h3 class:list={['mt-2 text-xl font-semibold', theme === 'dark' ? 'text-white' : 'text-gray-900', !showOptionalLabel && 'mt-0']}>
+        {name}
+      </h3>
+      <p class:list={['mt-2 text-sm leading-relaxed', theme === 'dark' ? 'text-gray-400' : 'text-gray-600']}>{description}</p>
+
+      <SponsoredHighlightPlacementPreviews dark={theme === 'dark'} />
+
+      <div class="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+          <p class:list={['text-2xl font-semibold tabular-nums', theme === 'dark' ? 'text-white' : 'text-gray-900']}>
+            {monthly.priceDisplay}
+            <span class:list={['text-base font-normal', theme === 'dark' ? 'text-gray-400' : 'text-gray-500']}>
+              {monthly.periodLabel}
+            </span>
+          </p>
+          {showAnnual && (
+            <p class:list={['text-2xl font-semibold tabular-nums', theme === 'dark' ? 'text-white' : 'text-gray-900']}>
+              {annual.priceDisplay}
+              <span class:list={['text-base font-normal', theme === 'dark' ? 'text-gray-400' : 'text-gray-500']}>
+                {annual.periodLabel}
+              </span>
+              {annual.savingsNote && (
+                <span class="block text-xs font-normal mt-0.5 text-gray-500">{annual.savingsNote}</span>
+              )}
+            </p>
+          )}
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a
+            href={monthly.checkoutUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class:list={[
+              'inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none',
+              theme === 'dark'
+                ? 'border border-gray-600 bg-gray-700 text-gray-100 hover:bg-gray-600'
+                : 'border border-gray-300 bg-white text-gray-900 hover:bg-gray-100',
+            ]}
+            aria-label={`${monthly.buyLabel} — ${name} (opens payment page in new tab)`}
+          >
+            {monthly.buyLabel}
+          </a>
+          {showAnnual && annual.checkoutUrl && (
+            <a
+              href={annual.checkoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class:list={[
+                'inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none',
+                theme === 'dark'
+                  ? 'border border-gray-600 text-gray-300 hover:bg-gray-800'
+                  : 'border border-gray-300 text-gray-700 hover:bg-gray-50',
+              ]}
+              aria-label={`${annual.buyLabel} — ${name} (opens payment page in new tab)`}
+            >
+              {annual.buyLabel}
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

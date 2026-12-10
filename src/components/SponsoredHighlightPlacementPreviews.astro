@@ -1,0 +1,35 @@
+---
+import { SPONSORED_HIGHLIGHT_OFFER } from '~/const/sponsoredHighlightOffer'
+
+interface Props {
+  promo?: boolean
+  dark?: boolean
+}
+
+const { promo = false, dark = false } = Astro.props
+const { placements } = SPONSORED_HIGHLIGHT_OFFER
+
+const figureClass = promo
+  ? 'rounded-lg border border-white/10 overflow-hidden bg-black/20'
+  : dark
+    ? 'rounded-lg border border-gray-600/50 overflow-hidden bg-gray-900/30'
+    : 'rounded-lg border border-gray-200 overflow-hidden bg-white'
+
+const labelClass = promo || dark ? 'text-xs font-semibold text-gray-400 mb-2' : 'text-xs font-semibold text-gray-500 mb-2'
+---
+
+<div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-left w-full">
+  {placements.map((placement) => (
+    <figure class={figureClass}>
+      <figcaption class:list={['px-3 pt-3', labelClass]}>{placement.label}</figcaption>
+      <img
+        src={placement.imageSrc}
+        alt={placement.alt}
+        loading="lazy"
+        width={480}
+        height={270}
+        class="w-full h-auto block"
+      />
+    </figure>
+  ))}
+</div>

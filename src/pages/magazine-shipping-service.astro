@@ -135,7 +135,7 @@ const whyChooseUs = [
             <div class="flex flex-col gap-4 sm:flex-row">
               <a
                 href="#pricing"
-                class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition-all hover:bg-yellow-300 hover:scale-105"
+                class="inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-400 px-8 py-4 text-lg font-bold text-black transition hover:bg-yellow-300 hover:scale-105"
                 aria-label="View pricing options for magazine shipping service"
               >
                 View Pricing
@@ -146,7 +146,7 @@ const whyChooseUs = [
           
           <div class="flex justify-center lg:justify-end">
             <img 
-              src="/images/magazine-hold-against-chest.webp" 
+              width="3056" height="2340" src="/images/magazine-hold-against-chest.webp" 
               alt="Person holding Nomad Magazine against their chest" 
               class="max-w-full rounded-2xl shadow-2xl" 
               loading="eager"
@@ -214,7 +214,7 @@ const whyChooseUs = [
 
         <div class="grid grid-cols-1 gap-8 md:grid-cols-2 max-w-4xl mx-auto">
           {pricingOptions.map((option) => (
-            <div class={`relative overflow-hidden rounded-3xl border-2 ${option.borderColor} ${option.bgColor} p-8 backdrop-blur-sm transition-all hover:scale-105 flex flex-col h-full ${option.popular ? 'ring-4 ring-yellow-400' : ''}`}>
+            <div class={`relative overflow-hidden rounded-3xl border-2 ${option.borderColor} ${option.bgColor} p-8 backdrop-blur-sm transition hover:scale-105 flex flex-col h-full ${option.popular ? 'ring-4 ring-yellow-400' : ''}`}>
               {option.popular && (
                 <div class="absolute top-0 right-0 bg-yellow-400 text-black px-4 py-2 text-sm font-bold rounded-bl-lg">
                   Best Value
@@ -376,7 +376,7 @@ const whyChooseUs = [
         <div class="flex flex-col gap-4 sm:flex-row sm:justify-center">
           <a
             href="mailto:hey@nomad-magazine.com"
-            class="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-yellow-400 px-8 py-4 text-lg font-bold text-yellow-400 transition-all hover:bg-yellow-400 hover:text-black"
+            class="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-yellow-400 px-8 py-4 text-lg font-bold text-yellow-400 transition hover:bg-yellow-400 hover:text-black"
             aria-label="Send email to hey@nomad-magazine.com (opens email client)"
           >
             Email Us
