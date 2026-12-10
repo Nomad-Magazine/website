@@ -120,6 +120,8 @@ export function notifyOwnerListingApproved(options: {
   ownerId: string
   title: string
   firstPublish: boolean
+  /** Public directory id of the listing (legacy SmartSuite id or listing id), used to link straight to its card. */
+  listingId?: string
   origin?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
@@ -127,7 +129,7 @@ export function notifyOwnerListingApproved(options: {
     const content = buildOwnerApprovalEmail({
       title: options.title,
       firstPublish: options.firstPublish,
-      directoryUrl: `${base}/nomad_directory/`,
+      directoryUrl: options.listingId ? `${base}/nomad_directory/#listing-${encodeURIComponent(options.listingId)}` : `${base}/nomad_directory/`,
       consoleUrl: `${base}/console/`,
     })
     return deliverOwnerEmail(options.ownerId, content)
@@ -138,6 +140,7 @@ export function notifyOwnerListingChangesRequested(options: {
   ownerId: string
   title: string
   feedback: string
+  isLive?: boolean
   origin?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
@@ -145,6 +148,7 @@ export function notifyOwnerListingChangesRequested(options: {
     const content = buildOwnerChangesRequestedEmail({
       title: options.title,
       feedback: options.feedback,
+      isLive: options.isLive,
       consoleUrl: `${base}/console/`,
     })
     return deliverOwnerEmail(options.ownerId, content)

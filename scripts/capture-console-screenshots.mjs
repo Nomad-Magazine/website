@@ -9,6 +9,7 @@
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=before --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=after --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=owner-edits --phase=after --out=pr-assets/owner-edits
+ *        node scripts/capture-console-screenshots.mjs --set=copy --phase=after --out=pr-assets/console-copy
  *        node scripts/capture-console-screenshots.mjs --set=status-labels --phase=after --out=pr-assets/status-labels
  *        node scripts/capture-console-screenshots.mjs --set=review-queue --phase=after --out=pr-assets/review-queue
  */
@@ -316,6 +317,12 @@ function createMock() {
     }
     try {
       if (url.pathname === '/auth/v1/otp') {
+        const { email } = await bodyJson(req)
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? ''))) {
+          res.statusCode = 400
+          res.end(JSON.stringify({ code: 400, error_code: 'validation_failed', msg: 'Unable to validate email address: invalid format' }))
+          return
+        }
         res.end('{}')
         return
       }
@@ -579,6 +586,22 @@ try {
       const prevOut = path.join(outDir, phase + '-see-how-it-looks' + suffix + '-' + width + '.png')
       await anonPage.screenshot({ path: prevOut })
       files.push(prevOut)
+      await anon.close()
+    }
+  } else if (captureSet === 'copy') {
+    for (const [width, height, suffix] of [[1280, 900, ''], [390, 1300, '-mobile']]) {
+      files.push(await capture(page, 'add-listing' + suffix, '/console/directory-submission/?new=1', width, height, { fixture: 'multi' }))
+      const anon = await browser.newContext({ viewport: { width, height } })
+      const anonPage = await anon.newPage()
+      await anonPage.goto(base + '/nomad-directory-edit/', { waitUntil: 'networkidle' })
+      await anonPage.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+      await anonPage.evaluate(() => { document.querySelector('form[method=POST]').noValidate = true })
+      await anonPage.fill('#email', 'not-an-email@@example')
+      await anonPage.click('form[method=POST] button[type=submit]')
+      await anonPage.waitForSelector('[role=alert]')
+      const out = path.join(outDir, phase + '-login-invalid-email' + suffix + '-' + width + '.png')
+      await anonPage.screenshot({ path: out })
+      files.push(out)
       await anon.close()
     }
   } else if (captureSet === 'status-labels') {
