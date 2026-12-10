@@ -48,7 +48,11 @@ export async function getPublishedDirectoryRecords() {
       link: payload.website,
       s5576966ee: payload.special_offer,
       sed1a49986: payload.location,
-      image: directoryImageUrl(payload.image),
+      // Owners who never uploaded a logo keep the listing's existing logo instead of a letter.
+      image:
+        directoryImageUrl(payload.image || '') ||
+        directoryLogoUrlOverrides[payload.title] ||
+        (localLogos.has(`${id}.webp`) ? `/images/directory-logos/${id}.webp` : ''),
       managedImage: true,
     }
     if (index >= 0) merged[index] = record

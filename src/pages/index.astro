@@ -1,9 +1,9 @@
 ---
-export const prerender = true;
+export const prerender = false;
 
 import '~/styles/directory.css'
 import { fetchReportRecords } from '~/utils/smartsuite'
-import { getDirectoryEntries, getDirectoryEntriesFromRecords, getDirectoryCategories, directoryCategoryUrl } from '~/utils/directory'
+import { getDirectoryEntriesFromRecords, getDirectoryCategories, directoryCategoryUrl, getPublishedDirectoryRecords } from '~/utils/directory'
 import { buildSpotlightListings } from '~/utils/directory-spotlight'
 import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import About from '~/components/About.astro'
@@ -29,11 +29,14 @@ import { normalizeContentEntries } from '~/utils/content'
 import SubstackFollow from '~/components/SubstackFollow.astro'
 
 // Fetch real nomad directory data
-const {records} = await fetchReportRecords('6857167d82358a0f5e038c3f')
-const directoryEntries = await getDirectoryEntries()
+// Owner-approved edits (Supabase) are merged over the SmartSuite cache; fall back to the cache alone if Supabase is unreachable.
+const managedRecords = await getPublishedDirectoryRecords().catch(() => null)
+const records = managedRecords ?? (await fetchReportRecords('6857167d82358a0f5e038c3f')).records
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate')
+const directoryEntries = getDirectoryEntriesFromRecords(records)
 const entries = directoryEntries
 const categories = getDirectoryCategories(entries)
-const directoryRecordsForSpotlight = getDirectoryEntriesFromRecords(records)
+const directoryRecordsForSpotlight = directoryEntries
 const recordsById = new Map(
   records.map((record: Record<string, unknown>) => [String(record.id), record]),
 )

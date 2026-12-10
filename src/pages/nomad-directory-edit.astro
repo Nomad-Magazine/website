@@ -17,6 +17,11 @@ import {
 } from '~/const/nomadDirectoryWhiteLogos'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import { directoryJoinFormUrl } from '~/const/directoryJoinForm'
+import { directoryImageUrl, readPublicDirectory } from '~/utils/directory-public'
+import type { ListingPayload } from '~/utils/directory-workspace'
+import logoFiles from '~/utils/directory-logo-files.json'
+
+const localLogos = new Set<string>(logoFiles)
 
 const url = new URL(Astro.request.url)
 const next = directoryReturnTo(url.searchParams.get('next'))
@@ -69,17 +74,38 @@ const seo: SEOProps = {
 }
 
 const records: any[] = (directoryCache as { records?: any[] }).records || []
-const listings = records
-  .filter((r: { sf4ad525dd?: boolean }) => r.sf4ad525dd)
-  .map((r: any) => ({
+// Owner-approved edits and new listings (Supabase) replace or extend the SmartSuite cache; if Supabase is unreachable the cache alone is used.
+const managed = await readPublicDirectory<{ id: string; payload: ListingPayload }>('directory_public_listings').catch(() => [])
+const managedById = new Map(managed.map((row) => [row.id, row.payload]))
+const managedListing = (payload: ListingPayload, id: string, updated = '') => ({
+  title: payload.title || '',
+  category: payload.category || '',
+  description: payload.description || '',
+  specialOffer: payload.special_offer || '',
+  link: payload.website || '',
+  image: directoryLogoUrlFor(
+    payload.title,
+    directoryImageUrl(payload.image || '') || (localLogos.has(`${id}.webp`) ? `/images/directory-logos/${id}.webp` : ''),
+  ),
+  updated,
+})
+const publishedRecords = records.filter((r: { sf4ad525dd?: boolean }) => r.sf4ad525dd)
+const publishedIds = new Set(publishedRecords.map((r: { id: string }) => String(r.id)))
+const cacheListings = publishedRecords.map((r: any) => {
+  const updated = r.last_updated?.on || r.first_created?.on || ''
+  const payload = managedById.get(String(r.id))
+  if (payload) return managedListing(payload, String(r.id), updated)
+  return {
     title: r.title || '',
     category: r.sb685ab800?.label || '',
     description: r.scea90e502 || '',
     specialOffer: r.s5576966ee || '',
     link: r.link || r.sb788c266b?.[0] || '',
     image: directoryLogoUrlFor(r.title, r.image && r.image !== '/logo.svg' ? r.image : ''),
-    updated: r.last_updated?.on || r.first_created?.on || '',
-  }))
+    updated,
+  }
+})
+const listings = [...cacheListings, ...managed.filter((row) => !publishedIds.has(row.id)).map((row) => managedListing(row.payload, row.id))]
   .filter((r: { title: string }) => r.title)
   .sort((a: { updated: string }, b: { updated: string }) => b.updated.localeCompare(a.updated))
 
