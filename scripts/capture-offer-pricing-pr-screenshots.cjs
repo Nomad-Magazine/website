@@ -22,23 +22,42 @@ const views = [
   { tag: 'mobile-390', width: 390, height: 844 },
 ]
 
-const shots = [
-  {
-    slug: 'nomad-directory-boost-options',
-    path: '/nomad-directory-boost-options/',
-    selectors: ['#boost-checkout', '#pricing-sections'],
-  },
-  {
-    slug: 'partners',
-    path: '/partners/',
-    selectors: ['#how-it-works'],
-  },
-  {
-    slug: 'partnerships',
-    path: '/partnerships/',
-    selectors: ['#partnership-options'],
-  },
-]
+const shots =
+  phase === 'before'
+    ? [
+        {
+          slug: 'nomad-directory-boost-options',
+          path: '/nomad-directory-boost-options/',
+          selectors: ['.bg-gray-900.py-8', 'section.py-20.bg-gray-950'],
+        },
+        {
+          slug: 'partners',
+          path: '/partners/',
+          selectors: ['#how-it-works'],
+        },
+        {
+          slug: 'partnerships',
+          path: '/partnerships/',
+          selectors: ['#partnership-options'],
+        },
+      ]
+    : [
+        {
+          slug: 'nomad-directory-boost-options',
+          path: '/nomad-directory-boost-options/',
+          selectors: ['#boost-checkout', '#pricing-sections'],
+        },
+        {
+          slug: 'partners',
+          path: '/partners/',
+          selectors: ['#how-it-works'],
+        },
+        {
+          slug: 'partnerships',
+          path: '/partnerships/',
+          selectors: ['#partnership-options'],
+        },
+      ]
 
 const mockSearchItems = [
   { id: 'demo-listing-1', title: 'Demo Coworking Hub', category: 'Coworking' },
