@@ -10,8 +10,11 @@ alter table public.directory_managed_listings
 comment on column public.directory_managed_listings.contact_first_name is 'Private: submitter first name, never shown publicly';
 comment on column public.directory_managed_listings.contact_last_name is 'Private: submitter last name, never shown publicly';
 
--- Update directory_save_listing to accept and store contact names
-create or replace function public.directory_save_listing(
+-- Drop old 4-argument function to avoid ambiguous overload
+drop function if exists public.directory_save_listing(uuid, jsonb, boolean, integer);
+
+-- Recreate directory_save_listing with contact name parameters
+create function public.directory_save_listing(
   p_id uuid,
   p_payload jsonb,
   p_submit boolean default false,
@@ -44,5 +47,9 @@ begin
   return result;
 end;
 $$;
+
+-- Grant execute on new signature (same as original grant)
+revoke all on function public.directory_save_listing(uuid, jsonb, boolean, integer, text, text) from public, anon;
+grant execute on function public.directory_save_listing(uuid, jsonb, boolean, integer, text, text) to authenticated;
 
 commit;

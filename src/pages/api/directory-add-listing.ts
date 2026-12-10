@@ -73,7 +73,12 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const payload = addListingPayload(values, image)
       const contactFirstName = values.contact_first_name.trim()
       const contactLastName = values.contact_last_name.trim()
-      const { data: listingId, error: saveError } = await supabase.rpc('directory_save_listing', {
+      
+      // Try new RPC signature with contact names; fall back to old signature if function not yet updated
+      let listingId: string | null = null
+      let saveError: any = null
+      
+      const newRpcResult = await supabase.rpc('directory_save_listing', {
         p_id: null,
         p_payload: payload,
         p_submit: true,
@@ -81,6 +86,22 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         p_contact_first_name: contactFirstName,
         p_contact_last_name: contactLastName,
       })
+      
+      if (newRpcResult.error && /unknown parameter|does not exist/i.test(String(newRpcResult.error.message))) {
+        // Old function signature without contact names - save listing without them
+        const oldRpcResult = await supabase.rpc('directory_save_listing', {
+          p_id: null,
+          p_payload: payload,
+          p_submit: true,
+          p_version: 0,
+        })
+        listingId = oldRpcResult.data
+        saveError = oldRpcResult.error
+      } else {
+        listingId = newRpcResult.data
+        saveError = newRpcResult.error
+      }
+      
       if (saveError) throw saveError
       await notifyAdminListingSubmitted({
         title: payload.title,

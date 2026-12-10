@@ -70,11 +70,9 @@ export function validateAddListing(values: AddListingValues, categories: readonl
     'description',
     !description
       ? 'Describe your business in a few sentences.'
-      : description.length < 20
-        ? 'Add a little more detail (at least 20 characters).'
-        : description.length > 4000
-          ? 'Keep the description under 4,000 characters.'
-          : false,
+      : description.length > 4000
+        ? 'Keep the description under 4,000 characters.'
+        : false,
   )
   check('location', values.location.trim().length > 300 ? 'Keep the location under 300 characters.' : false)
   check('special_offer', values.special_offer.trim().length > 4000 ? 'Keep the offer under 4,000 characters.' : false)

@@ -73,13 +73,13 @@ const boostBenefits = [
 
         <div id="wizard-progress" class="mb-8">
           <div class="flex items-center justify-between text-sm mb-2">
-            <span class="font-semibold text-yellow-600" id="progress-label" aria-live="polite">Step 1 of {ADD_LISTING_STEPS.length}</span>
-            <span class="text-gray-600" id="progress-name">{ADD_LISTING_STEPS[0].label}</span>
+            <span class="font-semibold text-yellow-400" id="progress-label" aria-live="polite">Step 1 of {ADD_LISTING_STEPS.length}</span>
+            <span class="text-white" id="progress-name">{ADD_LISTING_STEPS[0].label}</span>
           </div>
-          <div class="h-2 rounded-full bg-gray-200 overflow-hidden" aria-hidden="true">
+          <div class="h-2 rounded-full bg-white/20 overflow-hidden" aria-hidden="true">
             <div id="progress-bar" class="h-full bg-yellow-400 rounded-full transition-all duration-300" style={`width:${100 / ADD_LISTING_STEPS.length}%`}></div>
           </div>
-          <ol class="hidden sm:grid mt-3 text-xs text-gray-600" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
+          <ol class="hidden sm:grid mt-3 text-xs text-gray-300" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
             {ADD_LISTING_STEPS.map((step, index) => (
               <li data-progress-step={step.id} class="text-center">{index + 1}. {step.label}</li>
             ))}
@@ -123,7 +123,7 @@ const boostBenefits = [
             <div>
               <label for="description" class={labelClass}>Short description</label>
               <textarea id="description" name="description" rows="5" maxlength="4000" placeholder="2–4 sentences: what you do, who it's for, what makes it special." class={fieldClass} aria-describedby="description-hint description-error"></textarea>
-              <p id="description-hint" class={hintClass}><span id="description-count">0</span> characters · at least 20</p>
+              <p id="description-hint" class={hintClass}><span id="description-count">0</span> characters</p>
               <p id="description-error" class:list={[errorClass, 'hidden']}></p>
             </div>
             <div>
@@ -454,9 +454,9 @@ const boostBenefits = [
     byId('progress-name').textContent = current.label
     byId('progress-bar').style.width = `${((state.step + 1) / total) * 100}%`
     document.querySelectorAll<HTMLElement>('[data-progress-step]').forEach((item, index) => {
-      item.classList.toggle('text-yellow-700', index <= state.step)
+      item.classList.toggle('text-yellow-400', index <= state.step)
       item.classList.toggle('font-semibold', index === state.step)
-      item.classList.toggle('text-gray-600', index > state.step)
+      item.classList.toggle('text-gray-400', index > state.step)
     })
     backButton.classList.toggle('invisible', state.step === 0)
     if (current.id === 'boost') renderPreview()

@@ -44,7 +44,8 @@ describe('add-listing wizard', () => {
   test('matches the database limits', () => {
     expect(validateAddListing(valid, categories)).toEqual({})
     expect(validateAddListing({ ...valid, title: 'A' }, categories).title).toBeTruthy()
-    expect(validateAddListing({ ...valid, description: 'Too short' }, categories).description).toBeTruthy()
+    expect(validateAddListing({ ...valid, description: 'Short is ok now' }, categories).description).toBeFalsy()
+    expect(validateAddListing({ ...valid, description: '' }, categories).description).toBeTruthy()
     expect(validateAddListing({ ...valid, category: 'Not a category' }, categories).category).toBeTruthy()
     expect(validateAddListing({ ...valid, website: 'ftp://x.example' }, categories).website).toBeTruthy()
     expect(validateAddListing({ ...valid, website: 'has space.com' }, categories).website).toBeTruthy()
