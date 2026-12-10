@@ -63,7 +63,7 @@ const seo: SEOProps = {
   <div class="bg-hoverw text-white min-h-screen">
 
     <!-- Hero -->
-    <section class="pt-16 pb-8">
+    <section class="pt-16 pb-8" data-track-placement="directory hero">
       <div class="container mx-auto px-4 text-center">
         <h1 class="mx-auto max-w-4xl text-4xl leading-tight font-bold md:text-6xl mb-3">
           The <span class="text-yellow-400">Nomad Directory</span>
@@ -115,7 +115,7 @@ const seo: SEOProps = {
         <div class="flex flex-col lg:flex-row gap-8 items-stretch lg:items-start">
 
           <!-- LEFT SIDEBAR: Filters -->
-          <aside class="w-full lg:w-72 shrink-0 lg:sticky lg:top-6" aria-label="Directory filters">
+          <aside class="w-full lg:w-72 shrink-0 lg:sticky lg:top-6" aria-label="Directory filters" data-track-placement="directory sidebar">
             <div class="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-6">
 
               <!-- Search -->
@@ -238,7 +238,7 @@ const seo: SEOProps = {
             </div>
 
             <!-- Cards -->
-            <div id="directory-container" class="space-y-4">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
+            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
 
             <!-- Empty state -->
             <div id="empty-state" class="hidden text-center py-20">
@@ -252,7 +252,7 @@ const seo: SEOProps = {
             <nav id="pagination" class="hidden mt-8" aria-label="Directory pages"></nav>
 
             <!-- Bottom CTA -->
-            <div class="mt-16 bg-yellow-400/10 border border-yellow-400/20 rounded-2xl p-10 text-center">
+            <div class="mt-16 bg-yellow-400/10 border border-yellow-400/20 rounded-2xl p-10 text-center" data-track-placement="directory bottom CTA">
               <h2 class="text-2xl font-bold text-white mb-4">Building for nomads?</h2>
               <p class="text-gray-300 mb-6 max-w-xl mx-auto">
                 Join our living database and become part of the definitive intelligence source on the nomad economy.
