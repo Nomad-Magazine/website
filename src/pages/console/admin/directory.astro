@@ -17,12 +17,12 @@ if (Astro.request.method === 'POST') {
   const approve = form.get('decision') === 'approve'
   const notes = String(form.get('notes') || '').trim()
   let listingReview:
-    | { ownerId: string; title: string; hadPublished: boolean }
+    | { ownerId: string; title: string; hadPublished: boolean; publicId: string }
     | undefined
   if (kind === 'listing') {
     const { data: row } = await client
       .from('directory_managed_listings')
-      .select('owner_id,draft,published')
+      .select('id,legacy_id,owner_id,draft,published')
       .eq('id', listingId)
       .single()
     if (row) {
@@ -31,6 +31,7 @@ if (Astro.request.method === 'POST') {
         ownerId: row.owner_id,
         title: String(draft?.title || 'Your listing'),
         hadPublished: row.published != null,
+        publicId: String(row.legacy_id || row.id),
       }
     }
   }
@@ -49,6 +50,7 @@ if (Astro.request.method === 'POST') {
           ownerId: listingReview.ownerId,
           title: listingReview.title,
           firstPublish: !listingReview.hadPublished,
+          listingId: listingReview.publicId,
           origin: Astro.url.origin,
         })
       } else {
@@ -56,6 +58,7 @@ if (Astro.request.method === 'POST') {
           ownerId: listingReview.ownerId,
           title: listingReview.title,
           feedback: notes,
+          isLive: listingReview.hadPublished,
           origin: Astro.url.origin,
         })
       }

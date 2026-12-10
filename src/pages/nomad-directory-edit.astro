@@ -36,10 +36,12 @@ if (Astro.request.method === 'POST') {
   const email = String(form.get('email') ?? '').trim().toLowerCase()
   if (!email) {
     error = 'Enter your email address.'
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    error = 'Enter a valid email address.'
   } else {
     const { error: authError } = await sendDirectoryLogin(supabase, Astro.cookies, url, email)
     if (authError) {
-      error = authError.message
+      error = /invalid format|unable to validate email/i.test(authError.message) ? 'Enter a valid email address.' : authError.message
     } else {
       successMessage = `Check ${email} for a login link. It expires in a few minutes.`
     }

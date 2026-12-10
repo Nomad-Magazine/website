@@ -49,16 +49,19 @@ export function buildOwnerChangesRequestedEmail(options: {
   title: string
   feedback: string
   consoleUrl: string
+  /** True when the listing is already published: the owner's current version stays live. */
+  isLive?: boolean
 }): ChangesRequestedEmailContent {
   const title = options.title.trim() || 'Your listing'
   const subject = `Changes requested for ${title} in the Nomad Directory`
   const feedback = options.feedback.trim() || 'Please review the feedback in the console and resubmit when ready.'
-  const html = `<p>We reviewed ${escapeHtml(title)} and need a few changes before it can go live.</p>
+  const needs = options.isLive ? 'before your update goes live' : 'before it can go live'
+  const html = `<p>We reviewed ${escapeHtml(title)} and need a few changes ${needs}.</p>
 <p><strong>Reviewer notes</strong></p>
 <p>${escapeHtml(feedback).replace(/\n/g, '<br />')}</p>
 <p>Edit and resubmit: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
 <p>— Valeria</p>`
-  const text = `We reviewed ${title} and need a few changes before it can go live.
+  const text = `We reviewed ${title} and need a few changes ${needs}.
 
 Reviewer notes:
 ${feedback}
