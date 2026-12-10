@@ -8,6 +8,7 @@
  *        node scripts/capture-console-screenshots.mjs --set=pr-54 --phase=after --out=pr-assets/pr-54
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=before --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=after --out=pr-assets/pr-56
+ *        node scripts/capture-console-screenshots.mjs --set=review-queue --phase=after --out=pr-assets/review-queue
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -477,7 +478,7 @@ try {
 
   await waitForServer(`${base}/nomad-directory-edit/`)
 
-  const browser = await chromium.launch({ headless: true })
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined })
   const context = await browser.newContext()
   const page = await context.newPage()
 
@@ -528,6 +529,9 @@ try {
       files.push(await capture(page, 'listings-more-open', '/console/', 1280, 1000, { fixture: 'multi', openMore: true, admin: false }))
       files.push(await capture(page, 'listings-more-open-mobile', '/console/', 390, 1200, { fixture: 'multi', openMore: true, admin: false }))
     }
+  } else if (captureSet === 'review-queue') {
+    files.push(await capture(page, 'review-queue', '/console/admin/directory/', 1280, 1000, { admin: true }))
+    files.push(await capture(page, 'review-queue-mobile', '/console/admin/directory/', 390, 1400, { admin: true }))
   } else if (captureSet === 'pr-sponsorship') {
     for (const state of ['inactive', 'active']) {
       for (const [width, mobile] of [
