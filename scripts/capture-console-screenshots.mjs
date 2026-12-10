@@ -8,6 +8,7 @@
  *        node scripts/capture-console-screenshots.mjs --set=pr-54 --phase=after --out=pr-assets/pr-54
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=before --out=pr-assets/pr-56
  *        node scripts/capture-console-screenshots.mjs --set=auto-claim --phase=after --out=pr-assets/pr-56
+ *        node scripts/capture-console-screenshots.mjs --set=owner-edits --phase=after --out=pr-assets/owner-edits
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -170,6 +171,22 @@ const allPosts = [
     version: 1,
     updated_at: '2026-11-26T11:00:00Z',
     created_at: '2026-11-26T11:00:00Z',
+  },
+]
+
+// Published rows the public directory RPC returns for the owner-edits capture: one owner-approved edit to an existing listing.
+const ownerEditRows = [
+  {
+    id: '6b098148150e7b2f4c791752',
+    payload: {
+      title: 'ViraSIM eSim',
+      description: 'Owner-approved edit: instant eSIM data for 190+ countries with a new 24/7 chat support line.',
+      website: 'https://example.com/virasim/',
+      category: 'eSim',
+      location: '',
+      special_offer: 'Use code NOMAD10 for 10% off your first plan.',
+      image: '',
+    },
   },
 ]
 
@@ -337,7 +354,7 @@ function createMock() {
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_public_listings') {
-        res.end('[]')
+        res.end(JSON.stringify(captureSet === 'owner-edits' ? ownerEditRows : []))
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_award_vote_spike_flags') {
@@ -477,7 +494,7 @@ try {
 
   await waitForServer(`${base}/nomad-directory-edit/`)
 
-  const browser = await chromium.launch({ headless: true })
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined })
   const context = await browser.newContext()
   const page = await context.newPage()
 
@@ -527,6 +544,27 @@ try {
     if (phase === 'after') {
       files.push(await capture(page, 'listings-more-open', '/console/', 1280, 1000, { fixture: 'multi', openMore: true, admin: false }))
       files.push(await capture(page, 'listings-more-open-mobile', '/console/', 390, 1200, { fixture: 'multi', openMore: true, admin: false }))
+    }
+  } else if (captureSet === 'owner-edits') {
+    for (const [width, height, suffix] of [[1280, 900, ''], [390, 1100, '-mobile']]) {
+      const anon = await browser.newContext({ viewport: { width, height } })
+      const anonPage = await anon.newPage()
+      await anonPage.goto(base + '/', { waitUntil: 'load', timeout: 120000 }); await anonPage.waitForTimeout(2500)
+      await anonPage.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+      const homeCard = anonPage.locator('a[href*="listing-6b098148150e7b2f4c791752"]').first()
+      await homeCard.scrollIntoViewIfNeeded()
+      const homeOut = path.join(outDir, phase + '-home-directory' + suffix + '-' + width + '.png')
+      await anonPage.screenshot({ path: homeOut })
+      files.push(homeOut)
+      await anonPage.goto(base + '/nomad-directory-edit/', { waitUntil: 'networkidle' })
+      await anonPage.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+      await anonPage.fill('#listing-search', 'ViraSIM')
+      await anonPage.waitForSelector('#listing-results article')
+      await anonPage.locator('#listing-results').scrollIntoViewIfNeeded()
+      const prevOut = path.join(outDir, phase + '-see-how-it-looks' + suffix + '-' + width + '.png')
+      await anonPage.screenshot({ path: prevOut })
+      files.push(prevOut)
+      await anon.close()
     }
   } else if (captureSet === 'pr-sponsorship') {
     for (const state of ['inactive', 'active']) {
