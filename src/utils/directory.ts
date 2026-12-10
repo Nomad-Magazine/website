@@ -29,15 +29,27 @@ function websiteUrl(value: string): string {
   }
 }
 
+// Console-created listings have a UUID id; claimed listings keep their SmartSuite record id.
+const MANAGED_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+type PublicManagedListing = { id: string; payload: ListingPayload; owner_edited?: boolean }
+
 export async function getPublishedDirectoryRecords() {
   const { records } = await fetchReportRecords('6857167d82358a0f5e038c3f')
   const merged: Array<Record<string, any>> = records.map((record) => ({
     ...record,
     image: directoryLogoUrlOverrides[record.title] || (localLogos.has(`${record.id}.webp`) ? `/images/directory-logos/${record.id}.webp` : ''),
   }))
-  const published = await readPublicDirectory<{ id: string; payload: ListingPayload }>('directory_public_listings')
-  for (const { id, payload } of published) {
+  const published = await readPublicDirectory<PublicManagedListing>('directory_public_listings')
+  for (const { id, payload, owner_edited } of published) {
     const index = merged.findIndex((item) => item.id === id)
+    if (!MANAGED_UUID.test(id)) {
+      // Claimed SmartSuite listing: SmartSuite still decides whether it is published.
+      if (index < 0 || !merged[index].sf4ad525dd) continue
+      // Claimed but never edited by the owner: keep showing the current SmartSuite data.
+      // Older databases without owner_edited keep the previous behaviour (owner copy wins).
+      if (owner_edited === false) continue
+    }
     const record = {
       ...(index >= 0 ? merged[index] : {}),
       id,
