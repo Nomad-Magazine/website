@@ -128,9 +128,13 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
   {
     queue.map((item) => {
       const summary = reviewSummary(item)
+      const firstName = 'contact_first_name' in item ? String(item.contact_first_name || '').trim() : ''
+      const lastName = 'contact_last_name' in item ? String(item.contact_last_name || '').trim() : ''
+      const contactName = firstName || lastName ? `${firstName} ${lastName}`.trim() : ''
       return (
       <section class="panel">
         <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
+        {contactName && <p class="muted" style="margin-top: 0.5rem;">Contact: <strong>{contactName}</strong></p>}
         {summary.isNew ? (
           <p class="muted review-summary">Nothing from this submission is live yet. Check every field.</p>
         ) : summary.changed.length ? (

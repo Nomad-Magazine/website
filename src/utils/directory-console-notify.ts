@@ -159,6 +159,7 @@ export function notifyAdminListingSubmitted(options: {
   title: string
   isNewListing: boolean
   origin?: string
+  note?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
     const routing = emailEnv()
@@ -170,6 +171,7 @@ export function notifyAdminListingSubmitted(options: {
       title: options.title,
       submissionType: options.isNewListing ? 'New listing' : 'Listing edit',
       reviewQueueUrl: `${base}/console/admin/directory/`,
+      note: options.note,
     })
     const result = await sendResend(to, content, { testMode })
     return result.ok
