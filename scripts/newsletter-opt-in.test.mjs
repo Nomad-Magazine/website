@@ -3,10 +3,14 @@ import {
   emptyAddListing,
   validateAddListing,
   addListingPayload,
-  type AddListingValues,
-} from '../src/utils/directory-add-listing.ts'
+} from '../src/utils/directory-add-listing'
 
 const categories = ['Coworking', 'Coliving', 'App', 'Service']
+
+/** Same parse rule as directory-add-listing API: textField(...) === 'true' */
+function parseNewsletterOptIn(formValue) {
+  return String(formValue || '') === 'true'
+}
 
 describe('newsletter_opt_in in AddListingValues', () => {
   test('emptyAddListing defaults newsletter_opt_in to false', () => {
@@ -14,7 +18,7 @@ describe('newsletter_opt_in in AddListingValues', () => {
   })
 
   test('newsletter_opt_in can be set to true', () => {
-    const values: AddListingValues = {
+    const values = {
       ...emptyAddListing,
       newsletter_opt_in: true,
     }
@@ -22,7 +26,7 @@ describe('newsletter_opt_in in AddListingValues', () => {
   })
 
   test('newsletter_opt_in survives JSON serialization', () => {
-    const values: AddListingValues = {
+    const values = {
       ...emptyAddListing,
       newsletter_opt_in: true,
       title: 'Test Company',
@@ -33,17 +37,17 @@ describe('newsletter_opt_in in AddListingValues', () => {
       contact_last_name: 'Doe',
       email: 'jane@test.com',
     }
-    
+
     const serialized = JSON.stringify(values)
-    const deserialized = JSON.parse(serialized) as AddListingValues
-    
+    const deserialized = JSON.parse(serialized)
+
     expect(deserialized.newsletter_opt_in).toBe(true)
   })
 })
 
 describe('validateAddListing with newsletter_opt_in', () => {
   test('newsletter_opt_in is not validated (optional field)', () => {
-    const values: AddListingValues = {
+    const values = {
       ...emptyAddListing,
       title: 'Test Company',
       category: 'Coworking',
@@ -54,13 +58,13 @@ describe('validateAddListing with newsletter_opt_in', () => {
       email: 'jane@test.com',
       newsletter_opt_in: false,
     }
-    
+
     const errors = validateAddListing(values, categories)
     expect(Object.keys(errors)).toHaveLength(0)
   })
 
   test('newsletter_opt_in does not affect validation when true', () => {
-    const values: AddListingValues = {
+    const values = {
       ...emptyAddListing,
       title: 'Test Company',
       category: 'Coworking',
@@ -71,7 +75,7 @@ describe('validateAddListing with newsletter_opt_in', () => {
       email: 'jane@test.com',
       newsletter_opt_in: true,
     }
-    
+
     const errors = validateAddListing(values, categories)
     expect(Object.keys(errors)).toHaveLength(0)
   })
@@ -79,7 +83,7 @@ describe('validateAddListing with newsletter_opt_in', () => {
 
 describe('addListingPayload excludes newsletter_opt_in', () => {
   test('newsletter_opt_in is not in listing payload', () => {
-    const values: AddListingValues = {
+    const values = {
       ...emptyAddListing,
       title: 'Test Company',
       category: 'Coworking',
@@ -87,7 +91,7 @@ describe('addListingPayload excludes newsletter_opt_in', () => {
       description: 'A modern coworking space',
       newsletter_opt_in: true,
     }
-    
+
     const payload = addListingPayload(values, '')
     expect('newsletter_opt_in' in payload).toBe(false)
     expect(payload.title).toBe('Test Company')
@@ -97,53 +101,43 @@ describe('addListingPayload excludes newsletter_opt_in', () => {
 
 describe('subscribeToNewsletter fail-safe behavior', () => {
   test('validates email is required', () => {
-    // subscribeToNewsletter requires a non-empty email
     const emptyEmail = ''
     const whitespaceEmail = '   '
-    
+
     expect(emptyEmail.trim()).toBe('')
     expect(whitespaceEmail.trim()).toBe('')
   })
 
   test('newsletter subscription is fail-safe on the server', () => {
-    // The server wraps subscribeToNewsletter in try/catch
-    // so Bento failures never block listing submission
+    // Server wraps subscribeToNewsletter in try/catch so Bento failures
+    // never block listing submission.
     const mockError = new Error('Bento API unavailable')
-    
+
     let submissionSucceeded = true
     try {
       throw mockError
-    } catch (error) {
+    } catch {
       // Log but don't re-throw
-      console.error('Newsletter subscription failed', error)
     }
-    
+
     expect(submissionSucceeded).toBe(true)
   })
 })
 
 describe('newsletter_opt_in FormData parsing', () => {
   test('string "true" should be parsed as boolean true', () => {
-    const formValue = 'true'
-    const parsed = formValue === 'true'
-    expect(parsed).toBe(true)
+    expect(parseNewsletterOptIn('true')).toBe(true)
   })
 
   test('string "false" should be parsed as boolean false', () => {
-    const formValue = 'false'
-    const parsed = formValue === 'true'
-    expect(parsed).toBe(false)
+    expect(parseNewsletterOptIn('false')).toBe(false)
   })
 
   test('empty string should be parsed as boolean false', () => {
-    const formValue = ''
-    const parsed = formValue === 'true'
-    expect(parsed).toBe(false)
+    expect(parseNewsletterOptIn('')).toBe(false)
   })
 
   test('any other string should be parsed as boolean false', () => {
-    const formValue = 'yes'
-    const parsed = formValue === 'true'
-    expect(parsed).toBe(false)
+    expect(parseNewsletterOptIn('yes')).toBe(false)
   })
 })
