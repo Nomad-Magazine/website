@@ -1,5 +1,5 @@
 .owner-console {
-  background: #f7f7f5;
+  background: #fafaf9;
   color: #1c1917;
   font-family: Arial, sans-serif;
   font-weight: 400;
@@ -18,71 +18,71 @@
   min-height: 100vh;
 }
 .console-sidebar {
-  background: #18181b;
-  border-right: 1px solid #27272a;
-  padding: 28px 20px;
+  background: #f5f5f4;
+  border-right: 1px solid #e7e5e4;
+  padding: 24px 16px;
 }
 .console-brand {
   display: block;
-  margin-bottom: 40px;
+  margin-bottom: 32px;
   text-decoration: none;
 }
 .console-brand img {
   width: 150px;
   height: 32px;
   object-fit: contain;
-  filter: invert(1);
+  filter: none;
 }
 .console-brand span {
   display: block;
-  color: #a1a1aa;
-  font-size: 13px;
-  font-weight: 400;
-  margin-top: 8px;
+  color: #78716c;
+  font-size: 11px;
+  font-weight: 500;
+  margin-top: 6px;
+  letter-spacing: 0.01em;
 }
 .console-sidebar nav {
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 .console-sidebar nav a {
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: #d4d4d8;
-  font-weight: 400;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: #44403c;
+  font-size: 14px;
+  font-weight: 500;
   text-decoration: none;
-  border-left: 3px solid transparent;
   transition:
     background 0.15s ease,
     color 0.15s ease;
 }
 .console-sidebar nav a:hover {
-  background: #27272a;
-  color: #fafafa;
+  background: #e7e5e4;
+  color: #1c1917;
 }
 .console-sidebar nav a[aria-current] {
-  background: #27272a;
+  background: #1c1917;
   color: #fafafa;
-  font-weight: 500;
-  border-left-color: #ffd21f;
+  font-weight: 600;
 }
 .console-sidebar .signout {
-  margin-top: 36px;
+  margin-top: 32px;
 }
 .console-main {
   min-width: 0;
-  background: #f7f7f5;
+  background: #fafaf9;
 }
 .console-topbar {
-  background: #f7f7f5;
+  background: #fff;
   border-bottom: 1px solid #e7e5e4;
-  padding: 20px 36px;
+  padding: 16px 32px;
   display: flex;
   gap: 20px;
   justify-content: space-between;
   align-items: center;
 }
 .console-topbar h1 {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   color: #1c1917;
   margin: 0;
@@ -145,8 +145,9 @@
   background: #ffd21f;
   border: 1px solid #e6bc00;
   color: #1c1917;
-  padding: 12px 18px;
-  border-radius: 8px;
+  padding: 10px 16px;
+  border-radius: 7px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
@@ -154,21 +155,23 @@
 .owner-console .button.secondary {
   background: #fff;
   color: #44403c;
-  border-color: #8c8680;
+  border-color: #d6d3d1;
   font-weight: 500;
 }
 .owner-console .button.secondary:hover {
-  background: #fafaf9;
+  background: #f5f5f4;
+  border-color: #a8a29e;
 }
 .owner-console .console-sidebar .button.secondary {
-  background: transparent;
-  color: #d4d4d8;
-  border-color: #52525b;
+  background: #fff;
+  color: #44403c;
+  border-color: #d6d3d1;
   font-weight: 500;
+  font-size: 13px;
 }
 .owner-console .console-sidebar .button.secondary:hover {
-  background: #27272a;
-  color: #fafafa;
+  background: #f5f5f4;
+  border-color: #a8a29e;
 }
 .owner-console .link {
   color: #1c1917;
@@ -248,12 +251,12 @@
   color: #57534e;
   font: inherit;
   font-size: 14px;
-  padding: 10px 14px;
+  padding: 9px 14px;
   cursor: pointer;
 }
 .owner-console .boost-plan-option[aria-pressed='true'] {
-  background: #ffd21f;
-  color: #1c1917;
+  background: #1c1917;
+  color: #fafafa;
   font-weight: 600;
 }
 .owner-console .tag.tag-changes {
@@ -277,16 +280,17 @@
   align-items: center;
   justify-content: center;
   background: #fff;
-  border: 1px solid #8c8680;
+  border: 1px solid #d6d3d1;
   color: #44403c;
-  padding: 10px 14px;
-  border-radius: 8px;
+  padding: 9px 14px;
+  border-radius: 7px;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
 }
 .owner-console .console-more-trigger:hover {
-  background: #fafaf9;
+  background: #f5f5f4;
+  border-color: #a8a29e;
 }
 .owner-console .console-more-menu {
   position: absolute;
@@ -532,14 +536,14 @@
   font-weight: 500;
 }
 .owner-console .award-embed .badge-code {
-  background: #fafaf9;
+  background: #fff;
   border: 1px solid #e7e5e4;
   color: #1c1917;
 }
 .owner-console .award-embed .badge-copy {
   font-weight: 600;
-  background: #ffd21f;
-  color: #1c1917;
+  background: #1c1917;
+  color: #fafafa;
 }
 @media (max-width: 800px) {
   .console-shell {
@@ -547,26 +551,26 @@
   }
   .console-sidebar {
     border-right: 0;
-    border-bottom: 1px solid #27272a;
-    padding: 20px;
+    border-bottom: 1px solid #e7e5e4;
+    padding: 16px;
   }
   .console-brand {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
   }
   .console-sidebar nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 4px;
   }
   .console-sidebar nav a {
-    padding: 8px 10px;
-    font-size: 14px;
+    padding: 7px 10px;
+    font-size: 13px;
   }
   .console-sidebar .signout {
     margin-top: 16px;
   }
   .console-topbar {
-    padding: 20px;
+    padding: 16px;
   }
   .console-content {
     padding: 20px;
