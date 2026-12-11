@@ -237,6 +237,15 @@ const boostBenefits = [
                 <p id="contact_last_name-error" class:list={[errorClass, 'hidden']}></p>
               </div>
             </div>
+            <div class="rounded-lg border border-gray-200 bg-white p-4">
+              <label class="flex items-start gap-3 cursor-pointer group">
+                <input id="newsletter_opt_in" name="newsletter_opt_in" type="checkbox" class="mt-1 w-4 h-4 accent-yellow-400 rounded border-gray-300 focus-visible:ring-2 focus-visible:ring-yellow-400/50" />
+                <div class="flex-1">
+                  <span class="font-semibold text-gray-900 group-hover:text-gray-700">Yes, I'd like to sign up for the newsletter.</span>
+                  <p class="text-sm text-gray-600 mt-1">We also include new Nomad Directory listings in the newsletter, and your company may appear there as well.</p>
+                </div>
+              </label>
+            </div>
             <p id="verify-signed-in" class="hidden rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">You're signed in as <strong class="text-gray-900" id="verify-signed-in-email"></strong>, so your email is already verified.</p>
           </section>
 
@@ -303,7 +312,7 @@ const boostBenefits = [
   const form = document.getElementById('wizard') as HTMLFormElement
   const categories: string[] = JSON.parse(root.dataset.categories || '[]')
   const signedInEmail = root.dataset.signedInEmail || ''
-  const fieldNames = ['title', 'category', 'website', 'description', 'location', 'special_offer', 'email', 'contact_first_name', 'contact_last_name'] as const
+  const fieldNames = ['title', 'category', 'website', 'description', 'location', 'special_offer', 'email', 'contact_first_name', 'contact_last_name', 'newsletter_opt_in'] as const
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
   const alertBox = byId('wizard-alert')
   const nextButton = byId<HTMLButtonElement>('wizard-next')
@@ -362,7 +371,11 @@ const boostBenefits = [
   function fillForm() {
     for (const name of fieldNames) {
       const input = field(name)
-      if (input) input.value = state.values[name]
+      if (input && input.type === 'checkbox') {
+        (input as HTMLInputElement).checked = Boolean((state.values as any)[name])
+      } else if (input) {
+        input.value = String((state.values as any)[name])
+      }
     }
     const boost = form.querySelector<HTMLInputElement>(`input[name="boost"][value="${state.values.boost}"]`)
     if (boost) boost.checked = true
@@ -374,7 +387,11 @@ const boostBenefits = [
   function readForm() {
     for (const name of fieldNames) {
       const input = field(name)
-      if (input) state.values[name] = input.value
+      if (input && input.type === 'checkbox') {
+        (state.values as any)[name] = (input as HTMLInputElement).checked
+      } else if (input) {
+        (state.values as any)[name] = input.value
+      }
     }
     const boost = form.querySelector<HTMLInputElement>('input[name="boost"]:checked')
     state.values.boost = (boost?.value as AddListingValues['boost']) || 'free'
