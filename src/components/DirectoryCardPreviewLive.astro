@@ -129,8 +129,15 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
     const currentStep = document.querySelector('[data-step]:not([hidden])')?.getAttribute('data-step')
     const shouldShow = currentStep === 'about' || currentStep === 'logo' || currentStep === 'boost'
 
-    // Show/hide preview sidebar
-    previewSidebar.classList.toggle('hidden', !shouldShow)
+    // Toggle preview sidebar visibility at lg: breakpoint only
+    // On mobile, it stays hidden; on desktop (lg+), it shows on steps 2-4
+    if (shouldShow) {
+      previewSidebar.classList.remove('hidden')
+      previewSidebar.classList.add('lg:block')
+    } else {
+      previewSidebar.classList.remove('lg:block')
+      previewSidebar.classList.add('hidden')
+    }
     
     // Update layout: wide container + grid when preview is shown, narrow centered container otherwise
     if (shouldShow) {
