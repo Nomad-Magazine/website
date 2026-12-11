@@ -172,7 +172,7 @@ const seo: SEOProps = {
   <div class="bg-hoverw text-white min-h-screen">
 
     <!-- Hero -->
-    <section class="pt-16 pb-10">
+    <section class="pt-16 pb-10" data-track-placement="directory hero">
       <div class="container mx-auto px-4 text-center">
         <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-gray-500 mb-6">
           <a href="/" class="hover:text-gray-300 transition-colors">Home</a>
@@ -233,7 +233,7 @@ const seo: SEOProps = {
         <div class="flex flex-col lg:flex-row gap-8 items-stretch lg:items-start">
 
           <!-- LEFT SIDEBAR -->
-          <aside class="w-full lg:w-72 shrink-0 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto" style="scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.15) transparent;" aria-label="Directory filters">
+          <aside class="w-full lg:w-72 shrink-0 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto" data-track-placement="directory sidebar" style="scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.15) transparent;" aria-label="Directory filters">
             <div class="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-6">
 
               <a href="/nomad_directory/"
@@ -385,7 +385,7 @@ const seo: SEOProps = {
               data-page-type={type}
               aria-hidden="true"
             ></div>
-            <div id="directory-container" class="space-y-4">
+            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">
               {pageEntries.map(entry => {
                 const record = pageRecords.find(r => String(r.id) === entry.id)
                 const loc = String(record?.sed1a49986 || '')
@@ -409,7 +409,7 @@ const seo: SEOProps = {
             </div>
 
             <!-- CTA -->
-            <div class="mt-16 bg-yellow-400/10 border border-yellow-400/20 rounded-2xl p-10 text-center">
+            <div class="mt-16 bg-yellow-400/10 border border-yellow-400/20 rounded-2xl p-10 text-center" data-track-placement="directory bottom CTA">
               <h2 class="text-2xl font-bold text-white mb-3">
                 {isLocation ? `List Your Resource in ${filterValue}` : `List Your ${filterValue}`}
               </h2>

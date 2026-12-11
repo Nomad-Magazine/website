@@ -277,6 +277,10 @@ const seoProps = {
     </div>
     <script async is:inline defer src="https://app.bentonow.com/1685a00cdc1fc329724616bec1de09c6.js"></script>
     <script>
+      import { initClickTracking } from '~/utils/click-tracking'
+      initClickTracking()
+    </script>
+    <script>
       const urlParams = new URLSearchParams(window.location.search)
       const popup = document.getElementById('subscription-popup')
       const closeBtn = document.getElementById('popup-close')
