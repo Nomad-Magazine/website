@@ -7,7 +7,6 @@ import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { ADD_LISTING_BOOST_PLANS, ADD_LISTING_STEPS } from '~/utils/directory-add-listing'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
-import DirectoryCardPreviewLive from '~/components/DirectoryCardPreviewLive.astro'
 
 // Test page for the step-by-step add-listing flow. Not linked anywhere yet; the public "Join the Database" buttons still open SmartSuite.
 Astro.response.headers.set('Cache-Control', 'private, no-store')
@@ -55,7 +54,7 @@ const boostBenefits = [
     <section class="pt-12 md:pt-16 pb-20">
       <div
         id="add-listing"
-        class="container mx-auto px-4 max-w-2xl transition-all duration-300"
+        class="container mx-auto px-4 max-w-2xl"
         data-signed-in-email={signedInEmail}
         data-categories={JSON.stringify(DIRECTORY_CATEGORIES.map((category) => category.label))}
       >
@@ -89,8 +88,7 @@ const boostBenefits = [
 
         <div id="wizard-alert" class="hidden mb-6 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert"></div>
 
-        <div id="form-and-preview-layout" class="flex flex-col gap-6">
-          <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8">
+        <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8">
           <section data-step="business" class="space-y-5">
             <div>
               <h2 class="text-2xl font-bold text-gray-900">Your business</h2>
@@ -168,38 +166,26 @@ const boostBenefits = [
               <h2 class="text-2xl font-bold text-gray-900">Preview your listing</h2>
               <p class="text-gray-600 text-sm mt-1">This is how your card will look in the directory.</p>
             </div>
-            <div id="mobile-preview-step4" class="lg:hidden rounded-2xl bg-hoverw p-5 border border-white/10">
-              <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Your listing on the directory</h3>
-              <article id="card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <div class="flex items-start gap-4">
-                  <div class="shrink-0">
-                    <div class="w-14 h-14 rounded-xl flex items-center justify-center bg-black overflow-hidden">
-                      <img id="card-logo" alt="" class="hidden w-full h-full" width="56" height="56" />
-                      <span id="card-initial" class="text-lg font-bold text-white" aria-hidden="true"></span>
-                    </div>
-                  </div>
-                  <div class="flex-1 min-w-0">
-                    <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
-                      <h3 id="card-title" class="text-base font-bold text-white leading-tight"></h3>
-                      <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-                        <span id="card-category" class="rounded-full border border-yellow-400/30 bg-yellow-400/20 px-2.5 py-0.5 text-xs font-medium text-yellow-400"></span>
-                        <span id="card-location" class="hidden rounded-full border border-blue-600/30 bg-blue-600/20 px-2.5 py-0.5 text-xs font-medium text-blue-400"></span>
-                      </div>
-                    </div>
-                    <p id="card-description" class="text-gray-300 text-sm leading-relaxed whitespace-pre-line"></p>
-                    <div id="card-offer" class="hidden mt-3 p-3 bg-yellow-400/10 border-l-4 border-yellow-400 rounded-r-lg">
-                      <p class="text-yellow-400 font-bold text-xs uppercase mb-1">Special Offer:</p>
-                      <p id="card-offer-text" class="text-gray-200 text-sm whitespace-pre-line"></p>
-                    </div>
-                    <div id="card-website" class="hidden mt-2">
-                      <span class="text-xs text-blue-300 underline">
-                        <span id="card-website-text">Visit →</span>
-                      </span>
-                    </div>
-                  </div>
+            <article id="card-preview" class="bg-gray-50 border-2 border-gray-200 rounded-2xl p-5">
+              <div class="flex items-start gap-4">
+                <div class="w-14 h-14 rounded-xl shrink-0 overflow-hidden flex items-center justify-center bg-gray-200 border border-gray-300">
+                  <img id="card-logo" alt="" class="hidden w-full h-full object-contain" width="56" height="56" />
+                  <span id="card-initial" class="text-xl font-bold text-gray-500" aria-hidden="true"></span>
                 </div>
-              </article>
-            </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+                    <h3 id="card-title" class="text-base font-bold text-gray-900 leading-tight"></h3>
+                    <span id="card-category" class="bg-yellow-100 text-yellow-800 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-yellow-200"></span>
+                  </div>
+                  <p id="card-description" class="text-gray-700 text-sm leading-relaxed whitespace-pre-line"></p>
+                  <div id="card-offer" class="hidden mt-3 p-3 bg-yellow-50 border-l-4 border-yellow-400 rounded-r-lg">
+                    <p class="text-yellow-800 font-bold text-xs uppercase mb-1">Special Offer:</p>
+                    <p id="card-offer-text" class="text-gray-800 text-sm whitespace-pre-line"></p>
+                  </div>
+                  <p class="mt-2 text-blue-600 underline text-xs">Learn more →</p>
+                </div>
+              </div>
+            </article>
 
             <fieldset class="space-y-3">
               <legend class="text-xl font-bold text-gray-900 mb-1">Want more visibility?</legend>
@@ -259,12 +245,6 @@ const boostBenefits = [
             <button type="submit" id="wizard-next" class={primaryButton}>Next</button>
           </div>
         </form>
-
-        <aside id="preview-sidebar" class="hidden lg:block rounded-2xl bg-hoverw p-6 border border-white/10 lg:sticky lg:top-6">
-          <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Live directory preview</h3>
-          <DirectoryCardPreviewLive />
-        </aside>
-      </div>
 
         <section id="state-check-email" class="hidden rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8 space-y-4" aria-live="polite">
           <h2 class="text-2xl font-bold text-gray-900">Check your inbox</h2>
@@ -430,75 +410,23 @@ const boostBenefits = [
     const initial = (state.values.title.trim().charAt(0) || '?').toUpperCase()
     byId('logo-initial').textContent = initial
     byId('card-initial').textContent = initial
-    
-    // Apply proper class to card logo (matching directory)
-    if (cardLogo) {
-      if (state.logo) {
-        cardLogo.src = state.logo
-        cardLogo.className = 'w-full h-full object-cover'
-        cardLogo.classList.remove('hidden')
-      } else {
-        cardLogo.removeAttribute('src')
-        cardLogo.classList.add('hidden')
-      }
+    for (const el of [img, cardLogo]) {
+      if (state.logo) el.src = state.logo
+      else el.removeAttribute('src')
+      el.classList.toggle('hidden', !state.logo)
     }
-    
-    // Apply class to form logo preview
-    if (img) {
-      if (state.logo) img.src = state.logo
-      else img.removeAttribute('src')
-      img.classList.toggle('hidden', !state.logo)
-    }
-    
     byId('logo-initial').classList.toggle('hidden', Boolean(state.logo))
     byId('card-initial').classList.toggle('hidden', Boolean(state.logo))
     byId('logo-remove').classList.toggle('hidden', !state.logo)
-    
-    // Update live preview logo
-    if ((window as any).__updatePreviewLogo) {
-      ;(window as any).__updatePreviewLogo(state.logo)
-    }
   }
 
   function renderPreview() {
-    const title = state.values.title.trim()
-    const category = state.values.category
-    const description = state.values.description.trim()
-    const location = state.values.location.trim()
+    byId('card-title').textContent = state.values.title.trim()
+    byId('card-category').textContent = state.values.category
+    byId('card-description').textContent = state.values.description.trim()
     const offer = state.values.special_offer.trim()
-    const website = state.values.website.trim()
-    
-    byId('card-title').textContent = title
-    byId('card-category').textContent = category
-    byId('card-description').textContent = description
     byId('card-offer-text').textContent = offer
     byId('card-offer').classList.toggle('hidden', !offer)
-    
-    // Location badge
-    const cardLocation = byId('card-location')
-    if (cardLocation) {
-      if (location) {
-        const locationParts = location.split(',')
-        const locationLabel = locationParts.length >= 2 ? locationParts[locationParts.length - 1].trim() : location
-        cardLocation.textContent = locationLabel
-        cardLocation.classList.remove('hidden')
-      } else {
-        cardLocation.classList.add('hidden')
-      }
-    }
-    
-    // Website link
-    const cardWebsite = byId('card-website')
-    const cardWebsiteText = byId('card-website-text')
-    if (cardWebsite && cardWebsiteText) {
-      if (website) {
-        cardWebsiteText.textContent = `Visit ${title} →`
-        cardWebsite.classList.remove('hidden')
-      } else {
-        cardWebsite.classList.add('hidden')
-      }
-    }
-    
     renderLogo()
   }
 
@@ -541,12 +469,6 @@ const boostBenefits = [
         : "Last step. We'll email you a link. Click it to confirm it's you and send your listing for review."
     }
     updateNextLabel()
-    
-    // Show/hide live preview sidebar
-    if ((window as any).__showPreviewOnStep) {
-      ;(window as any).__showPreviewOnStep()
-    }
-    
     if (focus) {
       const heading = form.querySelector<HTMLElement>(`[data-step="${current.id}"] h2`)
       heading?.setAttribute('tabindex', '-1')
@@ -689,21 +611,11 @@ const boostBenefits = [
       showErrors(validateAddListing(state.values, categories, ADD_LISTING_STEPS[state.step].id), [name])
     }
     updateNextLabel()
-    
-    // Update live preview
-    if ((window as any).__updatePreview) {
-      ;(window as any).__updatePreview()
-    }
   })
   form.addEventListener('change', () => {
     readForm()
     save()
     updateNextLabel()
-    
-    // Update live preview
-    if ((window as any).__updatePreview) {
-      ;(window as any).__updatePreview()
-    }
   })
 
   backButton.addEventListener('click', () => {
@@ -786,15 +698,6 @@ const boostBenefits = [
   // Start: restore progress, then continue where the visitor left off.
   fillForm()
   renderStep()
-  
-  // Initialize live preview with saved data
-  if ((window as any).__updatePreview) {
-    ;(window as any).__updatePreview()
-  }
-  if ((window as any).__updatePreviewLogo && state.logo) {
-    ;(window as any).__updatePreviewLogo(state.logo)
-  }
-  
   const params = new URLSearchParams(location.search)
   const hasDraft = Boolean(state.values.title.trim())
   if (params.get('verified') === '1' && signedInEmail) {

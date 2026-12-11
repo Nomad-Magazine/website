@@ -1,17 +1,19 @@
 ---
 /**
- * Live-updating directory card preview component that shows how a listing will look
+ * Live-updating horizontal directory card preview that shows how a listing will look
  * on the actual Nomad Directory (/nomad_directory/) with the same dark background.
- * Used in the step-by-step add-listing form (/nomad-directory-add/).
+ * Full-width block stacked below the form on Steps 2-4.
  */
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 ---
 
-<article id="live-card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
+<div id="live-preview-container" class="hidden w-full rounded-2xl bg-hoverw p-6 border border-white/10">
+  <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Live directory preview</h3>
+  <article id="live-card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
     <div class="flex w-full min-w-0 items-start gap-4">
       <div class="shrink-0">
         <div class={directoryLogoBoxClass}>
-          <img id="preview-logo" alt="" class="hidden w-full h-full object-contain" width="56" height="56" />
+          <img id="preview-logo" alt="" class="hidden w-full h-full object-cover" width="56" height="56" />
           <span id="preview-initial" class={directoryLogoInitialClass} aria-hidden="true">?</span>
         </div>
       </div>
@@ -29,19 +31,17 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
           <p id="preview-offer-text" class="text-sm whitespace-pre-line text-gray-200"></p>
         </div>
         <div id="preview-website" class="hidden mt-2">
-          <a class="text-xs text-blue-300 underline hover:text-blue-200">
-            <span id="preview-website-text">Visit →</span>
-          </a>
+          <span class="text-xs text-blue-300 underline">Visit <span id="preview-website-title">Your company</span> →</span>
         </div>
       </div>
     </div>
   </article>
+</div>
 
 <script>
   import { directoryLogoImageClassFor } from '~/const/nomadDirectoryWhiteLogos'
 
   function updatePreview() {
-    // Get form values
     const titleEl = document.getElementById('title')
     const categoryEl = document.getElementById('category')
     const descriptionEl = document.getElementById('description')
@@ -56,7 +56,6 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
     const specialOffer = (specialOfferEl as HTMLTextAreaElement | null)?.value.trim() || ''
     const website = (websiteEl as HTMLInputElement | null)?.value.trim() || ''
 
-    // Update preview elements
     const previewTitle = document.getElementById('preview-title')
     const previewCategory = document.getElementById('preview-category')
     const previewDescription = document.getElementById('preview-description')
@@ -64,7 +63,7 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
     const previewOffer = document.getElementById('preview-offer')
     const previewOfferText = document.getElementById('preview-offer-text')
     const previewWebsite = document.getElementById('preview-website')
-    const previewWebsiteText = document.getElementById('preview-website-text')
+    const previewWebsiteTitle = document.getElementById('preview-website-title')
     const previewInitial = document.getElementById('preview-initial')
 
     if (previewTitle) previewTitle.textContent = title
@@ -91,8 +90,8 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
 
     if (previewWebsite) {
       previewWebsite.classList.toggle('hidden', !website)
-      if (previewWebsiteText && website) {
-        previewWebsiteText.textContent = `Visit ${title} →`
+      if (previewWebsiteTitle && website) {
+        previewWebsiteTitle.textContent = title
       }
     }
 
@@ -120,39 +119,17 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
   }
 
   function showPreviewOnStep() {
-    const previewSidebar = document.getElementById('preview-sidebar')
-    const addListing = document.getElementById('add-listing')
-    const formLayout = document.getElementById('form-and-preview-layout')
-    
-    if (!previewSidebar || !addListing || !formLayout) return
+    const previewContainer = document.getElementById('live-preview-container')
+    if (!previewContainer) return
 
     const currentStep = document.querySelector('[data-step]:not([hidden])')?.getAttribute('data-step')
-    const shouldShow = currentStep === 'about' || currentStep === 'logo' || currentStep === 'boost'
+    const shouldShow = currentStep === 'boost'
 
-    // Toggle preview sidebar visibility at lg: breakpoint only
-    // Keep 'hidden' always, toggle 'lg:block' to show on desktop only
     if (shouldShow) {
-      // Steps 2-4: hidden lg:block (hidden on mobile, visible on desktop)
-      if (!previewSidebar.classList.contains('lg:block')) {
-        previewSidebar.classList.add('lg:block')
-      }
-    } else {
-      // Steps 1 & 5: just hidden (hidden on all screen sizes)
-      previewSidebar.classList.remove('lg:block')
-    }
-    
-    // Update layout: wide container + grid when preview is shown, narrow centered container otherwise
-    if (shouldShow) {
-      addListing.classList.remove('max-w-2xl')
-      addListing.classList.add('max-w-6xl')
-      formLayout.classList.remove('flex-col')
-      formLayout.classList.add('lg:grid', 'lg:grid-cols-[minmax(0,1fr)_384px]', 'lg:gap-8')
+      previewContainer.classList.remove('hidden')
       updatePreview()
     } else {
-      addListing.classList.remove('max-w-6xl')
-      addListing.classList.add('max-w-2xl')
-      formLayout.classList.remove('lg:grid', 'lg:grid-cols-[minmax(0,1fr)_384px]', 'lg:gap-8')
-      formLayout.classList.add('flex-col')
+      previewContainer.classList.add('hidden')
     }
   }
 
