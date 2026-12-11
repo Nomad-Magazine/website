@@ -27,15 +27,15 @@ const seo: SEOProps = {
 }
 
 const fieldClass =
-  'w-full px-4 py-3 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus-visible:ring-2 focus-visible:ring-yellow-400/70 focus-visible:border-yellow-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-red-500/20'
+  'w-full px-4 py-3 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus-visible:ring-2 focus-visible:ring-yellow-400/50 focus-visible:border-yellow-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-red-500/20'
 const labelClass = 'block text-sm font-semibold mb-2 text-gray-900'
 const hintClass = 'mt-1.5 text-xs text-gray-600'
 const errorClass = 'mt-1.5 text-sm text-red-600'
 const halfFieldClass = 'flex-1'
 const primaryButton =
-  'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-60 disabled:cursor-wait'
+  'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-60 disabled:cursor-wait shadow-sm'
 const secondaryButton =
-  'inline-flex items-center justify-center px-5 py-3 border border-gray-300 text-gray-700 bg-white rounded-lg hover:bg-gray-50 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400'
+  'inline-flex items-center justify-center px-5 py-3 border border-gray-300 text-gray-900 bg-white rounded-lg hover:bg-gray-50 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 shadow-sm'
 const boostBenefits = [
   'Spotlight row at the top of the main directory',
   'Also shown on your matching category and country pages',
@@ -47,10 +47,10 @@ const boostBenefits = [
   <style is:inline>
     html,
     body {
-      background-color: #121111;
+      background-color: #fafaf9;
     }
   </style>
-  <div class="bg-hoverw text-white min-h-screen">
+  <div class="bg-stone-50 text-gray-900 min-h-screen">
     <section class="pt-12 md:pt-16 pb-20">
       <div
         id="add-listing"
@@ -58,28 +58,28 @@ const boostBenefits = [
         data-signed-in-email={signedInEmail}
         data-categories={JSON.stringify(DIRECTORY_CATEGORIES.map((category) => category.label))}
       >
-        <p class="text-sm text-gray-400 mb-4">
-          <a href="/nomad_directory/" class="hover:text-yellow-400 transition-colors">Nomad Directory</a>
-          <span class="mx-2 text-gray-600">/</span>
+        <p class="text-sm text-gray-600 mb-4">
+          <a href="/nomad_directory/" class="hover:text-yellow-500 transition-colors">Nomad Directory</a>
+          <span class="mx-2 text-gray-400">/</span>
           Add your business
         </p>
         <div class="flex items-center gap-3 mb-3">
           <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-black" aria-hidden="true">
             <MaterialSymbolsElectricBolt width="22" height="22" />
           </span>
-          <h1 class="text-3xl md:text-5xl font-bold">Add your business</h1>
+          <h1 class="text-3xl md:text-5xl font-bold text-gray-900">Add your business</h1>
         </div>
-        <p class="text-gray-400 mb-8">Get in front of thousands of digital nomads. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.</p>
+        <p class="text-gray-600 mb-8">Get in front of thousands of digital nomads. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.</p>
 
         <div id="wizard-progress" class="mb-8">
           <div class="flex items-center justify-between text-sm mb-2">
-            <span class="font-semibold text-yellow-400" id="progress-label" aria-live="polite">Step 1 of {ADD_LISTING_STEPS.length}</span>
-            <span class="text-white" id="progress-name">{ADD_LISTING_STEPS[0].label}</span>
+            <span class="font-semibold text-yellow-600" id="progress-label" aria-live="polite">Step 1 of {ADD_LISTING_STEPS.length}</span>
+            <span class="text-gray-700" id="progress-name">{ADD_LISTING_STEPS[0].label}</span>
           </div>
-          <div class="h-2 rounded-full bg-white/20 overflow-hidden" aria-hidden="true">
+          <div class="h-2 rounded-full bg-gray-200 overflow-hidden" aria-hidden="true">
             <div id="progress-bar" class="h-full bg-yellow-400 rounded-full transition-all duration-300" style={`width:${100 / ADD_LISTING_STEPS.length}%`}></div>
           </div>
-          <ol class="hidden sm:grid mt-3 text-xs text-gray-300" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
+          <ol class="hidden sm:grid mt-3 text-xs text-gray-600" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
             {ADD_LISTING_STEPS.map((step, index) => (
               <li data-progress-step={step.id} class="text-center">{index + 1}. {step.label}</li>
             ))}
@@ -88,7 +88,7 @@ const boostBenefits = [
 
         <div id="wizard-alert" class="hidden mb-6 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert"></div>
 
-        <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-gray-200 bg-white shadow-lg p-5 md:p-8">
+        <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8">
           <section data-step="business" class="space-y-5">
             <div>
               <h2 class="text-2xl font-bold text-gray-900">Your business</h2>
@@ -246,7 +246,7 @@ const boostBenefits = [
           </div>
         </form>
 
-        <section id="state-check-email" class="hidden rounded-2xl border border-gray-200 bg-white shadow-lg p-5 md:p-8 space-y-4" aria-live="polite">
+        <section id="state-check-email" class="hidden rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8 space-y-4" aria-live="polite">
           <h2 class="text-2xl font-bold text-gray-900">Check your inbox</h2>
           <p class="text-gray-700">We sent a link to <strong class="text-gray-900" id="sent-to"></strong>. Open it <strong>in this browser</strong> to verify your email and send your listing for review.</p>
           <p class="text-sm text-gray-600">The link expires in about an hour. Nothing is published until we review it. Can't find it? Check your spam folder.</p>
@@ -257,12 +257,12 @@ const boostBenefits = [
           <p id="resend-status" class="hidden text-sm text-green-700" role="status"></p>
         </section>
 
-        <section id="state-submitting" class="hidden rounded-2xl border border-gray-200 bg-white shadow-lg p-5 md:p-8" role="status">
+        <section id="state-submitting" class="hidden rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8" role="status">
           <h2 class="text-2xl font-bold text-gray-900">Sending your listing for review…</h2>
           <p class="text-gray-600 mt-2">Your email is verified. One moment.</p>
         </section>
 
-        <section id="state-done" class="hidden rounded-2xl border-2 border-yellow-400 bg-yellow-50 shadow-lg p-5 md:p-8 space-y-4" role="status">
+        <section id="state-done" class="hidden rounded-2xl border border-yellow-300 bg-yellow-50 shadow-sm p-5 md:p-8 space-y-4" role="status">
           <span class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black" aria-hidden="true"><MaterialSymbolsCheck width="24" height="24" /></span>
           <h2 class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
@@ -273,7 +273,7 @@ const boostBenefits = [
           </div>
         </section>
 
-        <section id="state-missing" class="hidden rounded-2xl border border-gray-200 bg-white shadow-lg p-5 md:p-8 space-y-4" role="status">
+        <section id="state-missing" class="hidden rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8 space-y-4" role="status">
           <h2 class="text-2xl font-bold text-gray-900">Your email is verified</h2>
           <p class="text-gray-700">We couldn't find your listing form in this browser. This happens if the link was opened on another device or browser.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
@@ -454,9 +454,9 @@ const boostBenefits = [
     byId('progress-name').textContent = current.label
     byId('progress-bar').style.width = `${((state.step + 1) / total) * 100}%`
     document.querySelectorAll<HTMLElement>('[data-progress-step]').forEach((item, index) => {
-      item.classList.toggle('text-yellow-400', index <= state.step)
+      item.classList.toggle('text-yellow-600', index <= state.step)
       item.classList.toggle('font-semibold', index === state.step)
-      item.classList.toggle('text-gray-400', index > state.step)
+      item.classList.toggle('text-gray-500', index > state.step)
     })
     backButton.classList.toggle('invisible', state.step === 0)
     if (current.id === 'boost') renderPreview()
