@@ -122,20 +122,22 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       
       if (saveError) throw saveError
       
-      // Subscribe to newsletter if opted in (non-blocking)
+      // Subscribe to newsletter if opted in (fail-safe, awaited)
       if (values.newsletter_opt_in && user.email) {
-        subscribeToNewsletter({
-          email: user.email,
-          firstName: contactFirstName || undefined,
-          tags: 'Nomad_directory_form',
-          fields: {
-            last_name: contactLastName || '',
-            source: 'directory_listing',
-            business_name: values.title.trim(),
-          },
-        }).catch((error) => {
+        try {
+          await subscribeToNewsletter({
+            email: user.email,
+            firstName: contactFirstName || undefined,
+            tags: 'Nomad_directory_form',
+            fields: {
+              last_name: contactLastName || '',
+              source: 'directory_listing',
+              business_name: values.title.trim(),
+            },
+          })
+        } catch (error) {
           console.error('[DIRECTORY] Newsletter subscription failed for', user.email, error)
-        })
+        }
       }
       
       await notifyAdminListingSubmitted({

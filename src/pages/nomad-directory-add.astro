@@ -527,6 +527,7 @@ const boostBenefits = [
     const body = new FormData()
     body.set('intent', 'submit')
     for (const name of ['title', 'category', 'website', 'description', 'location', 'special_offer', 'boost', 'contact_first_name', 'contact_last_name'] as const) body.set(name, state.values[name])
+    body.set('newsletter_opt_in', state.values.newsletter_opt_in ? 'true' : 'false')
     if (state.logo) {
       const blob = await (await fetch(state.logo)).blob()
       body.set('logo', new File([blob], 'logo.webp', { type: 'image/webp' }))
