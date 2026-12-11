@@ -5,6 +5,7 @@ import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { ADD_LISTING_BOOST_PLANS, ADD_LISTING_STEPS } from '~/utils/directory-add-listing'
+import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
 
@@ -166,26 +167,38 @@ const boostBenefits = [
               <h2 class="text-2xl font-bold text-gray-900">Preview your listing</h2>
               <p class="text-gray-600 text-sm mt-1">This is how your card will look in the directory.</p>
             </div>
-            <article id="card-preview" class="bg-gray-50 border-2 border-gray-200 rounded-2xl p-5">
-              <div class="flex items-start gap-4">
-                <div class="w-14 h-14 rounded-xl shrink-0 overflow-hidden flex items-center justify-center bg-gray-200 border border-gray-300">
-                  <img id="card-logo" alt="" class="hidden w-full h-full object-contain" width="56" height="56" />
-                  <span id="card-initial" class="text-xl font-bold text-gray-500" aria-hidden="true"></span>
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
-                    <h3 id="card-title" class="text-base font-bold text-gray-900 leading-tight"></h3>
-                    <span id="card-category" class="bg-yellow-100 text-yellow-800 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-yellow-200"></span>
+            <div class="w-full rounded-2xl bg-hoverw p-5 md:p-6 border border-white/10">
+              <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Live directory preview</h3>
+              <article id="card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
+                <div class="flex w-full min-w-0 items-start gap-4">
+                  <div class="shrink-0">
+                    <div class={directoryLogoBoxClass}>
+                      <img id="card-logo" alt="" class="hidden w-full h-full object-cover" width="56" height="56" />
+                      <span id="card-initial" class={directoryLogoInitialClass} aria-hidden="true"></span>
+                    </div>
                   </div>
-                  <p id="card-description" class="text-gray-700 text-sm leading-relaxed whitespace-pre-line"></p>
-                  <div id="card-offer" class="hidden mt-3 p-3 bg-yellow-50 border-l-4 border-yellow-400 rounded-r-lg">
-                    <p class="text-yellow-800 font-bold text-xs uppercase mb-1">Special Offer:</p>
-                    <p id="card-offer-text" class="text-gray-800 text-sm whitespace-pre-line"></p>
+                  <div class="min-w-0 flex-1">
+                    <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
+                      <h3 id="card-title" class="text-base leading-tight font-bold text-white"></h3>
+                      <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+                        <span id="card-category" class="rounded-full border border-yellow-400/30 bg-yellow-400/20 px-2.5 py-0.5 text-xs font-medium text-yellow-400"></span>
+                        <span id="card-location" class="hidden rounded-full border border-blue-600/30 bg-blue-600/20 px-2.5 py-0.5 text-xs font-medium text-blue-400"></span>
+                      </div>
+                    </div>
+                    <p id="card-description" class="max-w-2xl text-sm leading-relaxed text-gray-300 whitespace-pre-line"></p>
+                    <div id="card-offer" class="hidden mt-3 rounded-r-lg border-l-4 border-yellow-400 bg-yellow-400/10 p-3">
+                      <p class="mb-1 text-xs font-bold text-yellow-400 uppercase">Special Offer:</p>
+                      <p id="card-offer-text" class="text-sm whitespace-pre-line text-gray-200"></p>
+                    </div>
+                    <div id="card-website" class="hidden mt-2">
+                      <span class="text-xs text-blue-300 underline">
+                        <span id="card-website-text">Visit →</span>
+                      </span>
+                    </div>
                   </div>
-                  <p class="mt-2 text-blue-600 underline text-xs">Learn more →</p>
                 </div>
-              </div>
-            </article>
+              </article>
+            </div>
 
             <fieldset class="space-y-3">
               <legend class="text-xl font-bold text-gray-900 mb-1">Want more visibility?</legend>
@@ -410,10 +423,20 @@ const boostBenefits = [
     const initial = (state.values.title.trim().charAt(0) || '?').toUpperCase()
     byId('logo-initial').textContent = initial
     byId('card-initial').textContent = initial
-    for (const el of [img, cardLogo]) {
-      if (state.logo) el.src = state.logo
-      else el.removeAttribute('src')
-      el.classList.toggle('hidden', !state.logo)
+    if (img) {
+      if (state.logo) img.src = state.logo
+      else img.removeAttribute('src')
+      img.classList.toggle('hidden', !state.logo)
+    }
+    if (cardLogo) {
+      if (state.logo) {
+        cardLogo.src = state.logo
+        cardLogo.className = 'w-full h-full object-cover'
+        cardLogo.classList.remove('hidden')
+      } else {
+        cardLogo.removeAttribute('src')
+        cardLogo.classList.add('hidden')
+      }
     }
     byId('logo-initial').classList.toggle('hidden', Boolean(state.logo))
     byId('card-initial').classList.toggle('hidden', Boolean(state.logo))
@@ -421,12 +444,41 @@ const boostBenefits = [
   }
 
   function renderPreview() {
-    byId('card-title').textContent = state.values.title.trim()
-    byId('card-category').textContent = state.values.category
-    byId('card-description').textContent = state.values.description.trim()
+    const title = state.values.title.trim()
+    const category = state.values.category
+    const description = state.values.description.trim()
+    const location = state.values.location.trim()
     const offer = state.values.special_offer.trim()
+    const website = state.values.website.trim()
+
+    byId('card-title').textContent = title
+    byId('card-category').textContent = category
+    byId('card-description').textContent = description || 'Description not available'
     byId('card-offer-text').textContent = offer
     byId('card-offer').classList.toggle('hidden', !offer)
+
+    const cardLocation = byId('card-location')
+    if (cardLocation) {
+      if (location) {
+        const parts = location.split(',')
+        cardLocation.textContent = parts.length >= 2 ? parts[parts.length - 1].trim() : location
+        cardLocation.classList.remove('hidden')
+      } else {
+        cardLocation.classList.add('hidden')
+      }
+    }
+
+    const cardWebsite = byId('card-website')
+    const cardWebsiteText = byId('card-website-text')
+    if (cardWebsite && cardWebsiteText) {
+      if (website) {
+        cardWebsiteText.textContent = `Visit ${title} →`
+        cardWebsite.classList.remove('hidden')
+      } else {
+        cardWebsite.classList.add('hidden')
+      }
+    }
+
     renderLogo()
   }
 
