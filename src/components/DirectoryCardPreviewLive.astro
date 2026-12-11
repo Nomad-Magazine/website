@@ -130,13 +130,15 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
     const shouldShow = currentStep === 'about' || currentStep === 'logo' || currentStep === 'boost'
 
     // Toggle preview sidebar visibility at lg: breakpoint only
-    // On mobile, it stays hidden; on desktop (lg+), it shows on steps 2-4
+    // Keep 'hidden' always, toggle 'lg:block' to show on desktop only
     if (shouldShow) {
-      previewSidebar.classList.remove('hidden')
-      previewSidebar.classList.add('lg:block')
+      // Steps 2-4: hidden lg:block (hidden on mobile, visible on desktop)
+      if (!previewSidebar.classList.contains('lg:block')) {
+        previewSidebar.classList.add('lg:block')
+      }
     } else {
+      // Steps 1 & 5: just hidden (hidden on all screen sizes)
       previewSidebar.classList.remove('lg:block')
-      previewSidebar.classList.add('hidden')
     }
     
     // Update layout: wide container + grid when preview is shown, narrow centered container otherwise
