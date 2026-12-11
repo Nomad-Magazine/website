@@ -78,7 +78,10 @@ export function validateAddListing(values: AddListingValues, categories: readonl
   check('special_offer', values.special_offer.trim().length > 4000 ? 'Keep the offer under 4,000 characters.' : false)
   check('boost', !['free', 'monthly', 'yearly'].includes(values.boost) ? 'Choose a listing option.' : false)
   if (step === 'verify') {
-    check('email', !emailPattern.test(values.email.trim()) ? 'Enter a valid email address.' : false)
+    // Only check email if not provided (signed-in visitors don't need to re-enter email)
+    if (values.email.trim()) {
+      check('email', !emailPattern.test(values.email.trim()) ? 'Enter a valid email address.' : false)
+    }
     const firstName = values.contact_first_name.trim()
     const lastName = values.contact_last_name.trim()
     check('contact_first_name', !firstName ? 'Enter your first name.' : firstName.length < 1 || firstName.length > 100 ? 'Use 1–100 characters for your first name.' : false)

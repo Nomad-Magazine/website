@@ -38,7 +38,10 @@ describe('add-listing wizard', () => {
     expect(Object.keys(validateAddListing(empty, categories, 'about'))).toEqual(['description'])
     expect(validateAddListing(empty, categories, 'logo')).toEqual({})
     expect(validateAddListing(empty, categories, 'boost')).toEqual({})
-    expect(Object.keys(validateAddListing(empty, categories, 'verify')).sort()).toEqual(['contact_first_name', 'contact_last_name', 'email'])
+    // Email is optional on verify (signed-in users don't need it), but names are required
+    expect(Object.keys(validateAddListing(empty, categories, 'verify')).sort()).toEqual(['contact_first_name', 'contact_last_name'])
+    // Email validated only if provided
+    expect(Object.keys(validateAddListing({ ...empty, email: 'invalid' }, categories, 'verify')).sort()).toEqual(['contact_first_name', 'contact_last_name', 'email'])
   })
 
   test('matches the database limits', () => {

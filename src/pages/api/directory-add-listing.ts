@@ -87,7 +87,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         p_contact_last_name: contactLastName,
       })
       
-      if (newRpcResult.error && /unknown parameter|does not exist/i.test(String(newRpcResult.error.message))) {
+      if (newRpcResult.error && (/unknown parameter|does not exist|PGRST202|Could not find the function/i.test(String(newRpcResult.error.message)) || /PGRST202/i.test(String(newRpcResult.error.code)))) {
         // Old function signature without contact names - save listing without them
         const oldRpcResult = await supabase.rpc('directory_save_listing', {
           p_id: null,

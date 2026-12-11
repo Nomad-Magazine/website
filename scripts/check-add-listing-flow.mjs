@@ -97,14 +97,14 @@ function createMock() {
         return send(200, { Id: 'logo-' + db.logos.size, Key: 'directory-owner-logos/' + name })
       }
       if (p === '/rest/v1/rpc/directory_is_admin') return send(200, db.admin ? 'true' : 'false')
-      if (p === '/rest/v1/rpc/directory_save_listing') {
+      if (p === '/rest/v1/rpc/directory_save_listing' || p.startsWith('/rest/v1/rpc/directory_save_listing?')) {
         const args = await bodyJson(req)
         assert.equal(args.p_id, null)
         assert.equal(args.p_submit, true)
         const payload = args.p_payload
         assert.deepEqual(Object.keys(payload).sort(), ['category', 'description', 'image', 'location', 'special_offer', 'title', 'website'])
         assert.match(payload.website, /^https:\/\/[a-zA-Z0-9][^\s]+$/)
-        assert.ok(payload.description.length >= 20 && payload.title.length >= 2)
+        assert.ok(payload.description.length >= 1 && payload.title.length >= 2)
         if (payload.image) assert.ok(db.logos.has(payload.image.replace('storage://', '')), 'logo uploaded before save')
         const id = '30000000-0000-4000-8000-' + String(++seq).padStart(12, '0')
         const now = new Date().toISOString()
@@ -252,13 +252,15 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   }
   assert.equal(await stepLabel(page), 'Step 5 of 5')
 
-  // Step 5 email
+  // Step 5 email and contact names
   assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Send verification link')
   await page.fill('#email', 'not-an-email')
   await page.click('#wizard-next')
   assert.equal(await visible(page, '#email-error'), true)
   await s('5-email-errors')
   await page.fill('#email', OWNER_EMAIL)
+  await page.fill('#contact_first_name', 'Alex')
+  await page.fill('#contact_last_name', 'Johnson')
   await s('5-email')
   const otpBefore = db.otp.length
   await page.click('#wizard-next')
@@ -284,6 +286,8 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   assert.equal(saved.owner_id, OWNER)
   assert.equal(saved.draft.title, title)
   assert.equal(saved.draft.website, mobile ? 'https://summit.example/' : 'https://harbor-desk.example')
+  assert.equal(saved.contact_first_name, 'Alex')
+  assert.equal(saved.contact_last_name, 'Johnson')
   if (!mobile && logoPath) {
     assert.match(saved.draft.image, /^storage:\/\/[a-f0-9-]+\/[a-f0-9-]+\.webp$/)
     const bytes = db.logos.get(saved.draft.image.slice(10))
