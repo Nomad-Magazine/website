@@ -45,8 +45,8 @@ const partnershipTiers = [
     cta: 'Join Directory',
     ctaUrl: 'https://form.smartsuite.com/s4tmc086/8sFlvrVlDC?redirect=https%3A%2F%2Fnomad-magazine.com%2Fnomad-directory-confirmation%2F',
     popular: true,
-    bgColor: 'bg-linear-to-br from-gray-900/50 to-gray-800/50',
-    borderColor: 'border-gray-700'
+    bgColor: 'bg-gray-800/50',
+    borderColor: 'border-gray-700/50'
   },
   {
     id: 'distribution',
@@ -61,45 +61,9 @@ const partnershipTiers = [
       'Listing as distribution partner in print edition'
     ],
     popular: false,
-    bgColor: 'bg-linear-to-br from-yellow-500/20 to-orange-500/20',
-    borderColor: 'border-yellow-400'
+    bgColor: 'bg-gray-800/50',
+    borderColor: 'border-gray-700/50'
   },
-  {
-    id: 'brand-boost',
-    tier: 'Step 3A',
-    title: 'Digital Brand Boost',
-    subtitle: 'Enhanced Online Visibility',
-    description: 'Amplify your directory listing with homepage features, social media, and content packages.',
-    price: '€50-250',
-    features: [
-      'Homepage feature placement',
-      'Social media spotlight',
-      'Newsletter inclusion'
-    ],
-    cta: 'View Boost Options',
-    ctaUrl: '/nomad-directory-boost-options',
-    popular: false,
-    bgColor: 'bg-linear-to-br from-blue-600/20 to-cyan-600/20',
-    borderColor: 'border-blue-400'
-  },
-  {
-    id: 'brand-placement',
-    tier: 'Step 3B',
-    title: 'Print Brand Placement',
-    subtitle: 'Premium Magazine Features',
-    description: 'Feature your brand in our beautifully designed print magazine with global distribution.',
-    price: '€75-1,100+',
-    features: [
-      'Flexible placement options',
-      'Status to your brand',
-      'Global print distribution'
-    ],
-    cta: 'View Print Options',
-    ctaUrl: '/brand-placement-next-edition-847291',
-    popular: false,
-    bgColor: 'bg-linear-to-br from-purple-600/20 to-pink-600/20',
-    borderColor: 'border-purple-400'
-  }
 ]
 
 const whyPartnerReasons = [
@@ -215,11 +179,11 @@ const whyPartnerReasons = [
         <div class="mb-16 text-center">
           <h2 class="text-4xl font-bold text-white md:text-5xl">Partnership Opportunities</h2>
           <p class="mt-4 text-xl text-gray-300 max-w-3xl mx-auto">
-            Start with our free directory listing, then choose your growth path: boost your digital presence or feature in our premium print magazine.
+            Start with our free directory listing, then boost your digital presence or purchase a visibility package.
           </p>
         </div>
 
-        <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4 items-stretch">
+        <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 items-stretch">
           {partnershipTiers.map((tier) => (
             <div class={`relative overflow-hidden rounded-3xl border-2 ${tier.borderColor} ${tier.bgColor} p-8 backdrop-blur-sm transition hover:scale-105 flex flex-col h-full ${tier.popular ? 'ring-4 ring-yellow-400' : ''}`}>
               {tier.popular && (
@@ -229,7 +193,7 @@ const whyPartnerReasons = [
               )}
               
               <div class="mb-6">
-                <div class="mb-2 text-sm font-semibold text-yellow-400 uppercase tracking-wide">
+                <div class="mb-2 text-sm font-semibold text-gray-400 uppercase tracking-wide">
                   {tier.tier}
                 </div>
                 <h3 class="text-2xl font-bold text-white">{tier.title}</h3>
@@ -237,7 +201,7 @@ const whyPartnerReasons = [
               </div>
 
               <div class="mb-6">
-                <div class="text-3xl font-bold text-white">{tier.price}</div>
+                <div class="text-3xl font-bold text-yellow-400">{tier.price}</div>
               </div>
 
               <div class="grow">
