@@ -7,9 +7,7 @@
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 ---
 
-<div id="preview-container" class="hidden rounded-2xl bg-hoverw p-6 border border-white/10">
-  <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Live directory preview</h3>
-  <article id="live-card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
+<article id="live-card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
     <div class="flex w-full min-w-0 items-start gap-4">
       <div class="shrink-0">
         <div class={directoryLogoBoxClass}>
@@ -31,20 +29,18 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
           <p id="preview-offer-text" class="text-sm whitespace-pre-line text-gray-200"></p>
         </div>
         <div id="preview-website" class="hidden mt-2">
-          <span class="text-xs text-blue-300 underline">Visit →</span>
+          <a class="text-xs text-blue-300 underline hover:text-blue-200">
+            <span id="preview-website-text">Visit →</span>
+          </a>
         </div>
       </div>
     </div>
   </article>
-</div>
 
 <script>
   import { directoryLogoImageClassFor } from '~/const/nomadDirectoryWhiteLogos'
 
   function updatePreview() {
-    const previewContainer = document.getElementById('preview-container')
-    if (!previewContainer) return
-
     // Get form values
     const titleEl = document.getElementById('title')
     const categoryEl = document.getElementById('category')
@@ -68,6 +64,7 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
     const previewOffer = document.getElementById('preview-offer')
     const previewOfferText = document.getElementById('preview-offer-text')
     const previewWebsite = document.getElementById('preview-website')
+    const previewWebsiteText = document.getElementById('preview-website-text')
     const previewInitial = document.getElementById('preview-initial')
 
     if (previewTitle) previewTitle.textContent = title
@@ -94,6 +91,9 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
 
     if (previewWebsite) {
       previewWebsite.classList.toggle('hidden', !website)
+      if (previewWebsiteText && website) {
+        previewWebsiteText.textContent = `Visit ${title} →`
+      }
     }
 
     if (previewInitial) {
@@ -109,7 +109,7 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
     if (previewLogo && previewInitial) {
       if (logoDataUrl) {
         previewLogo.src = logoDataUrl
-        previewLogo.className = directoryLogoImageClassFor(title) + ' w-full h-full object-contain'
+        previewLogo.className = directoryLogoImageClassFor(title)
         previewLogo.classList.remove('hidden')
         previewInitial.classList.add('hidden')
       } else {
@@ -120,15 +120,30 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
   }
 
   function showPreviewOnStep() {
-    const previewContainer = document.getElementById('preview-container')
-    if (!previewContainer) return
+    const previewSidebar = document.getElementById('preview-sidebar')
+    const addListing = document.getElementById('add-listing')
+    const formLayout = document.getElementById('form-and-preview-layout')
+    
+    if (!previewSidebar || !addListing || !formLayout) return
 
     const currentStep = document.querySelector('[data-step]:not([hidden])')?.getAttribute('data-step')
     const shouldShow = currentStep === 'about' || currentStep === 'logo' || currentStep === 'boost'
 
-    previewContainer.classList.toggle('hidden', !shouldShow)
+    // Show/hide preview sidebar
+    previewSidebar.classList.toggle('hidden', !shouldShow)
+    
+    // Update layout: wide container + grid when preview is shown, narrow centered container otherwise
     if (shouldShow) {
+      addListing.classList.remove('max-w-2xl')
+      addListing.classList.add('max-w-6xl')
+      formLayout.classList.remove('flex-col')
+      formLayout.classList.add('lg:grid', 'lg:grid-cols-[minmax(0,1fr)_384px]', 'lg:gap-8')
       updatePreview()
+    } else {
+      addListing.classList.remove('max-w-6xl')
+      addListing.classList.add('max-w-2xl')
+      formLayout.classList.remove('lg:grid', 'lg:grid-cols-[minmax(0,1fr)_384px]', 'lg:gap-8')
+      formLayout.classList.add('flex-col')
     }
   }
 
