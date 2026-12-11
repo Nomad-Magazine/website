@@ -10,7 +10,7 @@ export const ADD_LISTING_STEPS = [
 ] as const
 export type AddListingStepId = (typeof ADD_LISTING_STEPS)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
-export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string }
+export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string; newsletter_opt_in: boolean }
 export type AddListingErrors = Partial<Record<keyof AddListingValues, string>>
 
 export const emptyAddListing: AddListingValues = {
@@ -24,6 +24,7 @@ export const emptyAddListing: AddListingValues = {
   email: '',
   contact_first_name: '',
   contact_last_name: '',
+  newsletter_opt_in: false,
 }
 
 /** Paid options shown on the upsell step; prices match the existing Stripe Boost prices (console /console/boost/). */
@@ -50,7 +51,7 @@ const fieldsByStep: Record<AddListingStepId, (keyof AddListingValues)[]> = {
   about: ['description', 'location', 'special_offer'],
   logo: [],
   boost: ['boost'],
-  verify: ['email', 'contact_first_name', 'contact_last_name'],
+  verify: ['email', 'contact_first_name', 'contact_last_name', 'newsletter_opt_in'],
 }
 
 /** Same limits as the console form and public.directory_clean_payload, so the database never rejects a wizard submission. */
