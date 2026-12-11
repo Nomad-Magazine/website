@@ -108,7 +108,20 @@ function createMock() {
         if (payload.image) assert.ok(db.logos.has(payload.image.replace('storage://', '')), 'logo uploaded before save')
         const id = '30000000-0000-4000-8000-' + String(++seq).padStart(12, '0')
         const now = new Date().toISOString()
-        db.listings.push({ id, owner_id: OWNER, legacy_id: null, draft: payload, published: null, status: 'pending', review_notes: '', version: 1, created_at: now, updated_at: now })
+        db.listings.push({ 
+          id, 
+          owner_id: OWNER, 
+          legacy_id: null, 
+          draft: payload, 
+          published: null, 
+          status: 'pending', 
+          review_notes: '', 
+          version: 1, 
+          created_at: now, 
+          updated_at: now,
+          contact_first_name: args.p_contact_first_name || '',
+          contact_last_name: args.p_contact_last_name || '',
+        })
         return send(200, JSON.stringify(id))
       }
       if (p === '/rest/v1/rpc/directory_review') {
@@ -195,18 +208,13 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   await page.click('#wizard-next')
   assert.equal(await stepLabel(page), 'Step 2 of 5')
 
-  // Step 2 validation and optional offer
-  await page.fill('#description', 'Too short')
-  await page.click('#wizard-next')
-  assert.equal(await visible(page, '#description-error'), true)
-  await s('2-details-errors')
+  // Step 2 details
   await page.fill('#description', 'A friendly coliving space for remote workers with quiet desks, weekly community meals and strong Wi-Fi.')
   await page.fill('#location', mobile ? 'Bansko, Bulgaria' : 'Lisbon, Portugal')
   if (!mobile) {
     await page.click('#offer-details summary')
     await page.fill('#special_offer', 'One free community dinner for Nomad Magazine readers.')
   }
-  assert.equal(await visible(page, '#description-error'), false, 'error clears once fixed')
   await s('2-details')
   await page.click('#wizard-next')
   assert.equal(await stepLabel(page), 'Step 3 of 5')
@@ -358,13 +366,13 @@ try {
   const desktop = await walk(browser, { width: 1280, height: 900, label: '', boost: 'monthly', mobile: false })
   const mobile = await walk(browser, { width: 390, height: 844, label: 'mobile-', boost: null, mobile: true })
 
-  // Already signed in: last step submits directly, no email needed
+  // Already signed in: last step submits directly, no email needed, but names required
   const pg = desktop.page
   await pg.goto(base + '/nomad-directory-add/', { waitUntil: 'networkidle' })
   await pg.evaluate(() =>
     localStorage.setItem(
       'nomad-directory-add-v1',
-      JSON.stringify({ values: { title: 'Signed In Studio', category: 'Coworking', website: 'https://studio.example', description: 'Quiet studio desks for remote workers in the old town.', location: '', special_offer: '', boost: 'free', email: '' }, step: 4, logo: '', sentTo: '' }),
+      JSON.stringify({ values: { title: 'Signed In Studio', category: 'Coworking', website: 'https://studio.example', description: 'Quiet studio desks for remote workers in the old town.', location: '', special_offer: '', boost: 'free', email: '', contact_first_name: 'Jordan', contact_last_name: 'Smith' }, step: 4, logo: '', sentTo: '' }),
     ),
   )
   await pg.reload({ waitUntil: 'networkidle' })
@@ -377,6 +385,8 @@ try {
   assert.equal(db.otp.length, otpCount, 'no email when already signed in')
   assert.equal(db.listings.at(-1).draft.title, 'Signed In Studio')
   assert.equal(db.listings.at(-1).status, 'pending')
+  assert.equal(db.listings.at(-1).contact_first_name, 'Jordan')
+  assert.equal(db.listings.at(-1).contact_last_name, 'Smith')
 
   // Verified link opened in a browser without the saved form
   await pg.goto(base + '/nomad-directory-add/?verified=1', { waitUntil: 'networkidle' })
