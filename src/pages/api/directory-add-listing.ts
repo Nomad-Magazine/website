@@ -17,6 +17,7 @@ import {
   mapListingToSmartSuiteFields,
   requireSubmittedLogo,
 } from '~/utils/directory-smartsuite-sync'
+import { attachLegacyIdAsService } from '~/utils/directory-smartsuite-publish'
 import { subscribeToNewsletter } from '~/utils/bento'
 
 export const prerender = false
@@ -198,11 +199,10 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
             { logo: logoFile },
           )
           if (created.ok && created.listing?.id) {
-            const { error: attachError } = await supabase.rpc('directory_attach_legacy_id', {
-              p_id: listingId,
-              p_legacy_id: created.listing.id,
-            })
-            if (attachError) {
+            try {
+              // Service-role only — never call an authenticated RPC that could re-point another company's id.
+              await attachLegacyIdAsService(listingId, created.listing.id)
+            } catch (attachError) {
               console.error('[DIRECTORY] Failed to attach SmartSuite legacy_id', listingId, created.listing.id, attachError)
             }
           } else {

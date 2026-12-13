@@ -7,6 +7,7 @@ import {
   updateListingById,
 } from './smartsuite-directory'
 import {
+  buildSmartSuiteApproveUpdate,
   mapListingToSmartSuiteFields,
   normalizeBoostPlan,
   type SmartSuiteListingFields,
@@ -53,7 +54,8 @@ function fieldsFromListing(options: {
   })
 }
 
-async function attachLegacyIdAsService(listingId: string, legacyId: string): Promise<void> {
+/** Service-role only: attach a SmartSuite record id once. Never expose as an authenticated RPC. */
+export async function attachLegacyIdAsService(listingId: string, legacyId: string): Promise<void> {
   const { error } = await serviceClient()
     .from('directory_managed_listings')
     .update({ legacy_id: legacyId, updated_at: new Date().toISOString() })
@@ -89,21 +91,8 @@ export async function syncApprovedListingToSmartSuite(options: {
     const logo = await logoFileFromImage(options.draft.image)
 
     if (options.legacyId) {
-      const updated = await updateListingById(
-        options.legacyId,
-        {
-          title: fields.title,
-          description: fields.description,
-          website: fields.website,
-          specialOffer: fields.specialOffer,
-          location: fields.location,
-          categoryValue: fields.categoryValue,
-          contactName: fields.contactName,
-          notes: fields.notes,
-          published: true,
-        },
-        { logo },
-      )
+      // Do not pass notes — updateListingById must not overwrite s099981076 staff/submission notes.
+      const updated = await updateListingById(options.legacyId, buildSmartSuiteApproveUpdate(fields), { logo })
       if (!updated.ok) {
         console.error('[DIRECTORY] SmartSuite publish update failed', options.listingId, options.legacyId, updated.error)
         return { ok: false, error: updated.error }

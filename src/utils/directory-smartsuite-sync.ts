@@ -19,6 +19,26 @@ export function normalizeBoostPlan(value: string | null | undefined): AddListing
   return isValidBoostPlan(plan) ? plan : 'free'
 }
 
+/**
+ * Mirrors directory_save_listing boost_plan handling:
+ * - insert: empty/null → 'free'
+ * - update: empty/null → keep existing
+ */
+export function resolveBoostPlanForSave(
+  incoming: string | null | undefined,
+  existing: string | null | undefined,
+  mode: 'insert' | 'update',
+): AddListingBoost {
+  const plan = nullif(String(incoming ?? '').trim().toLowerCase())
+  if (plan && !isValidBoostPlan(plan)) throw new Error('Invalid boost plan.')
+  if (mode === 'insert') return (plan as AddListingBoost) || 'free'
+  return (plan as AddListingBoost) || normalizeBoostPlan(existing)
+}
+
+function nullif(value: string): string | null {
+  return value === '' ? null : value
+}
+
 export function boostPlanAdminLabel(plan: string): string {
   const normalized = normalizeBoostPlan(plan)
   if (normalized === 'free') return 'Free'
@@ -26,7 +46,7 @@ export function boostPlanAdminLabel(plan: string): string {
   return 'Boost yearly (€190 / year)'
 }
 
-/** Notes stored on the SmartSuite record for staff context. */
+/** Notes stored on the SmartSuite record for staff context (create only). */
 export function buildSmartSuiteSubmissionNotes(options: {
   boostPlan: AddListingBoost
   newsletterOptIn: boolean
@@ -82,21 +102,19 @@ export function mapListingToSmartSuiteFields(options: {
   }
 }
 
-/** Raw SmartSuite create/update body keys used by the company table. */
-export function smartSuiteRecordPayload(fields: SmartSuiteListingFields): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
+/**
+ * Fields for updateListingById on admin approve.
+ * Intentionally omits notes (s099981076) so staff/submission notes are never clobbered.
+ */
+export function buildSmartSuiteApproveUpdate(fields: SmartSuiteListingFields) {
+  return {
     title: fields.title,
-    scea90e502: fields.description,
-    sb788c266b: fields.website ? [fields.website] : [],
-    s5576966ee: fields.specialOffer,
-    sed1a49986: fields.location,
-    s16e7a9d78: fields.contactName,
-    sd6842e687: fields.email ? [fields.email] : [],
-    sf4ad525dd: fields.published,
-    s76871758e: 'x6Plx',
-    s90e9b59f5: 'jq7Dr',
-    s099981076: fields.notes,
+    description: fields.description,
+    website: fields.website,
+    specialOffer: fields.specialOffer,
+    location: fields.location,
+    categoryValue: fields.categoryValue,
+    contactName: fields.contactName,
+    published: true as const,
   }
-  if (fields.categoryValue) payload.sb685ab800 = fields.categoryValue
-  return payload
 }

@@ -127,13 +127,6 @@ function createMock() {
         })
         return send(200, JSON.stringify(id))
       }
-      if (p === '/rest/v1/rpc/directory_attach_legacy_id' || p.startsWith('/rest/v1/rpc/directory_attach_legacy_id?')) {
-        const args = await bodyJson(req)
-        const row = db.listings.find((item) => item.id === args.p_id)
-        if (!row) return send(400, { message: 'Listing unavailable' })
-        row.legacy_id = args.p_legacy_id
-        return send(200, 'null')
-      }
       if (p === '/rest/v1/rpc/directory_review') {
         const args = await bodyJson(req)
         const row = db.listings.find((item) => item.id === args.p_id && item.version === args.p_version)

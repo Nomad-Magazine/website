@@ -7,12 +7,13 @@ import {
 } from '../src/utils/directory-add-listing'
 import {
   boostPlanAdminLabel,
+  buildSmartSuiteApproveUpdate,
   buildSmartSuiteSubmissionNotes,
   isValidBoostPlan,
   mapListingToSmartSuiteFields,
   normalizeBoostPlan,
   requireSubmittedLogo,
-  smartSuiteRecordPayload,
+  resolveBoostPlanForSave,
 } from '../src/utils/directory-smartsuite-sync'
 import { excludeOwnedLegacyClaimRows } from './directory-claim-rows.js'
 import { readFileSync } from 'node:fs'
@@ -71,13 +72,36 @@ describe('boost plan persistence helpers', () => {
     expect(addListingBoostNote('yearly')).toContain('Boost yearly')
   })
 
-  test('migration SQL adds boost_plan and updates directory_save_listing', () => {
+  test('preserves boost_plan on edit when p_boost_plan is omitted', () => {
+    expect(resolveBoostPlanForSave(null, 'monthly', 'update')).toBe('monthly')
+    expect(resolveBoostPlanForSave('', 'yearly', 'update')).toBe('yearly')
+    expect(resolveBoostPlanForSave(undefined, 'monthly', 'update')).toBe('monthly')
+    expect(resolveBoostPlanForSave('free', 'monthly', 'update')).toBe('free')
+    expect(resolveBoostPlanForSave(null, null, 'insert')).toBe('free')
+    expect(resolveBoostPlanForSave('yearly', null, 'insert')).toBe('yearly')
+  })
+
+  test('migration SQL preserves boost_plan on update and does not grant attach RPC to authenticated', () => {
     const sql = readFileSync(join(import.meta.dir, '../supabase/migrations/20261213000001_directory_boost_plan.sql'), 'utf8')
     expect(sql).toContain("add column if not exists boost_plan text not null default 'free'")
-    expect(sql).toContain('p_boost_plan text default')
+    expect(sql).toContain('p_boost_plan text default null')
+    expect(sql).toContain('boost_plan=coalesce(plan, boost_plan)')
+    expect(sql).toContain("coalesce(plan, 'free')")
     expect(sql).toContain('grant execute on function public.directory_save_listing')
     expect(sql).toContain('revoke all on function public.directory_save_listing')
-    expect(sql).toContain('directory_attach_legacy_id')
+    expect(sql).toContain('drop function if exists public.directory_attach_legacy_id')
+    expect(sql).not.toMatch(/grant execute on function public\.directory_attach_legacy_id/)
+  })
+})
+
+describe('legacy_id attach is service-role only', () => {
+  test('API uses attachLegacyIdAsService, not an authenticated RPC', () => {
+    const api = readFileSync(join(import.meta.dir, '../src/pages/api/directory-add-listing.ts'), 'utf8')
+    expect(api).toContain('attachLegacyIdAsService')
+    expect(api).not.toContain("rpc('directory_attach_legacy_id'")
+    const publish = readFileSync(join(import.meta.dir, '../src/utils/directory-smartsuite-publish.ts'), 'utf8')
+    expect(publish).toContain('serviceClient()')
+    expect(publish).toContain('export async function attachLegacyIdAsService')
   })
 })
 
@@ -101,21 +125,19 @@ describe('SmartSuite payload mapping', () => {
       newsletterOptIn: true,
       published: false,
     })
-    const payload = smartSuiteRecordPayload(fields)
-    expect(payload.sf4ad525dd).toBe(false)
-    expect(payload.title).toBe('Harbor Coliving')
-    expect(payload.scea90e502).toBe('Bright rooms')
-    expect(payload.sb788c266b).toEqual(['https://harbor.example'])
-    expect(payload.sb685ab800).toBe('46e2f0e9-76bf-4a13-ac13-be5f58a6e2e4')
-    expect(payload.sed1a49986).toBe('Lisbon')
-    expect(payload.s5576966ee).toBe('10% off')
-    expect(payload.s16e7a9d78).toBe('Ada Lovelace')
-    expect(payload.sd6842e687).toEqual(['ada@example.test'])
-    expect(String(payload.s099981076)).toContain('Boost yearly')
-    expect(String(payload.s099981076)).toContain('Newsletter opt-in: yes')
+    expect(fields.published).toBe(false)
+    expect(fields.title).toBe('Harbor Coliving')
+    expect(fields.website).toBe('https://harbor.example')
+    expect(fields.categoryValue).toBe('46e2f0e9-76bf-4a13-ac13-be5f58a6e2e4')
+    expect(fields.location).toBe('Lisbon')
+    expect(fields.specialOffer).toBe('10% off')
+    expect(fields.contactName).toBe('Ada Lovelace')
+    expect(fields.email).toBe('ada@example.test')
+    expect(fields.notes).toContain('Boost yearly')
+    expect(fields.notes).toContain('Newsletter opt-in: yes')
   })
 
-  test('approval mapping sets published true', () => {
+  test('approve update omits s099981076 notes so staff notes are not overwritten', () => {
     const fields = mapListingToSmartSuiteFields({
       draft: {
         title: 'Harbor Coliving',
@@ -135,8 +157,18 @@ describe('SmartSuite payload mapping', () => {
       published: true,
       source: 'console-admin-approve',
     })
-    expect(smartSuiteRecordPayload(fields).sf4ad525dd).toBe(true)
-    expect(fields.notes).toContain('console-admin-approve')
+    const update = buildSmartSuiteApproveUpdate(fields)
+    expect(update.published).toBe(true)
+    expect(update).not.toHaveProperty('notes')
+    expect(JSON.stringify(update)).not.toContain('s099981076')
+    expect(JSON.stringify(update)).not.toContain('console-admin-approve')
+
+    const updateSource = readFileSync(join(import.meta.dir, '../src/utils/smartsuite-directory.ts'), 'utf8')
+    const byIdStart = updateSource.indexOf('export async function updateListingById')
+    const byIdEnd = updateSource.indexOf('export type DirectoryListingInput', byIdStart)
+    const byIdBody = updateSource.slice(byIdStart, byIdEnd)
+    expect(byIdBody).not.toMatch(/payload\.s099981076\s*=/)
+    expect(byIdBody).not.toMatch(/s099981076:\s/)
   })
 
   test('notes helper stays stable', () => {

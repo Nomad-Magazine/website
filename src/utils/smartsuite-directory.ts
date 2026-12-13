@@ -370,7 +370,7 @@ export async function updateListingById(
   if (typeof update.published === 'boolean') payload.sf4ad525dd = update.published
   if (update.contactName?.trim()) payload.s16e7a9d78 = update.contactName.trim()
   if (update.categoryValue) payload.sb685ab800 = update.categoryValue
-  if (update.notes?.trim()) payload.s099981076 = update.notes.trim()
+  // Never write s099981076 (Notes) here — staff/submission notes must not be clobbered on approve.
 
   const res = await smartSuiteFetch(`/records/${id}/`, {
     method: 'PATCH',
