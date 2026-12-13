@@ -13,6 +13,8 @@ export type WorkspaceListing = {
   updated_at: string
   contact_first_name?: string | null
   contact_last_name?: string | null
+  newsletter_opt_in?: boolean | null
+  boost_plan?: string | null
 }
 export type WorkspacePost = {
   id: string

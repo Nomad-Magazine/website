@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { sendDirectoryLogin } from '~/utils/directory-auth'
 import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
-import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
+import { createListing, DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { textField, uploadListingLogo, workspaceError } from '~/utils/directory-workspace'
 import {
   addListingBoostNote,
@@ -12,6 +12,11 @@ import {
   type AddListingBoost,
   type AddListingValues,
 } from '~/utils/directory-add-listing'
+import {
+  isValidBoostPlan,
+  mapListingToSmartSuiteFields,
+  requireSubmittedLogo,
+} from '~/utils/directory-smartsuite-sync'
 import { subscribeToNewsletter } from '~/utils/bento'
 
 export const prerender = false
@@ -24,6 +29,10 @@ const json = (data: unknown, status = 200) =>
 
 const categories = DIRECTORY_CATEGORIES.map((category) => category.label)
 const addPage = '/nomad-directory-add/'
+
+function logoFileFromForm(value: FormDataEntryValue | null): File | null {
+  return value instanceof File && value.size > 0 ? value : null
+}
 
 /**
  * Public add-listing wizard backend.
@@ -59,28 +68,35 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       data: { user },
     } = await supabase.auth.getUser()
     if (!user || !user.email_confirmed_at) return json({ error: 'Verify your email first.', code: 'signed_out' }, 401)
+    const boostRaw = textField(form, 'boost') || 'free'
+    if (!isValidBoostPlan(boostRaw)) {
+      return json({ error: 'Choose a listing option.', errors: { boost: 'Choose a listing option.' } }, 400)
+    }
     const values: AddListingValues = {
       ...emptyAddListing,
       ...Object.fromEntries((['title', 'category', 'website', 'description', 'location', 'special_offer'] as const).map((key) => [key, textField(form, key)])),
-      boost: (textField(form, 'boost') || 'free') as AddListingBoost,
+      boost: boostRaw as AddListingBoost,
       contact_first_name: textField(form, 'contact_first_name'),
       contact_last_name: textField(form, 'contact_last_name'),
       newsletter_opt_in: textField(form, 'newsletter_opt_in') === 'true',
     }
-    const errors = validateAddListing(values, categories)
+    const errors = validateAddListing(values, categories, undefined, { hasLogo: Boolean(logoFileFromForm(form.get('logo'))) })
     const firstError = Object.values(errors)[0]
     if (firstError) return json({ error: firstError, errors }, 400)
     try {
-      const image = (await uploadListingLogo(supabase, user.id, form.get('logo'))) || ''
+      const logoFile = logoFileFromForm(form.get('logo'))
+      const image = (await uploadListingLogo(supabase, user.id, logoFile)) || ''
+      const logoError = requireSubmittedLogo(image)
+      if (logoError) return json({ error: logoError, errors: { logo: logoError } }, 400)
       const payload = addListingPayload(values, image)
       const contactFirstName = values.contact_first_name.trim()
       const contactLastName = values.contact_last_name.trim()
-      
-      // Try new RPC signature with newsletter opt-in; fall back to old signature if function not yet updated
+
+      // Prefer full RPC signature; fall back through older overloads still present in some environments.
       let listingId: string | null = null
       let saveError: any = null
-      
-      const newRpcResult = await supabase.rpc('directory_save_listing', {
+
+      const fullRpc = await supabase.rpc('directory_save_listing', {
         p_id: null,
         p_payload: payload,
         p_submit: true,
@@ -88,41 +104,52 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         p_contact_first_name: contactFirstName,
         p_contact_last_name: contactLastName,
         p_newsletter_opt_in: values.newsletter_opt_in,
+        p_boost_plan: values.boost,
       })
-      
-      if (newRpcResult.error && (/unknown parameter|does not exist|PGRST202|Could not find the function/i.test(String(newRpcResult.error.message)) || /PGRST202/i.test(String(newRpcResult.error.code)))) {
-        // Try signature without newsletter_opt_in
-        const midRpcResult = await supabase.rpc('directory_save_listing', {
+
+      if (fullRpc.error && (/unknown parameter|does not exist|PGRST202|Could not find the function/i.test(String(fullRpc.error.message)) || /PGRST202/i.test(String(fullRpc.error.code)))) {
+        const midRpc = await supabase.rpc('directory_save_listing', {
           p_id: null,
           p_payload: payload,
           p_submit: true,
           p_version: 0,
           p_contact_first_name: contactFirstName,
           p_contact_last_name: contactLastName,
+          p_newsletter_opt_in: values.newsletter_opt_in,
         })
-        
-        if (midRpcResult.error && (/unknown parameter|does not exist|PGRST202|Could not find the function/i.test(String(midRpcResult.error.message)) || /PGRST202/i.test(String(midRpcResult.error.code)))) {
-          // Old function signature without contact names - save listing without them
-          const oldRpcResult = await supabase.rpc('directory_save_listing', {
+        if (midRpc.error && (/unknown parameter|does not exist|PGRST202|Could not find the function/i.test(String(midRpc.error.message)) || /PGRST202/i.test(String(midRpc.error.code)))) {
+          const contactRpc = await supabase.rpc('directory_save_listing', {
             p_id: null,
             p_payload: payload,
             p_submit: true,
             p_version: 0,
+            p_contact_first_name: contactFirstName,
+            p_contact_last_name: contactLastName,
           })
-          listingId = oldRpcResult.data
-          saveError = oldRpcResult.error
+          if (contactRpc.error && (/unknown parameter|does not exist|PGRST202|Could not find the function/i.test(String(contactRpc.error.message)) || /PGRST202/i.test(String(contactRpc.error.code)))) {
+            const oldRpc = await supabase.rpc('directory_save_listing', {
+              p_id: null,
+              p_payload: payload,
+              p_submit: true,
+              p_version: 0,
+            })
+            listingId = oldRpc.data
+            saveError = oldRpc.error
+          } else {
+            listingId = contactRpc.data
+            saveError = contactRpc.error
+          }
         } else {
-          listingId = midRpcResult.data
-          saveError = midRpcResult.error
+          listingId = midRpc.data
+          saveError = midRpc.error
         }
       } else {
-        listingId = newRpcResult.data
-        saveError = newRpcResult.error
+        listingId = fullRpc.data
+        saveError = fullRpc.error
       }
-      
+
       if (saveError) throw saveError
-      
-      // Subscribe to newsletter if opted in (fail-safe, awaited)
+
       if (values.newsletter_opt_in && user.email) {
         try {
           await subscribeToNewsletter({
@@ -139,7 +166,53 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
           console.error('[DIRECTORY] Newsletter subscription failed for', user.email, error)
         }
       }
-      
+
+      // Push unpublished SmartSuite card immediately so cache syncs match by legacy_id (non-fatal).
+      if (listingId && user.email) {
+        try {
+          const categoryValue = DIRECTORY_CATEGORIES.find((category) => category.label === payload.category)?.value || ''
+          const fields = mapListingToSmartSuiteFields({
+            draft: payload,
+            categoryValue,
+            contactFirstName,
+            contactLastName,
+            email: user.email,
+            boostPlan: values.boost,
+            newsletterOptIn: values.newsletter_opt_in,
+            published: false,
+            source: 'nomad-directory-add',
+          })
+          const created = await createListing(
+            {
+              title: fields.title,
+              description: fields.description,
+              website: fields.website,
+              specialOffer: fields.specialOffer,
+              categoryValue: fields.categoryValue,
+              contactName: fields.contactName,
+              email: fields.email,
+              location: fields.location,
+              notes: fields.notes,
+              published: false,
+            },
+            { logo: logoFile },
+          )
+          if (created.ok && created.listing?.id) {
+            const { error: attachError } = await supabase.rpc('directory_attach_legacy_id', {
+              p_id: listingId,
+              p_legacy_id: created.listing.id,
+            })
+            if (attachError) {
+              console.error('[DIRECTORY] Failed to attach SmartSuite legacy_id', listingId, created.listing.id, attachError)
+            }
+          } else {
+            console.error('[DIRECTORY] SmartSuite create on submit failed', listingId, created.error)
+          }
+        } catch (error) {
+          console.error('[DIRECTORY] SmartSuite push on submit threw', listingId, error)
+        }
+      }
+
       await notifyAdminListingSubmitted({
         title: payload.title,
         isNewListing: true,

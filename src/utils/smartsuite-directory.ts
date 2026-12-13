@@ -245,6 +245,8 @@ export type DirectoryListingUpdate = {
   location: string
   categoryValue: string
   contactName?: string
+  notes?: string
+  published?: boolean
 }
 
 export async function updateListingForEmail(
@@ -287,11 +289,12 @@ export async function updateListingForEmail(
     sb788c266b: [website],
     s5576966ee: update.specialOffer.trim(),
     sed1a49986: update.location.trim(),
-    s099981076: notes,
+    s099981076: update.notes?.trim() || notes,
     s76871758e: 'x6Plx',
   }
-  // Member edits never stay published — requires staff re-approval.
-  if (wasPublished) payload.sf4ad525dd = false
+  // Member edits never stay published — requires staff re-approval (unless staff publish override).
+  if (typeof update.published === 'boolean') payload.sf4ad525dd = update.published
+  else if (wasPublished) payload.sf4ad525dd = false
   if (update.contactName?.trim()) payload.s16e7a9d78 = update.contactName.trim()
   if (update.categoryValue) payload.sb685ab800 = update.categoryValue
 
@@ -310,7 +313,7 @@ export async function updateListingForEmail(
   }
 
   const saved = asRecord(await res.json().catch(() => ({})))
-  const nowPublished = wasPublished ? false : existing.published
+  const nowPublished = typeof update.published === 'boolean' ? update.published : wasPublished ? false : existing.published
   return {
     ok: true,
     listing: mapDirectoryListing({
@@ -337,6 +340,59 @@ export async function updateListingForEmail(
   }
 }
 
+/** Staff/admin path: update a SmartSuite record by id without requiring the member email match. */
+export async function updateListingById(
+  id: string,
+  update: DirectoryListingUpdate,
+  files: { logo?: File | null } = {},
+): Promise<{ ok: boolean; error?: string; listing?: DirectoryListing }> {
+  const { apiKey, accountId, tableId } = getCreds()
+  if (!apiKey || !accountId || !tableId) {
+    return { ok: false, error: 'Listing updates are not configured yet.' }
+  }
+  if (!id.trim()) return { ok: false, error: 'Listing id is required.' }
+  if (!update.website.trim()) {
+    return { ok: false, error: 'Website is required. Use a format like company.com' }
+  }
+  const website = normalizeWebsiteUrl(update.website)
+  if (!website) {
+    return { ok: false, error: 'Website format is invalid. Use a format like company.com' }
+  }
+
+  const payload: Record<string, unknown> = {
+    title: update.title.trim(),
+    scea90e502: update.description.trim(),
+    sb788c266b: [website],
+    s5576966ee: update.specialOffer.trim(),
+    sed1a49986: update.location.trim(),
+    s76871758e: 'x6Plx',
+  }
+  if (typeof update.published === 'boolean') payload.sf4ad525dd = update.published
+  if (update.contactName?.trim()) payload.s16e7a9d78 = update.contactName.trim()
+  if (update.categoryValue) payload.sb685ab800 = update.categoryValue
+  if (update.notes?.trim()) payload.s099981076 = update.notes.trim()
+
+  const res = await smartSuiteFetch(`/records/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+  if (!res) return { ok: false, error: 'Listing updates are not configured yet.' }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    console.error('SmartSuite directory update-by-id failed', res.status, text)
+    return { ok: false, error: 'Could not update SmartSuite listing.' }
+  }
+
+  if (files.logo && files.logo.size > 0) {
+    await uploadRecordFile(id, 'sc584fdf36', files.logo)
+  }
+
+  const recordRes = await smartSuiteFetch(`/records/${id}/`)
+  const record = asRecord(recordRes?.ok ? await recordRes.json() : { id })
+  await hydrateRecordImage(record)
+  return { ok: true, listing: mapDirectoryListing(record) }
+}
+
 export type DirectoryListingInput = {
   title: string
   description: string
@@ -345,6 +401,9 @@ export type DirectoryListingInput = {
   categoryValue: string
   contactName: string
   email: string
+  location?: string
+  notes?: string
+  published?: boolean
 }
 
 function listingPayload(input: DirectoryListingInput): Record<string, unknown> {
@@ -354,12 +413,13 @@ function listingPayload(input: DirectoryListingInput): Record<string, unknown> {
     scea90e502: input.description.trim(),
     sb788c266b: website ? [website] : [],
     s5576966ee: input.specialOffer.trim(),
+    sed1a49986: (input.location || '').trim(),
     s16e7a9d78: input.contactName.trim(),
     sd6842e687: [normalizeEmail(input.email)],
-    sf4ad525dd: false,
+    sf4ad525dd: Boolean(input.published),
     s76871758e: 'x6Plx',
     s90e9b59f5: 'jq7Dr',
-    s099981076: 'Submitted via nomad-directory-submit form',
+    s099981076: (input.notes || '').trim() || 'Submitted via nomad-directory-submit form',
   }
   if (input.categoryValue) payload.sb685ab800 = input.categoryValue
   return payload

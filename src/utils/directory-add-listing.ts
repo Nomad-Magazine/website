@@ -11,7 +11,7 @@ export const ADD_LISTING_STEPS = [
 export type AddListingStepId = (typeof ADD_LISTING_STEPS)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
 export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string; newsletter_opt_in: boolean }
-export type AddListingErrors = Partial<Record<keyof AddListingValues, string>>
+export type AddListingErrors = Partial<Record<keyof AddListingValues | 'logo', string>>
 
 export const emptyAddListing: AddListingValues = {
   title: '',
@@ -46,19 +46,24 @@ export function normalizeWebsite(value: string): string {
   return 'https://' + trimmed.replace(/^\/+/, '')
 }
 
-const fieldsByStep: Record<AddListingStepId, (keyof AddListingValues)[]> = {
+const fieldsByStep: Record<AddListingStepId, Array<keyof AddListingValues | 'logo'>> = {
   business: ['title', 'category', 'website'],
   about: ['description', 'location', 'special_offer'],
-  logo: [],
+  logo: ['logo'],
   boost: ['boost'],
   verify: ['email', 'contact_first_name', 'contact_last_name', 'newsletter_opt_in'],
 }
 
 /** Same limits as the console form and public.directory_clean_payload, so the database never rejects a wizard submission. */
-export function validateAddListing(values: AddListingValues, categories: readonly string[], step?: AddListingStepId): AddListingErrors {
+export function validateAddListing(
+  values: AddListingValues,
+  categories: readonly string[],
+  step?: AddListingStepId,
+  options: { hasLogo?: boolean } = {},
+): AddListingErrors {
   const errors: AddListingErrors = {}
   const only = step ? new Set(fieldsByStep[step]) : null
-  const check = (field: keyof AddListingValues, message: string | false) => {
+  const check = (field: keyof AddListingErrors, message: string | false) => {
     if (message && (!only || only.has(field))) errors[field] = message
   }
   const title = values.title.trim()
@@ -78,6 +83,10 @@ export function validateAddListing(values: AddListingValues, categories: readonl
   check('location', values.location.trim().length > 300 ? 'Keep the location under 300 characters.' : false)
   check('special_offer', values.special_offer.trim().length > 4000 ? 'Keep the offer under 4,000 characters.' : false)
   check('boost', !['free', 'monthly', 'yearly'].includes(values.boost) ? 'Choose a listing option.' : false)
+  // Logo is required on the public add wizard (Step 3 + final submit). Owner edit keeps legacy empty logos.
+  if (options.hasLogo !== undefined) {
+    check('logo', options.hasLogo ? false : 'Upload a logo to continue.')
+  }
   if (step === 'verify') {
     // Only check email if not provided (signed-in visitors don't need to re-enter email)
     if (values.email.trim()) {
@@ -104,9 +113,15 @@ export function addListingPayload(values: AddListingValues, image = ''): Listing
   }
 }
 
-/** One line for the admin review email when the owner picked a paid option on the upsell step. */
+/** One line for the admin review email with the Boost plan chosen on the upsell step. */
 export function addListingBoostNote(boost: AddListingBoost): string {
-  if (boost === 'free') return ''
+  if (boost === 'free') return 'Boost plan chosen: Free listing.'
   const plan = ADD_LISTING_BOOST_PLANS[boost]
-  return 'Owner is interested in ' + plan.label + ' (' + plan.price + '). Nothing was charged; they can start it from Boost in the console once the listing is approved.'
+  return (
+    'Boost plan chosen: ' +
+    plan.label +
+    ' (' +
+    plan.price +
+    '). Nothing was charged; they can start it from Boost in the console once the listing is approved.'
+  )
 }

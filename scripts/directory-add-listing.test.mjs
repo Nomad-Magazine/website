@@ -36,7 +36,8 @@ describe('add-listing wizard', () => {
     const empty = { ...emptyAddListing }
     expect(Object.keys(validateAddListing(empty, categories, 'business')).sort()).toEqual(['category', 'title', 'website'])
     expect(Object.keys(validateAddListing(empty, categories, 'about'))).toEqual(['description'])
-    expect(validateAddListing(empty, categories, 'logo')).toEqual({})
+    expect(validateAddListing(empty, categories, 'logo', { hasLogo: false }).logo).toBeTruthy()
+    expect(validateAddListing(empty, categories, 'logo', { hasLogo: true })).toEqual({})
     expect(validateAddListing(empty, categories, 'boost')).toEqual({})
     // Email is optional on verify (signed-in users don't need it), but names are required
     expect(Object.keys(validateAddListing(empty, categories, 'verify')).sort()).toEqual(['contact_first_name', 'contact_last_name'])
@@ -73,8 +74,8 @@ describe('add-listing wizard', () => {
     })
   })
 
-  test('boost choice becomes an admin note, free adds nothing', () => {
-    expect(addListingBoostNote('free')).toBe('')
+  test('boost choice becomes an admin note for every plan', () => {
+    expect(addListingBoostNote('free')).toContain('Free listing')
     expect(addListingBoostNote('monthly')).toContain('€19 / month')
     expect(addListingBoostNote('yearly')).toContain('€190 / year')
     expect(addListingBoostNote('yearly')).toContain('Nothing was charged')

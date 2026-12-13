@@ -10,6 +10,10 @@ const {
   data: { user },
 } = await client.auth.getUser()
 const requested = Astro.url.searchParams.get('id')
+// New listings use the public wizard; keep this page for editing existing owned listings only.
+if (!requested) {
+  return Astro.redirect('/nomad-directory-add/', 302)
+}
 let listing: WorkspaceListing | undefined,
   error = '',
   values: ListingPayload = { ...emptyListing }
