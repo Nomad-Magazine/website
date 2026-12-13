@@ -66,3 +66,15 @@ export function buildClaimRows(records, logos) {
     ]
   })
 }
+
+/**
+ * Drop claim rows whose SmartSuite id is already owned in directory_managed_listings
+ * (owner_id + legacy_id). Prevents re-offering submissions pushed from the add wizard.
+ *
+ * @param {Array<{ legacy_id: string }>} rows
+ * @param {Iterable<string>} ownedLegacyIds
+ */
+export function excludeOwnedLegacyClaimRows(rows, ownedLegacyIds) {
+  const owned = new Set([...ownedLegacyIds].map(String))
+  return rows.filter((row) => !owned.has(String(row.legacy_id)))
+}

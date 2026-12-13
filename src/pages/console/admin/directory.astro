@@ -3,7 +3,10 @@ import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { directoryImageUrl } from '~/utils/directory-public'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { notifyOwnerListingApproved, notifyOwnerListingChangesRequested } from '~/utils/directory-console-notify'
-import { loadWorkspace, workspaceError, type WorkspaceListing, type WorkspacePost } from '~/utils/directory-workspace'
+import { loadWorkspace, workspaceError, type ListingPayload, type WorkspaceListing, type WorkspacePost } from '~/utils/directory-workspace'
+import { boostPlanAdminLabel } from '~/utils/directory-smartsuite-sync'
+import { syncApprovedListingToSmartSuite } from '~/utils/directory-smartsuite-publish'
+import { serviceClient } from '~/utils/directory-vote-cast'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
@@ -17,21 +20,38 @@ if (Astro.request.method === 'POST') {
   const approve = form.get('decision') === 'approve'
   const notes = String(form.get('notes') || '').trim()
   let listingReview:
-    | { ownerId: string; title: string; hadPublished: boolean; publicId: string }
+    | {
+        ownerId: string
+        title: string
+        hadPublished: boolean
+        publicId: string
+        legacyId: string | null
+        draft: ListingPayload
+        contactFirstName: string
+        contactLastName: string
+        boostPlan: string | null
+        newsletterOptIn: boolean
+      }
     | undefined
   if (kind === 'listing') {
     const { data: row } = await client
       .from('directory_managed_listings')
-      .select('id,legacy_id,owner_id,draft,published')
+      .select('id,legacy_id,owner_id,draft,published,contact_first_name,contact_last_name,boost_plan,newsletter_opt_in')
       .eq('id', listingId)
       .single()
     if (row) {
-      const draft = row.draft as { title?: string }
+      const draft = row.draft as ListingPayload
       listingReview = {
         ownerId: row.owner_id,
         title: String(draft?.title || 'Your listing'),
         hadPublished: row.published != null,
         publicId: String(row.legacy_id || row.id),
+        legacyId: row.legacy_id ? String(row.legacy_id) : null,
+        draft,
+        contactFirstName: String(row.contact_first_name || ''),
+        contactLastName: String(row.contact_last_name || ''),
+        boostPlan: row.boost_plan ? String(row.boost_plan) : 'free',
+        newsletterOptIn: Boolean(row.newsletter_opt_in),
       }
     }
   }
@@ -46,6 +66,28 @@ if (Astro.request.method === 'POST') {
   else {
     if (listingReview) {
       if (approve) {
+        try {
+          const { data: ownerData, error: ownerError } = await serviceClient().auth.admin.getUserById(listingReview.ownerId)
+          if (ownerError) {
+            console.error('[DIRECTORY] Owner lookup for SmartSuite publish failed', ownerError)
+          } else if (ownerData.user?.email) {
+            const synced = await syncApprovedListingToSmartSuite({
+              listingId,
+              legacyId: listingReview.legacyId,
+              draft: listingReview.draft,
+              contactFirstName: listingReview.contactFirstName,
+              contactLastName: listingReview.contactLastName,
+              email: ownerData.user.email,
+              boostPlan: listingReview.boostPlan,
+              newsletterOptIn: listingReview.newsletterOptIn,
+            })
+            if (synced.ok && synced.legacyId) {
+              listingReview.publicId = synced.legacyId
+            }
+          }
+        } catch (syncError) {
+          console.error('[DIRECTORY] SmartSuite sync on approve failed', listingId, syncError)
+        }
         await notifyOwnerListingApproved({
           ownerId: listingReview.ownerId,
           title: listingReview.title,
@@ -71,7 +113,7 @@ try {
 } catch (err) {
   error = workspaceError(err)
 }
-const queue = [...listings.filter((l) => l.status === 'pending').map((l) => ({ ...l, kind: 'listing' })), ...posts.filter((p) => p.status === 'pending')]
+const queue = [...listings.filter((l) => l.status === 'pending').map((l) => ({ ...l, kind: 'listing' as const })), ...posts.filter((p) => p.status === 'pending')]
 
 const fieldOrder = ['title', 'category', 'website', 'location', 'description', 'special_offer', 'image', 'body', 'url']
 const fieldLabels: Record<string, string> = {
@@ -131,10 +173,16 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
       const firstName = 'contact_first_name' in item ? String(item.contact_first_name || '').trim() : ''
       const lastName = 'contact_last_name' in item ? String(item.contact_last_name || '').trim() : ''
       const contactName = firstName || lastName ? `${firstName} ${lastName}`.trim() : ''
+      const boostPlan = item.kind === 'listing' && 'boost_plan' in item ? String(item.boost_plan || 'free') : ''
       return (
       <section class="panel">
         <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
         {contactName && <p class="muted" style="margin-top: 0.5rem;">Contact: <strong>{contactName}</strong></p>}
+        {boostPlan && (
+          <p class="muted" style="margin-top: 0.35rem;" data-boost-plan={boostPlan}>
+            Boost plan: <strong>{boostPlanAdminLabel(boostPlan)}</strong>
+          </p>
+        )}
         {summary.isNew ? (
           <p class="muted review-summary">Nothing from this submission is live yet. Check every field.</p>
         ) : summary.changed.length ? (

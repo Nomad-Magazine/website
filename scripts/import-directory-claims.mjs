@@ -1,7 +1,7 @@
 // Import trusted SmartSuite directory contact mapping into private Supabase. Dry-run by default.
 import { readFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
-import { buildClaimRows, countClaimRowStatuses } from './directory-claim-rows.js'
+import { buildClaimRows, countClaimRowStatuses, excludeOwnedLegacyClaimRows } from './directory-claim-rows.js'
 import { fetchHydratedRecordsMap, fetchSingleHydratedRecord } from './smartsuite-hydrated-fetch.js'
 
 const input = process.argv.find((arg) => arg.startsWith('--input='))?.slice(8)
@@ -115,11 +115,39 @@ async function countExistingMappings(client, legacyIds) {
   return legacyIds.filter((id) => known.has(id)).length
 }
 
-function logCounts({ total, skippedUnpublished, skippedNoValidEmail, claimable, alreadyExisting, wouldInsert }) {
+/** SmartSuite ids already attached to an owned managed listing must never be re-imported as claims. */
+async function loadOwnedLegacyIds(client, legacyIds) {
+  const owned = new Set()
+  if (!legacyIds.length) return owned
+  for (let i = 0; i < legacyIds.length; i += 200) {
+    const chunk = legacyIds.slice(i, i + 200)
+    const { data, error } = await client
+      .from('directory_managed_listings')
+      .select('legacy_id,owner_id')
+      .in('legacy_id', chunk)
+      .not('owner_id', 'is', null)
+    if (error) throw new Error(`Owned legacy lookup failed: ${error.message}`)
+    for (const row of data ?? []) {
+      if (row.legacy_id) owned.add(String(row.legacy_id))
+    }
+  }
+  return owned
+}
+
+function logCounts({
+  total,
+  skippedUnpublished,
+  skippedNoValidEmail,
+  claimable,
+  skippedAlreadyOwned,
+  alreadyExisting,
+  wouldInsert,
+}) {
   console.log(`Total records: ${total}`)
   console.log(`Skipped unpublished: ${skippedUnpublished}`)
   console.log(`Skipped without a valid contact: ${skippedNoValidEmail}`)
   console.log(`Claimable: ${claimable}`)
+  console.log(`Skipped already owned managed listings: ${skippedAlreadyOwned}`)
   console.log(`Already existing in directory_legacy_claims: ${alreadyExisting}`)
   console.log(`Would newly insert: ${wouldInsert}`)
   console.log('Contact values are not logged.')
@@ -127,22 +155,29 @@ function logCounts({ total, skippedUnpublished, skippedNoValidEmail, claimable, 
 
 const logos = new Set(JSON.parse(await readFile('src/utils/directory-logo-files.json', 'utf8')))
 const records = await loadRecords()
-const rows = buildClaimRows(records, logos)
+const claimableRows = buildClaimRows(records, logos)
 const counts = countClaimRowStatuses(records)
-if (counts.claimable !== rows.length) {
+if (counts.claimable !== claimableRows.length) {
   throw new Error('Claim row count does not match status summary')
 }
 
 const client = requireSupabaseClient()
+const ownedLegacyIds = await loadOwnedLegacyIds(
+  client,
+  claimableRows.map((row) => row.legacy_id),
+)
+const rows = excludeOwnedLegacyClaimRows(claimableRows, ownedLegacyIds)
+const skippedAlreadyOwned = claimableRows.length - rows.length
 const alreadyExisting = await countExistingMappings(
   client,
   rows.map((row) => row.legacy_id),
 )
 const wouldInsert = rows.length - alreadyExisting
-logCounts({ ...counts, alreadyExisting, wouldInsert })
+logCounts({ ...counts, skippedAlreadyOwned, alreadyExisting, wouldInsert })
 
 if (apply) {
   // Never overwrite a previously trusted contact with a later, potentially changed export.
+  // Also never insert claims for SmartSuite ids already owned in directory_managed_listings.
   const { error } = await client
     .from('directory_legacy_claims')
     .upsert(rows, { onConflict: 'legacy_id', ignoreDuplicates: true })

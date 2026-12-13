@@ -108,19 +108,22 @@ function createMock() {
         if (payload.image) assert.ok(db.logos.has(payload.image.replace('storage://', '')), 'logo uploaded before save')
         const id = '30000000-0000-4000-8000-' + String(++seq).padStart(12, '0')
         const now = new Date().toISOString()
-        db.listings.push({ 
-          id, 
-          owner_id: OWNER, 
-          legacy_id: null, 
-          draft: payload, 
-          published: null, 
-          status: 'pending', 
-          review_notes: '', 
-          version: 1, 
-          created_at: now, 
+        assert.ok(payload.image.startsWith('storage://'), 'logo required on submit')
+        db.listings.push({
+          id,
+          owner_id: OWNER,
+          legacy_id: null,
+          draft: payload,
+          published: null,
+          status: 'pending',
+          review_notes: '',
+          version: 1,
+          created_at: now,
           updated_at: now,
           contact_first_name: args.p_contact_first_name || '',
           contact_last_name: args.p_contact_last_name || '',
+          newsletter_opt_in: Boolean(args.p_newsletter_opt_in),
+          boost_plan: args.p_boost_plan || 'free',
         })
         return send(200, JSON.stringify(id))
       }
@@ -218,22 +221,25 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   await s('2-details')
   await page.click('#wizard-next')
   assert.equal(await stepLabel(page), 'Step 3 of 5')
-  assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Skip for now')
+  assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Next')
 
-  // Step 3 logo (desktop uploads a PNG that the browser converts to WebP; mobile skips)
-  if (!mobile && logoPath) {
-    await page.setInputFiles('#logo', logoPath)
-    await page.waitForSelector('#logo-image:not(.hidden)')
+  // Step 3 logo is required — Next without a logo shows an inline error.
+  await page.click('#wizard-next')
+  assert.equal((await page.locator('#logo-error').textContent()).trim(), 'Upload a logo to continue.')
+  assert.ok(logoPath, 'logo fixture required now that Step 3 logo upload is mandatory')
+  await page.setInputFiles('#logo', logoPath)
+  await page.waitForSelector('#logo-image:not(.hidden)')
+  {
     const src = await page.locator('#logo-image').getAttribute('src')
     assert.ok(src.startsWith('data:image/webp'), 'logo converted to WebP')
-    assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Next')
   }
+  assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Next')
   await s('3-logo')
 
   // Refresh keeps the step, fields and logo
   await page.reload({ waitUntil: 'networkidle' })
   assert.equal(await stepLabel(page), 'Step 3 of 5', 'step kept after refresh')
-  if (!mobile && logoPath) assert.equal(await visible(page, '#logo-image'), true, 'logo kept after refresh')
+  assert.equal(await visible(page, '#logo-image'), true, 'logo kept after refresh')
   // Back keeps the values
   await page.click('#wizard-back')
   assert.equal(await stepLabel(page), 'Step 2 of 5')
@@ -296,12 +302,13 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   assert.equal(saved.draft.website, mobile ? 'https://summit.example/' : 'https://harbor-desk.example')
   assert.equal(saved.contact_first_name, 'Alex')
   assert.equal(saved.contact_last_name, 'Johnson')
-  if (!mobile && logoPath) {
-    assert.match(saved.draft.image, /^storage:\/\/[a-f0-9-]+\/[a-f0-9-]+\.webp$/)
+  assert.match(saved.draft.image, /^storage:\/\/[a-f0-9-]+\/[a-f0-9-]+\.webp$/)
+  {
     const bytes = db.logos.get(saved.draft.image.slice(10))
     assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF')
     assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP')
-  } else assert.equal(saved.draft.image, '')
+  }
+  assert.equal(saved.boost_plan || 'free', boost || 'free')
 
   // Admin queue shows it as a new listing; approve publishes it
   db.admin = true
@@ -372,7 +379,7 @@ try {
   await pg.evaluate(() =>
     localStorage.setItem(
       'nomad-directory-add-v1',
-      JSON.stringify({ values: { title: 'Signed In Studio', category: 'Coworking', website: 'https://studio.example', description: 'Quiet studio desks for remote workers in the old town.', location: '', special_offer: '', boost: 'free', email: '', contact_first_name: 'Jordan', contact_last_name: 'Smith' }, step: 4, logo: '', sentTo: '' }),
+      JSON.stringify({ values: { title: 'Signed In Studio', category: 'Coworking', website: 'https://studio.example', description: 'Quiet studio desks for remote workers in the old town.', location: '', special_offer: '', boost: 'free', email: '', contact_first_name: 'Jordan', contact_last_name: 'Smith' }, step: 4, logo: 'data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAAAQBACdASpAAEAAPm02mEkkIyKhIggAgA2JaQB2APwAACBupqAK8QtyAAD+74kH//3T17T17T1/MH//8Q1OOPpYAAAAAA==', sentTo: '' }),
     ),
   )
   await pg.reload({ waitUntil: 'networkidle' })

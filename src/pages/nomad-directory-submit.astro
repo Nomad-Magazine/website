@@ -5,5 +5,5 @@ const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
   data: { user },
 } = await client.auth.getUser()
-return Astro.redirect(user ? '/console/directory-submission/?new=1' : '/nomad-directory-edit/?new=1')
+return Astro.redirect(user ? '/nomad-directory-add/' : '/nomad-directory-edit/?new=1')
 ---

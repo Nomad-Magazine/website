@@ -12,7 +12,7 @@ const { data: isAdmin } = await supabase.rpc('directory_is_admin')
 const nav = isAdmin
   ? [
       { href: '/console/', label: 'My listings', id: 'dashboard' },
-      { href: '/console/directory-submission/?new=1', label: 'Add a listing', id: 'directory' },
+      { href: '/nomad-directory-add/', label: 'Add a listing', id: 'directory' },
       { href: '/console/updates/', label: 'Updates', id: 'updates' },
       { href: '/console/affiliates/', label: 'Affiliate programmes', id: 'affiliates' },
       { href: '/console/badges/', label: 'Your badges', id: 'badges' },

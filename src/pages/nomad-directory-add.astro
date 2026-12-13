@@ -145,7 +145,7 @@ const boostBenefits = [
           <section data-step="logo" class="space-y-5" hidden>
             <div>
               <h2 class="text-2xl font-bold text-gray-900">Add your logo</h2>
-              <p class="text-gray-600 text-sm mt-1">A square logo looks best. PNG, JPG or WebP; we convert it for you.</p>
+              <p class="text-gray-600 text-sm mt-1">Required. A square logo looks best. PNG, JPG or WebP; we convert it for you.</p>
             </div>
             <div class="flex items-center gap-5">
               <div id="logo-preview" class="w-24 h-24 rounded-2xl bg-gray-100 border-2 border-gray-300 flex items-center justify-center overflow-hidden shrink-0">
@@ -154,11 +154,11 @@ const boostBenefits = [
               </div>
               <div class="space-y-2">
                 <label for="logo" class={secondaryButton + ' cursor-pointer'}>Choose a logo</label>
-                <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-describedby="logo-hint logo-error" />
+                <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-describedby="logo-hint logo-error" required />
                 <button type="button" id="logo-remove" class="hidden block text-sm text-gray-600 underline hover:text-gray-900">Remove logo</button>
               </div>
             </div>
-            <p id="logo-hint" class={hintClass}>Optional. Without a logo we show the first letter of your business name.</p>
+            <p id="logo-hint" class={hintClass}>Upload a logo to continue. Without one your listing cannot be submitted.</p>
             <p id="logo-error" class:list={[errorClass, 'hidden']} role="alert"></p>
           </section>
 
@@ -503,7 +503,6 @@ const boostBenefits = [
     const step = ADD_LISTING_STEPS[state.step].id
     if (step === 'boost') nextButton.textContent = state.values.boost === 'free' ? 'Continue with free listing' : 'Continue'
     else if (step === 'verify') nextButton.textContent = signedInEmail ? 'Submit for review' : 'Send verification link'
-    else if (step === 'logo') nextButton.textContent = state.logo ? 'Next' : 'Skip for now'
     else nextButton.textContent = 'Next'
   }
 
@@ -547,7 +546,15 @@ const boostBenefits = [
   }
 
   function stepFields(step: AddListingStepId) {
-    return step === 'business' ? ['title', 'category', 'website'] : step === 'about' ? ['description', 'location', 'special_offer'] : step === 'verify' ? ['email', 'contact_first_name', 'contact_last_name'] : []
+    return step === 'business'
+      ? ['title', 'category', 'website']
+      : step === 'about'
+        ? ['description', 'location', 'special_offer']
+        : step === 'logo'
+          ? ['logo']
+          : step === 'verify'
+            ? ['email', 'contact_first_name', 'contact_last_name']
+            : []
   }
 
   async function postForm(body: FormData) {
@@ -565,7 +572,7 @@ const boostBenefits = [
   }
 
   async function submitListing() {
-    const errors = validateAddListing(state.values, categories)
+    const errors = validateAddListing(state.values, categories, undefined, { hasLogo: Boolean(state.logo) })
     const firstInvalid = ADD_LISTING_STEPS.findIndex((step) => stepFields(step.id).some((name) => errors[name as keyof AddListingErrors]))
     if (firstInvalid >= 0) {
       state.step = firstInvalid
@@ -634,7 +641,7 @@ const boostBenefits = [
           reader.readAsDataURL(file)
         })
       }
-      throw new Error("Your browser can't convert this image. Upload a WebP logo, or skip this step.")
+      throw new Error("Your browser can't convert this image. Upload a WebP logo instead.")
     } catch (err) {
       if (err instanceof Error && /WebP|PNG|large/.test(err.message)) throw err
       throw new Error('Could not read that image. Try a PNG, JPG or WebP file.')
@@ -711,7 +718,7 @@ const boostBenefits = [
     readForm()
     showAlert('')
     const current = ADD_LISTING_STEPS[state.step].id
-    const errors = validateAddListing(state.values, categories, current)
+    const errors = validateAddListing(state.values, categories, current, { hasLogo: Boolean(state.logo) })
     if (!showErrors(errors, stepFields(current))) return
     if (current === 'verify' && signedInEmail) {
       save()
