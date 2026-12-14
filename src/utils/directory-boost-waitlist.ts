@@ -34,9 +34,46 @@ export function shouldRecordBoostWaitlistOnCheckoutSoldOut(waitlistOptIn: boolea
   return waitlistOptIn === true
 }
 
-/** When sold-out clears and the wizard was forced to free, restore monthly as the default. */
-export function boostPlanAfterSoldOutClears(current: AddListingBoost): AddListingBoost {
+export type BoostAvailabilityPlanOpts = {
+  /** True only when the sold-out banner was showing before this availability result. */
+  previouslySoldOut: boolean
+  /** True when the user chose free via skip / free radio — never override that. */
+  explicitFreeChoice: boolean
+}
+
+/**
+ * When availability resolves as available, restore monthly only on a sold-out → available
+ * transition where free was forced by the banner. Never override an explicit free choice,
+ * and never change plan when availability was never sold-out (late resolve after skip).
+ */
+export function boostPlanAfterSoldOutClears(
+  current: AddListingBoost,
+  opts: BoostAvailabilityPlanOpts,
+): AddListingBoost {
+  if (!opts.previouslySoldOut || opts.explicitFreeChoice) return current
   return current === 'free' ? 'monthly' : current
+}
+
+/** Pure reducer for Boost plan after an availability response (testable wizard state). */
+export function applyBoostAvailabilityToPlan(
+  state: { boost: AddListingBoost; previouslySoldOut: boolean; explicitFreeChoice: boolean },
+  soldOut: boolean,
+): { boost: AddListingBoost; previouslySoldOut: boolean; explicitFreeChoice: boolean } {
+  if (soldOut) {
+    return {
+      boost: 'free',
+      previouslySoldOut: true,
+      explicitFreeChoice: state.explicitFreeChoice,
+    }
+  }
+  return {
+    boost: boostPlanAfterSoldOutClears(state.boost, {
+      previouslySoldOut: state.previouslySoldOut,
+      explicitFreeChoice: state.explicitFreeChoice,
+    }),
+    previouslySoldOut: false,
+    explicitFreeChoice: state.explicitFreeChoice,
+  }
 }
 
 export function isBoostWaitlistPlan(value: unknown): value is BoostWaitlistPlan {

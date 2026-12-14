@@ -668,7 +668,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   function boostContinueLabel() {
     return state.values.boost === 'monthly' || state.values.boost === 'yearly'
       ? 'Continue to secure payment'
-      : 'Continue'
+      : 'Continue with free listing'
   }
 
   function isPaidBoost() {
@@ -840,6 +840,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   }
 
   let waitlistPreferredPlan: 'monthly' | 'yearly' = 'monthly'
+  /** Sold-out banner was showing; used so late "available" only restores monthly after a real sold-out → available flip. */
+  let boostBannerWasSoldOut = false
+  /** User chose free via skip (or free radio); never let availability flip that back to monthly. */
+  let explicitFreeChoice = state.values.boost === 'free'
 
   async function recordBoostWaitlist(listingId: string, plan: 'monthly' | 'yearly') {
     try {
@@ -862,9 +866,11 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       const response = await fetch('/api/directory-boost-availability/', { credentials: 'same-origin' })
       const data = (await response.json().catch(() => ({}))) as { sold_out?: boolean }
       const soldOut = Boolean(data.sold_out)
+      const previouslySoldOut = boostBannerWasSoldOut
       banner.classList.toggle('hidden', !soldOut)
       if (plans) plans.classList.toggle('hidden', soldOut)
       if (soldOut) {
+        boostBannerWasSoldOut = true
         if (state.values.boost === 'monthly' || state.values.boost === 'yearly') {
           waitlistPreferredPlan = state.values.boost
         }
@@ -873,9 +879,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         if (free) free.checked = true
         save()
       } else {
+        boostBannerWasSoldOut = false
         const optIn = byId<HTMLInputElement>('boost-waitlist-opt-in')
         if (optIn) optIn.checked = false
-        const restored = boostPlanAfterSoldOutClears(state.values.boost)
+        const restored = boostPlanAfterSoldOutClears(state.values.boost, {
+          previouslySoldOut,
+          explicitFreeChoice,
+        })
         if (restored !== state.values.boost) {
           state.values.boost = restored
           const monthly = form.querySelector<HTMLInputElement>('input[name="boost"][value="monthly"]')
@@ -883,9 +893,12 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           save()
         }
       }
+      updateNextLabel()
+      updatePaidHints()
     } catch {
       banner.classList.add('hidden')
       if (plans) plans.classList.remove('hidden')
+      updateNextLabel()
     }
   }
 
@@ -1257,6 +1270,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   form.addEventListener('change', (event) => {
     const previousBoost = state.values.boost
     readForm()
+    if (state.values.boost === 'free') explicitFreeChoice = true
+    else if (state.values.boost === 'monthly' || state.values.boost === 'yearly') explicitFreeChoice = false
     save()
     updateNextLabel()
     updatePaidHints()
@@ -1269,6 +1284,12 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   backButton.addEventListener('click', () => {
     if (state.step === 0) return
     readForm()
+    // Keep an explicit free selection when returning to Boost (do not let readForm drop it).
+    if (explicitFreeChoice) {
+      state.values.boost = 'free'
+      const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
+      if (free) free.checked = true
+    }
     state.step -= 1
     save()
     showAlert('')
@@ -1283,8 +1304,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
     if (free) free.checked = true
     state.values.boost = 'free'
+    explicitFreeChoice = true
     trackDirectoryAddBoostSelected('free')
     readForm()
+    state.values.boost = 'free'
     trackDirectoryAddStepComplete('boost', state.step + 1)
     state.step += 1
     save()
