@@ -16,6 +16,11 @@ import type Stripe from 'stripe'
 
 export const SPONSORSHIP_PRODUCT_TYPE = 'directory_sponsorship'
 
+export function isListingPublicId(value: string): boolean {
+  const trimmed = value.trim()
+  return trimmed.length > 0 && trimmed.length <= 100 && /^[a-zA-Z0-9_-]+$/.test(trimmed)
+}
+
 export function isDirectorySponsorshipMetadata(metadata: Stripe.Metadata | null | undefined): boolean {
   return metadata?.product_type === SPONSORSHIP_PRODUCT_TYPE
 }

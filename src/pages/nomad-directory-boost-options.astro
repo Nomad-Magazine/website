@@ -3,188 +3,381 @@ export const prerender = true;
 
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
-import MaterialSymbolsArrowOutward from '~icons/material-symbols/arrow-outward'
-import SponsoredHighlightOffer from '~/components/SponsoredHighlightOffer.astro'
+
+const submitListingUrl = 'https://form.smartsuite.com/s4tmc086/8sFlvrVlDC'
+
+const oneTimeOffers = [
+  {
+    title: 'Newsletter mention',
+    description: 'A dedicated mention of your brand in our newsletter',
+    price: '€75',
+    href: 'https://pay.nomad-magazine.com/b/9B64gz9UpbPR74qaK58bS0N',
+    buyLabel: 'Buy newsletter mention',
+  },
+  {
+    title: 'Sponsored article',
+    descriptionHtml: true,
+    price: '€150',
+    href: 'https://pay.nomad-magazine.com/b/14A14nc2xcTV88u9G18bS0M',
+    buyLabel: 'Buy sponsored article',
+  },
+  {
+    title: 'Article + newsletter bundle',
+    description: 'Sponsored article and newsletter mention in one purchase',
+    price: '€195',
+    href: 'https://pay.nomad-magazine.com/b/cNi5kD7Mh3jl2Oaf0l8bS0O',
+    buyLabel: 'Buy bundle',
+  },
+]
+
+const faqs = [
+  {
+    q: 'When does sponsorship start?',
+    a: 'Usually within a minute after Stripe confirms your subscription payment. Your listing shows as SPONSORED in the Spotlight row once active.',
+  },
+  {
+    q: 'How is Boost different from Featured or NEW?',
+    a: 'SPONSORED listings are paid placements labelled clearly for readers. They can appear in priority Spotlight slots (up to two per row). Featured and NEW slots are editorial rotation based on recency, not payment.',
+  },
+  {
+    q: 'Do I need a directory listing first?',
+    a: `Yes. Your listing must be live and approved in the Nomad Directory before you can boost it. If you are not listed yet, submit your project first.`,
+    link: submitListingUrl,
+    linkLabel: 'Submit to the directory',
+  },
+  {
+    q: 'Can I cancel anytime?',
+    a: 'Yes. Cancel in Stripe billing when you want. Sponsorship stays active through the end of the paid period, then drops from sponsored Spotlight slots.',
+  },
+]
 
 const seo: SEOProps = {
-  title: 'Boost Your Listing - Nomad Directory Upgrades',
-  description: 'Upgrade your Nomad Directory listing to reach our engaged community of digital nomads across multiple channels.',
+  title: 'Boost Your Listing - Nomad Directory Sponsorship',
+  description: 'Sponsor your Nomad Directory listing for €19/month or €190/year. SPONSORED label and priority Spotlight placement on the directory and homepage.',
   image: `${Astro.site}images/edition-003-cover_holded_front_face.webp`,
-  keywords: 'nomad directory upgrade, digital nomad listing boost, nomad marketing',
+  keywords: 'nomad directory boost, sponsored listing, digital nomad marketing',
   ogType: 'website',
   ldJSON: {
     '@context': 'https://schema.org',
     '@type': 'Service',
-    name: 'Boost Your Listing - Nomad Directory Upgrades',
-    description: 'Upgrade your Nomad Directory listing to reach our engaged community of digital nomads across multiple channels.',
+    name: 'Boost Your Listing - Nomad Directory Sponsorship',
+    description: 'Sponsor your Nomad Directory listing for priority Spotlight visibility.',
     url: 'https://nomad-magazine.com/nomad-directory-boost-options/',
     provider: {
       '@type': 'Organization',
       name: 'Nomad Magazine',
-      url: 'https://nomad-magazine.com/'
-    }
+      url: 'https://nomad-magazine.com/',
+    },
   },
 }
 ---
 
 <Layout seo={seo}>
-  <!-- Upgrade Transition -->
-  <div class="bg-hoverw text-white py-20">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <div class="text-center">
-        <h1 class="text-5xl font-bold text-white mb-6 leading-tight md:text-6xl lg:text-7xl">
-          Boost Your <span class="text-yellow-400">Visibility</span>
-        </h1>
-        <p class="text-xl text-gray-300 max-w-3xl mx-auto mb-8">
-          Reach our engaged community of digital nomads across multiple channels and grow your business with targeted exposure.
-        </p>
-      </div>
+  <main id="main-content" class="bg-gray-950 text-gray-200 min-h-screen">
+    <div class="mx-auto max-w-2xl px-6 py-16 md:py-20 text-center">
+      <h1 class="text-4xl font-bold text-white md:text-5xl tracking-tight">Boost your listing</h1>
+      <p class="mt-4 text-lg text-gray-400">
+        Get a clear <span class="text-white">SPONSORED</span> label and priority placement in the directory Spotlight row and on the homepage directory strip.
+      </p>
     </div>
-  </div>
 
-  <!-- Quick Actions -->
-  <div class="bg-gray-900 py-8 border-b border-gray-800">
-    <div class="mx-auto max-w-4xl px-6 space-y-4">
-      <!-- Push Up Listing -->
-      <div class="bg-gray-800/50 rounded-lg p-6 border border-gray-700/50">
-        <div class="flex items-center justify-between gap-6 flex-wrap">
-          <div class="flex-1 min-w-[250px]">
-            <h3 class="text-lg font-semibold text-gray-200 mb-2">Push Up Your Listing</h3>
-            <p class="text-sm text-gray-400">Republish your listing to appear as new again on top of the directory</p>
+  <p id="boost-notice-success" role="status" hidden class="mx-auto max-w-2xl px-6 mb-6 text-center text-sm text-gray-300">
+    Payment received. Your sponsorship activates after Stripe confirms the subscription (usually within a minute).
+  </p>
+  <p id="boost-notice-canceled" role="status" hidden class="mx-auto max-w-2xl px-6 mb-6 text-center text-sm text-gray-400">
+    Checkout canceled. No charge was made.
+  </p>
+
+    <section id="boost-checkout" class="mx-auto max-w-2xl px-6 pb-12" aria-label="Boost checkout">
+      <div class="bg-gray-800/50 rounded-lg border border-gray-700/50 p-6 md:p-8 text-center">
+        <p class="text-sm text-gray-400 mb-2">Sponsored listing</p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-8 mb-6">
+          <div>
+            <p class="text-4xl font-bold text-yellow-400" id="boost-price-monthly" data-active="true">€19<span class="text-lg text-gray-400 font-medium">/month</span></p>
           </div>
-          <div class="flex items-center gap-4">
-            <div class="text-right">
-              <div class="text-2xl font-bold text-gray-200">€10</div>
-              <div class="text-xs text-gray-500">one-time</div>
-            </div>
-            <a
-              href="https://pay.nomad-magazine.com/b/00w9AT9Up1bd0G219v8bS0B"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-block bg-gray-700 text-gray-200 px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-600 transition-colors whitespace-nowrap"
-            >
-              Push Up
-            </a>
+          <div class="hidden sm:block text-gray-600">or</div>
+          <div>
+            <p class="text-4xl font-bold text-gray-500" id="boost-price-yearly" data-active="false">€190<span class="text-lg font-medium">/year</span></p>
+            <p class="text-xs text-gray-500 mt-1">2 months free</p>
           </div>
         </div>
-      </div>
 
-      <!-- Prioritise Announcement -->
-      <div class="bg-gray-800/50 rounded-lg p-6 border border-gray-700/50">
-        <div class="flex items-center justify-between gap-6 flex-wrap">
-          <div class="flex-1 min-w-[250px]">
-            <h3 class="text-lg font-semibold text-gray-200 mb-2">Prioritise Announcement</h3>
-            <p class="text-sm text-gray-400">Get your listing announcement prioritised and featured to reach more nomads</p>
-          </div>
-          <div class="flex items-center gap-4">
-            <div class="text-right">
-              <div class="text-2xl font-bold text-gray-200">€25</div>
-              <div class="text-xs text-gray-500">one-time</div>
-            </div>
-            <a
-              href="https://pay.nomad-magazine.com/b/bJefZhd6B9HJ74q7xT8bS0D"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-block bg-gray-700 text-gray-200 px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-600 transition-colors whitespace-nowrap"
-            >
-              Prioritise
-            </a>
-          </div>
+        <div class="flex justify-center gap-2 mb-8" role="group" aria-label="Billing period">
+          <button type="button" class="boost-plan-option rounded-lg border border-gray-600 px-4 py-2 text-sm font-medium text-white bg-gray-700" data-plan="monthly" aria-pressed="true">
+            Monthly
+          </button>
+          <button type="button" class="boost-plan-option rounded-lg border border-gray-600 px-4 py-2 text-sm font-medium text-gray-300 hover:text-white" data-plan="yearly" aria-pressed="false">
+            Yearly
+          </button>
         </div>
-      </div>
-    </div>
-  </div>
 
-  <!-- Need More? -->
-  <section class="py-20 bg-gray-950">
-    <div class="mx-auto max-w-6xl px-6">
-      <div class="text-center mb-16">
-        <h2 class="text-4xl md:text-5xl font-bold mb-8 text-white">Want to go further together?</h2>
-        <p class="text-2xl text-gray-300">
-          We have some amazing extra options if you'd like more visibility and support
+        <label for="boost-listing-search" class="block text-left text-sm font-medium text-gray-300 mb-2">
+          Find your live directory listing
+        </label>
+        <input
+          id="boost-listing-search"
+          type="search"
+          name="q"
+          autocomplete="off"
+          placeholder="Search by company name…"
+          class="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-white placeholder:text-gray-500 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none"
+          aria-describedby="boost-listing-hint"
+        />
+        <p id="boost-listing-hint" class="mt-2 text-left text-xs text-gray-500">
+          Only approved, live listings appear. We never show private contact details.
         </p>
-      </div>
 
-      <div class="grid md:grid-cols-2 gap-8 mb-12">
-        <SponsoredHighlightOffer variant="promo-card" promoStyle="boost" />
+        <div
+          id="boost-listing-results"
+          class="mt-3 max-h-48 overflow-y-auto rounded-lg border border-gray-700/50 bg-gray-900/80 text-left hidden"
+          role="listbox"
+          aria-label="Listing search results"
+        />
 
-        <!-- Print + Digital -->
-        <div class="bg-linear-to-br from-indigo-500/20 to-purple-500/20 rounded-2xl p-8 border border-indigo-500/30 text-center relative h-full flex flex-col">
-          <div class="absolute -top-3 -right-3 bg-yellow-400 text-black px-3 py-1 rounded-full text-sm font-bold">
-            BEST VALUE
-          </div>
-          <div class="text-4xl mb-4">📰</div>
-          <h3 class="text-2xl font-bold mb-4 text-white">Digital + Print</h3>
-          <div class="text-4xl font-bold text-indigo-400 mb-6">€350+</div>
-          <p class="text-gray-300 mb-8">
-            Full digital package plus brand placement in our next magazine edition
-          </p>
-          
-          <div class="space-y-3 mb-8 text-left grow">
-            <div class="flex items-center">
-              <MaterialSymbolsCheck class="mr-3 h-5 w-5 shrink-0 text-indigo-400" />
-              <span class="text-gray-300">Brand placement in next magazine edition (print + digital)</span>
-            </div>
-            <div class="flex items-center">
-              <MaterialSymbolsCheck class="mr-3 h-5 w-5 shrink-0 text-indigo-400" />
-              <span class="text-gray-300">Reach thousands of nomads globally</span>
-            </div>
-            <div class="flex items-center">
-              <MaterialSymbolsCheck class="mr-3 h-5 w-5 shrink-0 text-indigo-400" />
-              <span class="text-gray-300">Print + digital distribution</span>
-            </div>
-          </div>
-          
-          <a
-            href="/brand-placement-next-edition-847291/"
-            class="w-full inline-block bg-indigo-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-indigo-400 transition hover:scale-105 mt-auto"
-          >
-            Get Digital + Print
-          </a>
-        </div>
-      </div>
+        <p id="boost-selected-label" class="mt-4 text-sm text-gray-400 hidden" aria-live="polite" />
 
-      <!-- Physical Places -->
-      <div class="bg-linear-to-br from-orange-500/20 to-red-500/20 rounded-2xl p-8 border border-orange-500/30 text-center">
-        <div class="text-5xl mb-6">🏢</div>
-        <h3 class="text-3xl font-bold mb-4 text-white">Physical Places</h3>
-        <p class="text-xl text-gray-300 mb-8">
-          Order magazines for your Airbnb, coliving, coworking, hostel etc. and we'll make sure to support you back in return! 🏠
-        </p>
-        <a
-          href="/coworking-coliving-shipments/"
-          class="inline-flex items-center gap-2 bg-orange-500 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-orange-400 transition"
+        <button
+          type="button"
+          id="boost-checkout-submit"
+          class="mt-8 w-full rounded-lg bg-yellow-400 px-6 py-3 text-base font-bold text-black hover:bg-yellow-300 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled
         >
-          Order Magazines
-          <MaterialSymbolsArrowOutward class="h-5 w-5" />
-        </a>
+          Continue to checkout
+        </button>
       </div>
+    </section>
 
-      <!-- Trust Builder -->
-      <div class="mt-16 text-center">
-        <p class="text-gray-300 max-w-2xl mx-auto">
-          While our community is growing, it's highly engaged and consists of quality digital nomads, remote workers, and location-independent entrepreneurs actively looking for tools and services.
-        </p>
-      </div>
-    </div>
-  </section>
+    <section class="mx-auto max-w-2xl px-6 pb-14" aria-labelledby="boost-benefits-heading">
+      <h2 id="boost-benefits-heading" class="text-xl font-semibold text-white mb-4">What you get</h2>
+      <ul class="space-y-3 text-gray-300">
+        <li class="flex items-start gap-3">
+          <MaterialSymbolsCheck class="mt-0.5 h-5 w-5 shrink-0 text-yellow-400" aria-hidden="true" />
+          <span>A clear <strong class="text-white font-medium">SPONSORED</strong> label on your listing card (EU ad transparency).</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <MaterialSymbolsCheck class="mt-0.5 h-5 w-5 shrink-0 text-yellow-400" aria-hidden="true" />
+          <span>Priority placement in the directory <strong class="text-white font-medium">Spotlight</strong> row — up to two sponsored slots per row when your listing is eligible (website screenshot on file).</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <MaterialSymbolsCheck class="mt-0.5 h-5 w-5 shrink-0 text-yellow-400" aria-hidden="true" />
+          <span>Inclusion in the homepage directory strip when sponsored listings are shown there.</span>
+        </li>
+        <li class="flex items-start gap-3">
+          <MaterialSymbolsCheck class="mt-0.5 h-5 w-5 shrink-0 text-yellow-400" aria-hidden="true" />
+          <span>No lock-in — cancel anytime in Stripe; sponsorship remains active until the end of the current billing period.</span>
+        </li>
+      </ul>
+    </section>
 
-  <!-- Back to Directory -->
-  <div class="bg-white py-20">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <div class="text-center">
-        <div class="bg-gray-50 rounded-lg p-8 max-w-2xl mx-auto">
-          <h3 class="text-2xl font-bold text-gray-900 mb-4">Questions about upgrades?</h3>
-          <p class="text-gray-600 mb-6">Contact us and we'll help you choose the best option for your needs.</p>
-          <a 
-            href="mailto:lera@nomadgossip.com" 
-            class="inline-flex items-center gap-2 bg-gray-200 hover:bg-gray-300 text-gray-900 font-bold px-6 py-3 rounded transition-colors duration-200"
-          >
-            Contact Us
-            <MaterialSymbolsArrowOutward width="18" height="18" />
-          </a>
-        </div>
+    <section class="mx-auto max-w-2xl px-6 pb-16 border-t border-gray-800 pt-12" aria-labelledby="boost-faq-heading">
+      <h2 id="boost-faq-heading" class="text-xl font-semibold text-white mb-6">FAQ</h2>
+      <dl class="space-y-6">
+        {faqs.map((item) => (
+          <div>
+            <dt class="font-medium text-white">{item.q}</dt>
+            <dd class="mt-2 text-sm text-gray-400 leading-relaxed">
+              {item.a}
+              {item.link && (
+                <>
+                  {' '}
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-yellow-400 underline underline-offset-2 hover:text-yellow-300"
+                    aria-label={`${item.linkLabel} (opens in new tab)`}
+                  >
+                    {item.linkLabel}
+                  </a>
+                </>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section id="pricing-sections" class="mx-auto max-w-2xl px-6 pb-20 border-t border-gray-800 pt-12" aria-labelledby="onetime-heading">
+      <h2 id="onetime-heading" class="text-xl font-semibold text-white mb-2 text-center">Other visibility options</h2>
+      <p class="text-sm text-gray-500 text-center mb-8">One-time purchases · secure Stripe checkout</p>
+      <div class="space-y-4">
+        {oneTimeOffers.map((offer) => (
+          <div class="bg-gray-800/50 rounded-lg p-6 border border-gray-700/50">
+            <div class="flex items-center justify-between gap-6 flex-wrap">
+              <div class="flex-1 min-w-[200px]">
+                <h3 class="text-lg font-semibold text-gray-100">{offer.title}</h3>
+                {offer.descriptionHtml ? (
+                  <p class="text-sm text-gray-400 mt-1">
+                    Publish a sponsored story on our blog, or{' '}
+                    <a
+                      href="https://pay.nomad-magazine.com/b/cNi5kD7Mh3jl2Oaf0l8bS0O"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-yellow-400/90 hover:text-yellow-300 underline underline-offset-2"
+                      aria-label="Buy article and newsletter bundle for €195 (opens in new tab)"
+                    >bundle with a newsletter mention for €195</a>.
+                  </p>
+                ) : (
+                  <p class="text-sm text-gray-400 mt-1">{offer.description}</p>
+                )}
+              </div>
+              <div class="flex items-center gap-4">
+                <div class="text-right">
+                  <div class="text-2xl font-bold text-yellow-400">{offer.price}</div>
+                  <div class="text-xs text-gray-500">one-time</div>
+                </div>
+                <a
+                  href={offer.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${offer.buyLabel} (opens payment page in new tab)`}
+                  class="inline-block rounded-lg border border-gray-600 bg-gray-700 px-5 py-2.5 text-sm font-medium text-gray-100 hover:bg-gray-600 transition-colors whitespace-nowrap"
+                >
+                  Buy
+                </a>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
-    </div>
-  </div>
-</Layout> 
+    </section>
+  </main>
+</Layout>
+
+<script>
+  // This page is prerendered, so the Stripe return notices must be read from the URL in the browser.
+  const returnParams = new URLSearchParams(window.location.search)
+  if (returnParams.get('success') === '1') document.getElementById('boost-notice-success')?.removeAttribute('hidden')
+  if (returnParams.get('canceled') === '1') document.getElementById('boost-notice-canceled')?.removeAttribute('hidden')
+
+  const searchInput = document.getElementById('boost-listing-search') as HTMLInputElement | null
+  const resultsEl = document.getElementById('boost-listing-results')
+  const selectedLabel = document.getElementById('boost-selected-label')
+  const submitBtn = document.getElementById('boost-checkout-submit') as HTMLButtonElement | null
+  const priceMonthly = document.getElementById('boost-price-monthly')
+  const priceYearly = document.getElementById('boost-price-yearly')
+  const planButtons = document.querySelectorAll<HTMLButtonElement>('.boost-plan-option')
+
+  let selectedListingId: string | null = null
+  let currentPlan: 'monthly' | 'yearly' = 'monthly'
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+  type SearchItem = { id: string; title: string; category: string }
+
+  function setPlan(plan: 'monthly' | 'yearly') {
+    currentPlan = plan
+    planButtons.forEach((btn) => {
+      const active = btn.dataset.plan === plan
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false')
+      btn.classList.toggle('bg-gray-700', active)
+      btn.classList.toggle('text-white', active)
+      btn.classList.toggle('text-gray-300', !active)
+    })
+    if (priceMonthly && priceYearly) {
+      const monthlyActive = plan === 'monthly'
+      priceMonthly.dataset.active = monthlyActive ? 'true' : 'false'
+      priceYearly.dataset.active = monthlyActive ? 'false' : 'true'
+      priceMonthly.classList.toggle('text-yellow-400', monthlyActive)
+      priceMonthly.classList.toggle('text-gray-500', !monthlyActive)
+      priceYearly.classList.toggle('text-yellow-400', !monthlyActive)
+      priceYearly.classList.toggle('text-gray-500', monthlyActive)
+    }
+  }
+
+  planButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const plan = btn.dataset.plan === 'yearly' ? 'yearly' : 'monthly'
+      setPlan(plan)
+    })
+  })
+
+  function updateSubmitState() {
+    if (submitBtn) submitBtn.disabled = !selectedListingId
+  }
+
+  function selectListing(item: SearchItem) {
+    selectedListingId = item.id
+    if (searchInput) searchInput.value = item.title
+    if (resultsEl) {
+      resultsEl.classList.add('hidden')
+      resultsEl.innerHTML = ''
+    }
+    if (selectedLabel) {
+      selectedLabel.textContent = `Selected: ${item.title} (${item.category})`
+      selectedLabel.classList.remove('hidden')
+    }
+    updateSubmitState()
+  }
+
+  async function runSearch(q: string) {
+    if (!resultsEl) return
+    if (q.length < 2) {
+      resultsEl.classList.add('hidden')
+      resultsEl.innerHTML = ''
+      return
+    }
+    try {
+      const response = await fetch(`/api/directory-boost-listing-search/?q=${encodeURIComponent(q)}`)
+      const data = (await response.json()) as { items?: SearchItem[]; error?: string }
+      if (!response.ok) throw new Error(data.error || 'Search failed')
+      const items = data.items ?? []
+      if (!items.length) {
+        resultsEl.innerHTML = '<p class="px-4 py-3 text-sm text-gray-500">No live listings match. Submit to the directory first.</p>'
+        resultsEl.classList.remove('hidden')
+        return
+      }
+      resultsEl.replaceChildren()
+      for (const item of items) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.setAttribute('role', 'option')
+        button.className =
+          'block w-full px-4 py-3 text-left text-sm hover:bg-gray-800 border-b border-gray-800 last:border-0'
+        const titleSpan = document.createElement('span')
+        titleSpan.className = 'text-gray-100'
+        titleSpan.textContent = item.title
+        const catSpan = document.createElement('span')
+        catSpan.className = 'text-gray-500'
+        catSpan.textContent = ` · ${item.category}`
+        button.appendChild(titleSpan)
+        button.appendChild(catSpan)
+        button.addEventListener('click', () => selectListing(item))
+        resultsEl.appendChild(button)
+      }
+      resultsEl.classList.remove('hidden')
+    } catch {
+      resultsEl.innerHTML = '<p class="px-4 py-3 text-sm text-red-300">Search temporarily unavailable.</p>'
+      resultsEl.classList.remove('hidden')
+    }
+  }
+
+  searchInput?.addEventListener('input', () => {
+    selectedListingId = null
+    if (selectedLabel) selectedLabel.classList.add('hidden')
+    updateSubmitState()
+    const q = searchInput.value.trim()
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => void runSearch(q), 250)
+  })
+
+  submitBtn?.addEventListener('click', async () => {
+    if (!selectedListingId || !submitBtn) return
+    submitBtn.disabled = true
+    const original = submitBtn.textContent
+    submitBtn.textContent = 'Opening checkout…'
+    try {
+      const response = await fetch('/api/directory-sponsorship-public-checkout/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listing_id: selectedListingId, plan: currentPlan }),
+      })
+      const data = (await response.json()) as { url?: string; error?: string }
+      if (!response.ok || !data.url) throw new Error(data.error || 'Checkout failed')
+      window.location.href = data.url
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Checkout failed')
+      submitBtn.disabled = false
+      submitBtn.textContent = original
+    }
+  })
+</script>

@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro'
-import Stripe from 'stripe'
-import { getSecret } from 'astro:env/server'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
-import { hasBlockingSponsorship, SPONSORSHIP_PRODUCT_TYPE } from '~/utils/directory-sponsorship'
+import {
+  SponsorshipCheckoutError,
+  createDirectorySponsorshipCheckoutSession,
+} from '~/utils/directory-sponsorship-checkout-shared'
 
 export const prerender = false
 
@@ -12,14 +13,11 @@ const json = (data: unknown, status = 200) =>
     headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' },
   })
 
+const UUID_RE = /^[0-9a-f-]{36}$/i
+
 export const POST: APIRoute = async ({ request, cookies, url }) => {
   if (request.headers.get('origin') !== url.origin) return json({ error: 'Invalid request origin.' }, 403)
   if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'Invalid request.' }, 400)
-
-  const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
-  const monthlyPrice = getSecret('STRIPE_PRICE_MONTHLY')
-  const yearlyPrice = getSecret('STRIPE_PRICE_YEARLY')
-  if (!stripeSecretKey || !monthlyPrice || !yearlyPrice) return json({ error: 'Sponsorship checkout is not configured yet.' }, 503)
 
   let body: { listing_id?: unknown; plan?: unknown }
   try {
@@ -30,7 +28,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const listingId = typeof body.listing_id === 'string' ? body.listing_id.trim() : ''
   const plan = body.plan === 'yearly' ? 'yearly' : body.plan === 'monthly' ? 'monthly' : null
-  if (!listingId || !/^[0-9a-f-]{36}$/i.test(listingId) || !plan) return json({ error: 'Choose a listing and billing period.' }, 400)
+  if (!listingId || !UUID_RE.test(listingId) || !plan) return json({ error: 'Choose a listing and billing period.' }, 400)
 
   const supabase = createSupabaseServerClient(request, cookies)
   const {
@@ -46,15 +44,6 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   if (listingError || !listing || listing.owner_id !== user.id) return json({ error: 'Listing unavailable.' }, 403)
   if (!listing.published || listing.status !== 'approved') return json({ error: 'Only published listings can be sponsored.' }, 400)
 
-  const { data: existingSponsorship } = await supabase
-    .from('directory_sponsorships')
-    .select('status, current_period_end')
-    .eq('listing_id', listingId)
-    .maybeSingle()
-  if (hasBlockingSponsorship(existingSponsorship)) {
-    return json({ error: 'This listing already has an active sponsorship subscription.' }, 409)
-  }
-
   const { data: priorBilling } = await supabase
     .from('directory_sponsorships')
     .select('stripe_customer_id')
@@ -64,37 +53,20 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     .limit(1)
     .maybeSingle()
 
-  const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
-  const priceId = plan === 'yearly' ? yearlyPrice : monthlyPrice
-  const site = url.origin
-
-  const session = await stripe.checkout.sessions.create({
-    mode: 'subscription',
-    line_items: [{ price: priceId, quantity: 1 }],
-    success_url: `${site}/console/boost/?success=1`,
-    cancel_url: `${site}/console/boost/?canceled=1`,
-    client_reference_id: listingId,
-    ...(priorBilling?.stripe_customer_id
-      ? { customer: priorBilling.stripe_customer_id }
-      : user.email
-        ? { customer_email: user.email }
-        : {}),
-    metadata: {
-      product_type: SPONSORSHIP_PRODUCT_TYPE,
-      listing_id: listingId,
-      user_id: user.id,
+  try {
+    const checkoutUrl = await createDirectorySponsorshipCheckoutSession({
+      listingUuid: listing.id,
+      ownerUserId: user.id,
       plan,
-    },
-    subscription_data: {
-      metadata: {
-        product_type: SPONSORSHIP_PRODUCT_TYPE,
-        listing_id: listingId,
-        user_id: user.id,
-        plan,
-      },
-    },
-  })
-
-  if (!session.url) return json({ error: 'Checkout could not be started.' }, 503)
-  return json({ url: session.url })
+      siteOrigin: url.origin,
+      successUrl: `${url.origin}/console/boost/?success=1`,
+      cancelUrl: `${url.origin}/console/boost/?canceled=1`,
+      customerEmail: user.email,
+      stripeCustomerId: priorBilling?.stripe_customer_id ?? null,
+    })
+    return json({ url: checkoutUrl })
+  } catch (error) {
+    if (error instanceof SponsorshipCheckoutError) return json({ error: error.message }, error.status)
+    return json({ error: 'Checkout could not be started.' }, 503)
+  }
 }
