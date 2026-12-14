@@ -6,13 +6,16 @@ import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import {
   ADD_LISTING_BOOST_BENEFITS,
+  ADD_LISTING_BOOST_HEADING,
   ADD_LISTING_BOOST_PAY_COPY,
   ADD_LISTING_BOOST_PLANS,
   ADD_LISTING_BOOST_SCARCITY,
   ADD_LISTING_BOOST_SOLD_OUT_COPY,
+  ADD_LISTING_BOOST_SUBLINE,
   ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
   ADD_LISTING_STEPS,
 } from '~/utils/directory-add-listing'
+import { DIRECTORY_ADD_CROSS_BROWSER_COPY } from '~/utils/directory-auth'
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 import SponsoredHighlightPlacementPreviews from '~/components/SponsoredHighlightPlacementPreviews.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
@@ -176,12 +179,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
           <section data-step="boost" class="space-y-4" hidden>
             <div>
-              <h2 class="text-xl md:text-2xl font-bold text-gray-900">Boost your listing to a Sponsored spot</h2>
-              <p class="text-sm font-semibold text-amber-800 mt-1">{ADD_LISTING_BOOST_SCARCITY}</p>
+              <h2 class="text-xl md:text-2xl font-bold text-gray-900">{ADD_LISTING_BOOST_HEADING}</h2>
+              <p class="text-sm font-semibold text-amber-800 mt-1">{ADD_LISTING_BOOST_SUBLINE}</p>
+              <p class="sr-only">{ADD_LISTING_BOOST_SCARCITY}</p>
             </div>
 
             <div id="boost-sold-out" class="hidden rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950" role="status">
-              <p class="font-semibold">Sponsored spots are full</p>
+              <p class="font-semibold">Featured spots are full</p>
               <p class="text-orange-900/80 mt-0.5">{ADD_LISTING_BOOST_SOLD_OUT_COPY}</p>
               <label class="mt-3 flex items-start gap-2 cursor-pointer">
                 <input type="checkbox" id="boost-waitlist-opt-in" class="mt-1" />
@@ -200,13 +204,27 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
                 <p class="text-xs text-gray-600">{ADD_LISTING_BOOST_PAY_COPY}</p>
 
                 <label class="boost-option relative flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                  <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4 mt-1" checked />
+                  <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4 mt-1" checked />
+                  <span class="flex-1 min-w-0">
+                    <span class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
+                      {monthlyPlan.recommended && (
+                        <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
+                      )}
+                    </span>
+                    <span class="block text-xs text-gray-600 mt-0.5">{monthlyPlan.blurb}</span>
+                  </span>
+                  <span class="text-right shrink-0">
+                    <span class="block text-lg font-bold text-gray-900 tabular-nums">{monthlyPlan.priceMain}</span>
+                    <span class="block text-xs text-gray-600">{monthlyPlan.period}</span>
+                  </span>
+                </label>
+
+                <label class="boost-option flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                  <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4 mt-1" />
                   <span class="flex-1 min-w-0">
                     <span class="flex flex-wrap items-center gap-2">
                       <span class="font-semibold text-gray-900">{yearlyPlan.label}</span>
-                      {yearlyPlan.recommended && (
-                        <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
-                      )}
                       {yearlyPlan.savingsBadge && (
                         <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{yearlyPlan.savingsBadge}</span>
                       )}
@@ -219,55 +237,36 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
                     <span class="block text-xs text-gray-600">{yearlyPlan.period}</span>
                   </span>
                 </label>
-
-                <label class="boost-option flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                  <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4 mt-1" />
-                  <span class="flex-1 min-w-0">
-                    <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
-                    <span class="block text-xs text-gray-600 mt-0.5">{monthlyPlan.blurb}</span>
-                  </span>
-                  <span class="text-right shrink-0">
-                    <span class="block text-lg font-bold text-gray-900 tabular-nums">{monthlyPlan.priceMain}</span>
-                    <span class="block text-xs text-gray-600">{monthlyPlan.period}</span>
-                  </span>
-                </label>
                 <input type="radio" name="boost" value="free" class="sr-only" tabindex="-1" aria-hidden="true" />
               </fieldset>
               <button type="button" id="skip-boost" class="text-sm text-gray-600 underline hover:text-gray-900">Continue with a free listing instead</button>
             </div>
+            <!-- Mobile: CTA sits under plans (or sold-out banner) so preview/placement don't push it ~2 screens down. -->
+            <div id="boost-inline-cta" class="flex items-center gap-3 pt-1 sm:hidden">
+              <button type="button" id="boost-mobile-back" class={secondaryButton}>Back</button>
+              <button type="submit" id="boost-mobile-next" class={`${primaryButton} flex-1`}>Continue to secure payment</button>
+            </div>
 
             <div id="boost-preview-block">
               <h3 class="text-sm font-semibold text-gray-900 mb-2">Sponsored card preview</h3>
-              <div class="w-full rounded-2xl bg-neutral-900 p-3 md:p-4 border border-white/10">
-                <article
-                  id="boost-spotlight-preview"
-                  class="flex w-full max-w-xs flex-col overflow-hidden rounded-2xl border border-orange-400/40 bg-white/5 shadow-[0_0_0_1px_rgba(251,146,60,0.15)]"
-                  aria-label="Sponsored spotlight preview of your listing"
-                >
-                  <div class="relative aspect-8/5 w-full overflow-hidden bg-linear-to-br from-neutral-800 via-neutral-900 to-black">
-                    <span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full bg-orange-500/95 px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase text-white ring-1 ring-white/30">Sponsored</span>
-                    <div class="absolute inset-0 flex items-center justify-center p-6">
-                      <div class={`${directoryLogoBoxClass} h-16 w-16 rounded-xl`}>
-                        <img id="boost-spot-logo" alt="" class="hidden w-full h-full object-cover" width="64" height="64" />
-                        <span id="boost-spot-initial" class={directoryLogoInitialClass} aria-hidden="true"></span>
-                      </div>
-                    </div>
+              <article
+                id="boost-spotlight-preview"
+                class="relative w-full rounded-xl border border-orange-400/50 bg-neutral-900 p-3.5 shadow-[0_0_0_1px_rgba(251,146,60,0.12),0_8px_24px_-12px_rgba(251,146,60,0.45)]"
+                aria-label="Sponsored spotlight preview of your listing"
+              >
+                <span class="mb-2.5 inline-block whitespace-nowrap rounded-full bg-orange-500 px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase text-white">Sponsored</span>
+                <div class="flex min-w-0 items-start gap-3">
+                  <div class={`${directoryLogoBoxClass} h-12 w-12 shrink-0 rounded-lg`}>
+                    <img id="boost-spot-logo" alt="" class="hidden h-full w-full object-cover" width="48" height="48" />
+                    <span id="boost-spot-initial" class={directoryLogoInitialClass} aria-hidden="true"></span>
                   </div>
-                  <div class="flex min-h-[5.5rem] flex-1 flex-col gap-2 p-3">
-                    <div class="flex items-start gap-2">
-                      <div class={`${directoryLogoBoxClass} h-10 w-10 shrink-0 rounded-lg`}>
-                        <img id="boost-spot-logo-sm" alt="" class="hidden h-full w-full object-cover" width="40" height="40" />
-                        <span id="boost-spot-initial-sm" class="font-bold text-sm text-white" aria-hidden="true"></span>
-                      </div>
-                      <div class="min-w-0 flex-1">
-                        <h3 id="boost-spot-title" class="line-clamp-1 text-sm font-bold text-white"></h3>
-                        <span id="boost-spot-category" class="mt-1 inline-block rounded-full border border-yellow-400/30 bg-yellow-400/15 px-2 py-0.5 text-[10px] font-medium text-yellow-400"></span>
-                      </div>
-                    </div>
-                    <p id="boost-spot-description" class="line-clamp-2 text-xs leading-relaxed text-gray-300"></p>
+                  <div class="min-w-0 flex-1">
+                    <h3 id="boost-spot-title" class="truncate text-sm font-bold leading-tight text-white"></h3>
+                    <span id="boost-spot-category" class="mt-1.5 inline-block max-w-full truncate rounded-full border border-yellow-400/30 bg-yellow-400/15 px-2 py-0.5 text-[10px] font-medium text-yellow-400"></span>
+                    <p id="boost-spot-description" class="mt-2 line-clamp-2 text-xs leading-relaxed text-gray-300"></p>
                   </div>
-                </article>
-              </div>
+                </div>
+              </article>
             </div>
 
             <div class="hidden md:block">
@@ -313,7 +312,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           <section data-step="verify" class="space-y-5" hidden>
             <div>
               <h2 class="text-2xl font-bold text-gray-900">Verify your email</h2>
-              <p id="verify-intro" class="text-gray-600 text-sm mt-1">Last step. We'll email you a link. Click it to confirm it's you and send your listing for review.</p>
+              <p id="verify-intro" class="text-gray-600 text-sm mt-1">Last step. We'll email you a link and a 6-digit code. Confirm it's you and send your listing for review.</p>
+              <p id="verify-paid-hint" class="hidden mt-2 text-sm font-semibold text-gray-900">Confirm your email, then pay securely with Stripe.</p>
             </div>
             <div id="verify-email-field">
               <label for="email" class={labelClass}>Your email</label>
@@ -353,28 +353,59 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
         <section id="state-check-email" class="hidden rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8 space-y-4" aria-live="polite">
           <h2 class="text-2xl font-bold text-gray-900">Check your inbox</h2>
-          <p class="text-gray-700">We sent a link to <strong class="text-gray-900" id="sent-to"></strong>. Open it <strong>in this browser</strong> to verify your email and send your listing for review.</p>
-          <p class="text-sm text-gray-600">The link expires in about an hour. Nothing is published until we review it. Can't find it? Check your spam folder.</p>
+          <p class="text-gray-700">We sent a 6-digit code (and a link) to <strong class="text-gray-900" id="sent-to"></strong>.</p>
+          <p id="check-email-paid-hint" class="hidden text-sm font-semibold text-gray-900">Confirm your email, then pay securely with Stripe.</p>
+          <div class="rounded-xl border-2 border-yellow-400 bg-yellow-50 px-4 py-4 space-y-3">
+            <label for="email-otp" class="block text-sm font-semibold text-gray-900">Enter the 6-digit code</label>
+            <input
+              id="email-otp"
+              name="email-otp"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]*"
+              maxlength="8"
+              placeholder="123456"
+              class={fieldClass + ' tracking-[0.35em] text-center text-xl font-semibold tabular-nums'}
+              aria-describedby="email-otp-hint email-otp-error"
+            />
+            <p id="email-otp-hint" class={hintClass}>Stay on this page and type the code from the email — you do not need to leave this browser.</p>
+            <p id="email-otp-error" class:list={[errorClass, 'hidden']} role="alert"></p>
+            <button type="button" id="verify-otp" class={primaryButton + ' w-full sm:w-auto'}>Verify code</button>
+          </div>
+          <div class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 space-y-1">
+            <p class="text-sm font-semibold text-gray-900">Prefer the link?</p>
+            <p class="text-sm text-gray-700">Open it in <strong class="text-gray-900">this same browser</strong> (the one where you filled the form). Opening it in your mail app or another device will not find your listing.</p>
+          </div>
+          <p class="text-sm text-gray-600">The code and link expire in about an hour. Nothing is published until we review it. Can't find the email? Check spam.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
-            <button type="button" id="resend-link" class={secondaryButton}>Resend link</button>
+            <button type="button" id="resend-link" class={secondaryButton}>Resend code</button>
             <button type="button" id="change-email" class={secondaryButton}>Use a different email</button>
           </div>
           <p id="resend-status" class="hidden text-sm text-green-700" role="status"></p>
         </section>
 
         <section id="state-submitting" class="hidden rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8" role="status">
-          <h2 class="text-2xl font-bold text-gray-900">Sending your listing for review…</h2>
-          <p class="text-gray-600 mt-2">Your email is verified. One moment.</p>
+          <h2 id="submitting-heading" class="text-2xl font-bold text-gray-900">Sending your listing for review…</h2>
+          <p id="submitting-copy" class="text-gray-600 mt-2">Your email is verified. One moment.</p>
         </section>
 
         <section id="state-done" class="hidden rounded-2xl border border-yellow-300 bg-yellow-50 shadow-sm p-5 md:p-8 space-y-4" role="status">
           <span class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black" aria-hidden="true"><MaterialSymbolsCheck width="24" height="24" /></span>
           <h2 id="done-heading" class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
-          <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Sponsored spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
-          <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Sponsored spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
+          <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Featured spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
+          <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Featured spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
           <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review as a free listing.</p>
-          <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Sponsored spot opens.</p>
+          <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Featured spot opens.</p>
+          <div id="done-boost-waitlist-offer" class="hidden space-y-2 rounded-xl border border-orange-200 bg-white/70 px-4 py-3 text-sm text-orange-950">
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" id="done-waitlist-opt-in" class="mt-1" />
+              <span>{ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL}</span>
+            </label>
+            <button type="button" id="done-waitlist-join" class={secondaryButton}>Notify me when a spot opens</button>
+            <p id="done-waitlist-join-status" class="hidden text-sm text-green-800" role="status"></p>
+          </div>
           <p id="done-review-paid" class="hidden text-gray-700 text-sm">Thanks — your review page order is confirmed. We'll email you shortly to gather details.</p>
           <div id="done-review-offer" class="hidden pt-2" data-review-mount></div>
           <div id="done-actions" class="flex flex-col sm:flex-row sm:flex-nowrap sm:items-center gap-3 pt-2">
@@ -392,6 +423,16 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
             <button type="button" id="start-over" class={secondaryButton}>Start a new listing</button>
           </div>
         </section>
+
+        <section id="state-cross-browser" class="hidden rounded-2xl border border-amber-200 bg-amber-50 shadow-sm p-5 md:p-8 space-y-4" role="status">
+          <h2 class="text-2xl font-bold text-gray-900">Almost there</h2>
+          <p class="text-gray-800 text-base font-medium">{DIRECTORY_ADD_CROSS_BROWSER_COPY}</p>
+          <p class="text-sm text-gray-700">Your listing draft stays in the browser where you started. Go back there to enter the code, or start again here.</p>
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <button type="button" id="cross-browser-start-over" class={primaryButton}>Start again</button>
+            <a href="/nomad_directory/" class={secondaryButton}>Back to the directory</a>
+          </div>
+        </section>
       </div>
     </section>
   </div>
@@ -402,12 +443,24 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     ADD_LISTING_BOOST_PLANS,
     ADD_LISTING_STEPS,
     emptyAddListing,
+    normalizeEmailOtp,
     validateAddListing,
     type AddListingErrors,
     type AddListingStepId,
     type AddListingValues,
   } from '~/utils/directory-add-listing'
   import { REVIEW_OFFER_COPY, type ReviewOffer } from '~/utils/directory-review-offer'
+  import {
+    boostPlanAfterSoldOutClears,
+    shouldRecordBoostWaitlistOnCheckoutSoldOut,
+  } from '~/utils/directory-boost-waitlist'
+  import {
+    trackDirectoryAddBoostSelected,
+    trackDirectoryAddError,
+    trackDirectoryAddEvent,
+    trackDirectoryAddStepComplete,
+    trackDirectoryAddStepView,
+  } from '~/utils/directory-add-analytics'
   type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
   const STORAGE_KEY = 'nomad-directory-add-v1'
   const root = document.getElementById('add-listing') as HTMLElement
@@ -559,8 +612,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     byId('logo-initial').classList.toggle('hidden', Boolean(state.logo))
     byId('logo-remove').classList.toggle('hidden', !state.logo)
     setPreviewLogo('card-logo', 'card-initial')
-    setPreviewLogo('boost-spot-logo', 'boost-spot-initial')
-    setPreviewLogo('boost-spot-logo-sm', 'boost-spot-initial-sm', 'h-full w-full object-cover')
+    setPreviewLogo('boost-spot-logo', 'boost-spot-initial', 'h-full w-full object-cover')
   }
 
   function oneLine(text: string, max = 120) {
@@ -612,17 +664,65 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     renderLogo()
   }
 
-  function updateNextLabel() {
-    const step = ADD_LISTING_STEPS[state.step].id
-    if (step === 'boost') nextButton.textContent = state.values.boost === 'free' ? 'Continue with free listing' : 'Continue'
-    else if (step === 'verify') nextButton.textContent = signedInEmail ? 'Submit for review' : 'Send verification link'
-    else nextButton.textContent = 'Next'
+  function boostContinueLabel() {
+    return state.values.boost === 'monthly' || state.values.boost === 'yearly'
+      ? 'Continue to secure payment'
+      : 'Continue'
   }
 
-  function showView(view: 'wizard' | 'check-email' | 'submitting' | 'done' | 'missing') {
+  function isPaidBoost() {
+    return state.values.boost === 'monthly' || state.values.boost === 'yearly'
+  }
+
+  function updatePaidHints() {
+    const paid = isPaidBoost()
+    byId('verify-paid-hint').classList.toggle('hidden', !paid || Boolean(signedInEmail))
+    byId('check-email-paid-hint').classList.toggle('hidden', !paid)
+  }
+
+  function updateNextLabel() {
+    const step = ADD_LISTING_STEPS[state.step].id
+    if (step === 'boost') {
+      const label = boostContinueLabel()
+      nextButton.textContent = label
+      const mobileNext = byId<HTMLButtonElement>('boost-mobile-next')
+      if (mobileNext) mobileNext.textContent = label
+    } else if (step === 'verify') {
+      if (signedInEmail) nextButton.textContent = isPaidBoost() ? 'Submit, then pay with Stripe' : 'Submit for review'
+      else nextButton.textContent = isPaidBoost() ? 'Send code — then pay with Stripe' : 'Send verification code'
+    } else nextButton.textContent = 'Next'
+  }
+
+  function updateBoostMobileCta() {
+    const onBoost = ADD_LISTING_STEPS[state.step].id === 'boost'
+    const nav = byId('wizard-nav')
+    // On small screens the Boost CTA lives under the plan cards; hide the bottom nav there.
+    nav.classList.toggle('max-sm:hidden', onBoost)
+  }
+
+  function showView(view: 'wizard' | 'check-email' | 'submitting' | 'done' | 'missing' | 'cross-browser') {
     form.classList.toggle('hidden', view !== 'wizard')
     byId('wizard-progress').classList.toggle('hidden', view !== 'wizard' && view !== 'check-email')
-    for (const id of ['check-email', 'submitting', 'done', 'missing']) byId(`state-${id}`).classList.toggle('hidden', view !== id)
+    for (const id of ['check-email', 'submitting', 'done', 'missing', 'cross-browser']) {
+      byId(`state-${id}`).classList.toggle('hidden', view !== id)
+    }
+    if (view === 'wizard') updateBoostMobileCta()
+    else byId('wizard-nav').classList.remove('max-sm:hidden')
+  }
+
+  function setSubmittingCopy(mode: 'free' | 'paid' | 'checkout') {
+    const heading = byId('submitting-heading')
+    const copy = byId('submitting-copy')
+    if (mode === 'checkout') {
+      heading.textContent = 'Listing submitted — opening secure checkout…'
+      copy.textContent = 'Your listing is in review. Pay securely with Stripe to start Boost.'
+    } else if (mode === 'paid') {
+      heading.textContent = 'Sending your listing for review…'
+      copy.textContent = 'Your email is verified. Next: pay securely with Stripe.'
+    } else {
+      heading.textContent = 'Sending your listing for review…'
+      copy.textContent = 'Your email is verified. One moment.'
+    }
   }
 
   function renderStep(focus = false) {
@@ -648,11 +748,20 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       byId('verify-email-field').classList.toggle('hidden', Boolean(signedInEmail))
       byId('verify-signed-in').classList.toggle('hidden', !signedInEmail)
       byId('verify-signed-in-email').textContent = signedInEmail
-      byId('verify-intro').textContent = signedInEmail
-        ? 'Last step. Enter your name and send your listing for review.'
-        : "Last step. We'll email you a link. Click it to confirm it's you and send your listing for review."
+      if (signedInEmail) {
+        byId('verify-intro').textContent = isPaidBoost()
+          ? 'Last step. Enter your name, submit for review, then pay securely with Stripe.'
+          : 'Last step. Enter your name and send your listing for review.'
+      } else {
+        byId('verify-intro').textContent = isPaidBoost()
+          ? "Last step. We'll email a 6-digit code (and a link). Confirm your email, then pay securely with Stripe."
+          : "Last step. We'll email a 6-digit code (and a link). Enter the code here to confirm it's you and send your listing for review."
+      }
+      updatePaidHints()
     }
     updateNextLabel()
+    updateBoostMobileCta()
+    trackDirectoryAddStepView(current.id, state.step + 1)
     if (focus) {
       const heading = form.querySelector<HTMLElement>(`[data-step="${current.id}"] h2`)
       heading?.setAttribute('tabindex', '-1')
@@ -725,10 +834,11 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     if (!response.ok || !data.url) {
       throw new BoostCheckoutError(data.error || 'Could not start Boost checkout.', data.code || (response.status === 409 ? 'sold_out' : undefined))
     }
+    trackDirectoryAddEvent('directory_add_checkout_redirect', { boost_plan: plan })
     window.location.href = data.url
   }
 
-  let waitlistPreferredPlan: 'monthly' | 'yearly' = 'yearly'
+  let waitlistPreferredPlan: 'monthly' | 'yearly' = 'monthly'
 
   async function recordBoostWaitlist(listingId: string, plan: 'monthly' | 'yearly') {
     try {
@@ -764,6 +874,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       } else {
         const optIn = byId<HTMLInputElement>('boost-waitlist-opt-in')
         if (optIn) optIn.checked = false
+        const restored = boostPlanAfterSoldOutClears(state.values.boost)
+        if (restored !== state.values.boost) {
+          state.values.boost = restored
+          const monthly = form.querySelector<HTMLInputElement>('input[name="boost"][value="monthly"]')
+          if (monthly) monthly.checked = true
+          save()
+        }
       }
     } catch {
       banner.classList.add('hidden')
@@ -860,6 +977,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     byId('done-review-paid').classList.add('hidden')
     byId('done-review-offer').classList.add('hidden')
     byId('done-review-offer').innerHTML = ''
+    const waitlistOffer = byId('done-boost-waitlist-offer')
+    waitlistOffer.classList.add('hidden')
     const payBtn = byId<HTMLButtonElement>('done-complete-payment')
     const consoleLink = byId<HTMLAnchorElement>('done-console-link')
     const directoryLink = byId<HTMLAnchorElement>('done-directory-link')
@@ -880,9 +999,31 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       byId('done-boost-plan-paid').textContent = `${ADD_LISTING_BOOST_PLANS[options.plan].label} (${ADD_LISTING_BOOST_PLANS[options.plan].price})`
       byId('done-boost-paid').classList.remove('hidden')
     } else if (options.mode === 'sold_out') {
-      byId('done-heading').textContent = 'Submitted — Sponsored spots are full'
+      byId('done-heading').textContent = 'Submitted — Featured spots are full'
       byId('done-boost-sold-out').classList.remove('hidden')
-      if (options.waitlistConfirmed) byId('done-boost-waitlist-confirmed').classList.remove('hidden')
+      if (options.waitlistConfirmed) {
+        byId('done-boost-waitlist-confirmed').classList.remove('hidden')
+      } else if (options.listingId && options.plan) {
+        waitlistOffer.classList.remove('hidden')
+        const optIn = byId<HTMLInputElement>('done-waitlist-opt-in')
+        const joinBtn = byId<HTMLButtonElement>('done-waitlist-join')
+        const status = byId('done-waitlist-join-status')
+        optIn.checked = false
+        status.classList.add('hidden')
+        status.textContent = ''
+        joinBtn.disabled = false
+        joinBtn.onclick = async () => {
+          if (!shouldRecordBoostWaitlistOnCheckoutSoldOut(optIn.checked)) {
+            status.textContent = 'Tick the box above to get an email when a spot opens.'
+            status.classList.remove('hidden')
+            return
+          }
+          joinBtn.disabled = true
+          await recordBoostWaitlist(options.listingId!, options.plan!)
+          waitlistOffer.classList.add('hidden')
+          byId('done-boost-waitlist-confirmed').classList.remove('hidden')
+        }
+      }
       consoleLink.className = primaryButton
     } else if (options.mode === 'canceled' && options.plan && options.listingId) {
       byId('done-heading').textContent = 'Submitted — complete Boost payment'
@@ -896,7 +1037,12 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           await startBoostCheckout(options.listingId!, options.plan!)
         } catch (err) {
           if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
-            showDoneScreen({ title: options.title, mode: 'sold_out', listingId: options.listingId })
+            showDoneScreen({
+              title: options.title,
+              mode: 'sold_out',
+              listingId: options.listingId,
+              plan: options.plan,
+            })
             return
           }
           showAlert(err instanceof Error ? err.message : 'Could not start Boost checkout.')
@@ -916,7 +1062,33 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     body.set('intent', 'send-link')
     body.set('email', email)
     const { response, data } = await postForm(body)
-    if (!response.ok) throw new Error(data.error || 'Could not send the link. Please try again.')
+    if (!response.ok) throw new Error(data.error || 'Could not send the code. Please try again.')
+    trackDirectoryAddEvent('directory_add_verification_email_sent')
+  }
+
+  async function verifyOtpCode(email: string, rawToken: string) {
+    const token = normalizeEmailOtp(rawToken)
+    const errorEl = byId('email-otp-error')
+    if (!token) {
+      errorEl.textContent = 'Enter the 6-digit code from your email.'
+      errorEl.classList.remove('hidden')
+      byId<HTMLInputElement>('email-otp').focus()
+      return false
+    }
+    errorEl.classList.add('hidden')
+    const body = new FormData()
+    body.set('intent', 'verify-otp')
+    body.set('email', email)
+    body.set('token', token)
+    const { response, data } = await postForm(body)
+    if (!response.ok) {
+      errorEl.textContent = data.error || 'That code is invalid or expired. Try again or resend.'
+      errorEl.classList.remove('hidden')
+      byId<HTMLInputElement>('email-otp').focus()
+      return false
+    }
+    trackDirectoryAddEvent('directory_add_email_verified', { method: 'otp' })
+    return true
   }
 
   async function submitListing() {
@@ -928,8 +1100,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       showView('wizard')
       renderStep()
       showErrors(errors, stepFields(ADD_LISTING_STEPS[firstInvalid].id))
+      trackDirectoryAddError('validation_step', ADD_LISTING_STEPS[firstInvalid].id)
       return
     }
+    setSubmittingCopy(isPaidBoost() ? 'paid' : 'free')
     showView('submitting')
     const body = new FormData()
     body.set('intent', 'submit')
@@ -952,26 +1126,25 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         save()
         showView('wizard')
         renderStep()
-        showAlert('Your sign-in link expired or was opened in another browser. Enter your email to get a new one.')
+        showAlert('Your sign-in expired or was opened in another browser. Enter your email to get a new code.')
         return
       }
       if (!response.ok || !data.ok || !data.id) throw new Error(data.error || 'Could not submit your listing. Please try again.')
+      trackDirectoryAddEvent('directory_add_submitted', { boost_plan: state.values.boost })
       const listingId = String(data.id)
       const title = state.values.title.trim()
       const boost = state.values.boost
       if (boost === 'monthly' || boost === 'yearly') {
         savePendingBoost({ listingId, plan: boost, title })
         clearSaved()
-        byId('state-submitting').querySelector('h2')!.textContent = 'Listing submitted — opening secure checkout…'
-        byId('state-submitting').querySelector('p')!.textContent = 'Your listing is in review. Complete Stripe Checkout to pay for Boost.'
+        setSubmittingCopy('checkout')
         try {
           await startBoostCheckout(listingId, boost)
         } catch (err) {
           // Listing already submitted — never return to the wizard (avoids duplicate submit).
           if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
-            // They chose Boost; record waitlist automatically when checkout is sold out.
-            await recordBoostWaitlist(listingId, boost)
-            showDoneScreen({ title, mode: 'sold_out', listingId, waitlistConfirmed: true })
+            // Never auto-join waitlist — show the same opt-in as the sold-out Boost step.
+            showDoneScreen({ title, mode: 'sold_out', listingId, plan: boost, waitlistConfirmed: false })
             history.replaceState(null, '', '/nomad-directory-add/')
             return
           }
@@ -1069,14 +1242,27 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     if ((event.target as HTMLElement).id === 'description') updateCount()
     const name = (event.target as HTMLInputElement).name
     if (name && document.getElementById(`${name}-error`)?.textContent) {
-      showErrors(validateAddListing(state.values, categories, ADD_LISTING_STEPS[state.step].id), [name])
+      const stepId = ADD_LISTING_STEPS[state.step].id
+      showErrors(
+        validateAddListing(state.values, categories, stepId, {
+          hasLogo: Boolean(state.logo),
+          requireEmail: stepId === 'verify' && !signedInEmail,
+        }),
+        [name],
+      )
     }
     updateNextLabel()
   })
-  form.addEventListener('change', () => {
+  form.addEventListener('change', (event) => {
+    const previousBoost = state.values.boost
     readForm()
     save()
     updateNextLabel()
+    updatePaidHints()
+    const target = event.target as HTMLInputElement
+    if (target?.name === 'boost' && state.values.boost !== previousBoost) {
+      trackDirectoryAddBoostSelected(state.values.boost)
+    }
   })
 
   backButton.addEventListener('click', () => {
@@ -1088,11 +1274,17 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     renderStep(true)
   })
 
+  byId('boost-mobile-back').addEventListener('click', () => {
+    byId<HTMLButtonElement>('wizard-back').click()
+  })
+
   byId('skip-boost').addEventListener('click', () => {
     const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
     if (free) free.checked = true
     state.values.boost = 'free'
+    trackDirectoryAddBoostSelected('free')
     readForm()
+    trackDirectoryAddStepComplete('boost', state.step + 1)
     state.step += 1
     save()
     renderStep(true)
@@ -1103,8 +1295,16 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     readForm()
     showAlert('')
     const current = ADD_LISTING_STEPS[state.step].id
-    const errors = validateAddListing(state.values, categories, current, { hasLogo: Boolean(state.logo) })
-    if (!showErrors(errors, stepFields(current))) return
+    const errors = validateAddListing(state.values, categories, current, {
+      hasLogo: Boolean(state.logo),
+      requireEmail: current === 'verify' && !signedInEmail,
+    })
+    if (!showErrors(errors, stepFields(current))) {
+      trackDirectoryAddError('validation_step', current)
+      return
+    }
+    trackDirectoryAddStepComplete(current, state.step + 1)
+    if (current === 'boost') trackDirectoryAddBoostSelected(state.values.boost)
     if (current === 'verify' && signedInEmail) {
       save()
       await submitListing()
@@ -1123,11 +1323,33 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       state.sentTo = state.values.email.trim()
       save()
       byId('sent-to').textContent = state.sentTo
+      updatePaidHints()
+      byId<HTMLInputElement>('email-otp').value = ''
+      byId('email-otp-error').classList.add('hidden')
       showView('check-email')
+      byId<HTMLInputElement>('email-otp').focus()
     } catch (err) {
-      showAlert(err instanceof Error ? err.message : 'Could not send the link. Please try again.')
+      showAlert(err instanceof Error ? err.message : 'Could not send the code. Please try again.')
     } finally {
       nextButton.disabled = false
+    }
+  })
+
+  byId('verify-otp').addEventListener('click', async () => {
+    const button = byId<HTMLButtonElement>('verify-otp')
+    button.disabled = true
+    try {
+      const ok = await verifyOtpCode(state.sentTo || state.values.email.trim(), byId<HTMLInputElement>('email-otp').value)
+      if (!ok) return
+      await submitListing()
+    } finally {
+      button.disabled = false
+    }
+  })
+  byId('email-otp').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      byId('verify-otp').click()
     }
   })
 
@@ -1135,10 +1357,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     const status = byId('resend-status')
     try {
       await sendLink(state.sentTo)
-      status.textContent = 'Sent again. Check your inbox.'
+      status.textContent = 'Sent again. Check your inbox for the new code.'
       status.classList.remove('hidden')
     } catch (err) {
-      showAlert(err instanceof Error ? err.message : 'Could not send the link. Please try again.')
+      showAlert(err instanceof Error ? err.message : 'Could not send the code. Please try again.')
     }
   })
   byId('change-email').addEventListener('click', () => {
@@ -1148,14 +1370,16 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     renderStep()
     field('email')?.focus()
   })
-  byId('start-over').addEventListener('click', () => {
+  function startOverListing() {
     clearSaved()
     Object.assign(state, { values: { ...emptyAddListing }, step: 0, logo: '', sentTo: '' })
     history.replaceState(null, '', '/nomad-directory-add/')
     fillForm()
     showView('wizard')
     renderStep()
-  })
+  }
+  byId('start-over').addEventListener('click', startOverListing)
+  byId('cross-browser-start-over').addEventListener('click', startOverListing)
 
   // Start: restore progress, then continue where the visitor left off.
   fillForm()
@@ -1167,6 +1391,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     const boostListingId = params.get('listing_id') || ''
     const boostPlanParam = params.get('plan') === 'yearly' ? 'yearly' : params.get('plan') === 'monthly' ? 'monthly' : null
     const pendingBoost = loadPendingBoost()
+
+    if (params.get('auth_notice') === 'cross_browser') {
+      trackDirectoryAddError('cross_browser_fallback')
+      showView('cross-browser')
+      history.replaceState(null, '', '/nomad-directory-add/?auth_notice=cross_browser')
+      return
+    }
 
     const reviewReturn = params.get('review')
     if (reviewReturn === 'paid' && boostListingId) {
@@ -1182,6 +1413,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       history.replaceState(null, '', '/nomad-directory-add/')
       return
     }
+
     if (boostReturn === 'paid' && boostListingId) {
       const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
       const plan =
@@ -1208,7 +1440,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       showDoneScreen({ title, mode: 'paid', plan, paymentConfirmed, listingId: boostListingId })
       history.replaceState(null, '', '/nomad-directory-add/')
     } else if (boostReturn === 'canceled' && boostListingId) {
-      const plan = boostPlanParam || pendingBoost?.plan || 'yearly'
+      const plan = boostPlanParam || pendingBoost?.plan || 'monthly'
       const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
       savePendingBoost({ listingId: boostListingId, plan, title })
       clearSaved()
@@ -1220,11 +1452,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       )
     } else if (params.get('verified') === '1' && signedInEmail) {
       // Opened from the email link (or signed in via the account page): submit the form saved in this browser.
+      trackDirectoryAddEvent('directory_add_email_verified', { method: 'link' })
       if (hasDraft && state.step === ADD_LISTING_STEPS.length - 1) void submitListing()
       else if (hasDraft) showView('wizard')
       else showView('missing')
     } else if (state.sentTo && !signedInEmail && state.step === ADD_LISTING_STEPS.length - 1) {
       byId('sent-to').textContent = state.sentTo
+      updatePaidHints()
       showView('check-email')
     } else {
       showView('wizard')

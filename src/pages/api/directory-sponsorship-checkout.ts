@@ -99,6 +99,9 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
+    // Keep Checkout in EUR — Adaptive Pricing was showing USD (+fee) to US visitors vs €19 on the form.
+    // Supported on apiVersion 2026-02-25.clover (Checkout.SessionCreateParams.adaptive_pricing).
+    adaptive_pricing: { enabled: false },
     line_items: [{ price: priceId, quantity: 1 }],
     success_url: successUrl,
     cancel_url: cancelUrl,

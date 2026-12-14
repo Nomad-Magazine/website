@@ -220,6 +220,28 @@ Review queue: ${options.reviewQueueUrl}`
   return { subject, html, text }
 }
 
+/** Owner email when a Sponsored spot opens after they joined the waitlist. */
+export function buildOwnerBoostWaitlistSpotOpenEmail(options: {
+  title: string
+  preferredPlan: string
+  boostUrl: string
+}): ApprovalEmailContent {
+  const title = options.title.trim() || 'Your listing'
+  const subject = `A Sponsored spot opened — ${title}`
+  const html = `<p>A Sponsored spot is open again in the Nomad Directory.</p>
+<p>You asked us to email you about <strong>${escapeHtml(title)}</strong> (${escapeHtml(options.preferredPlan)}).</p>
+<p>Boost your listing: <a href="${escapeHtml(options.boostUrl)}">${escapeHtml(options.boostUrl)}</a></p>
+<p>— Valeria</p>`
+  const text = `A Sponsored spot is open again in the Nomad Directory.
+
+You asked us to email you about ${title} (${options.preferredPlan}).
+
+Boost your listing: ${options.boostUrl}
+
+— Valeria`
+  return { subject, html, text }
+}
+
 export function buildAdminSubmissionEmail(options: {
   title: string
   submissionType: 'New listing' | 'Listing edit'

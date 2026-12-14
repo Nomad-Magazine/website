@@ -74,7 +74,7 @@ const draft = {
     description: 'A friendly coliving space for remote workers with quiet desks, weekly community meals and strong Wi-Fi.',
     location: 'Lisbon, Portugal',
     special_offer: 'One free community dinner for Nomad Magazine readers.',
-    boost: 'yearly',
+    boost: 'monthly',
     email: '',
     contact_first_name: '',
     contact_last_name: '',
@@ -173,6 +173,13 @@ try {
     await page.waitForSelector('[data-step="boost"]:not([hidden])')
     files.push(await shotViewport(page, 'boost', width))
 
+    // Mobile: CTA under plan cards (before long preview)
+    if (width <= 390) {
+      await page.locator('#boost-inline-cta').scrollIntoViewIfNeeded()
+      await page.waitForTimeout(250)
+      files.push(await shotViewport(page, 'boost-cta-under-plans', width))
+    }
+
     // Sold-out state
     await page.unroute('**/api/directory-boost-availability/')
     await page.route('**/api/directory-boost-availability/', async (route) => {
@@ -228,7 +235,7 @@ try {
       const el = document.getElementById('state-done')
       el?.classList.remove('hidden')
       document.getElementById('done-title').textContent = 'Harbor Desk Coliving'
-      document.getElementById('done-heading').textContent = 'Submitted — Sponsored spots are full'
+      document.getElementById('done-heading').textContent = 'Submitted — Featured spots are full'
       document.getElementById('done-boost-paid')?.classList.add('hidden')
       document.getElementById('done-boost-canceled')?.classList.add('hidden')
       document.getElementById('done-boost-sold-out')?.classList.remove('hidden')
