@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   buildAdminSubmissionEmail,
+  buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
   buildOwnerChangesRequestedEmail,
   emailContentSanityCheck,
@@ -84,6 +85,23 @@ describe('directory console email templates', () => {
       reviewQueueUrl: 'https://nomad-magazine.com/console/admin/directory/',
     })
     expect(fresh.text).toContain('New listing')
+  })
+
+  test('admin visibility email for hide and show', () => {
+    const hide = buildAdminVisibilityEmail({
+      title: 'Workspace One',
+      action: 'hide',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+      note: 'Boost ends at period end.',
+    })
+    expect(hide.subject).toContain('hidden')
+    expect(hide.text).toContain('Boost ends at period end.')
+    const show = buildAdminVisibilityEmail({
+      title: 'Workspace One',
+      action: 'show',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+    })
+    expect(show.subject).toContain('shown again')
   })
 })
 

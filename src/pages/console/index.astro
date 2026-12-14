@@ -4,12 +4,15 @@ import BusinessPicker from '~/components/console/BusinessPicker.astro'
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { listingStatusChip, loadWorkspace, workspaceError, type WorkspaceListing, type WorkspacePost } from '~/utils/directory-workspace'
+import { isListingPubliclyVisible, isListingOwnerHidden } from '~/utils/directory-listing-visibility'
+import { isSponsorshipActive, type DirectorySponsorship } from '~/utils/directory-sponsorship'
 import { getDirectoryEntries } from '~/utils/directory'
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 let listings: WorkspaceListing[] = [],
   posts: WorkspacePost[] = [],
   autoLinked: { listing_id: string; title: string }[] = [],
   error = ''
+const sponsorships = new Map<string, DirectorySponsorship>()
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const result = await supabase.rpc('directory_claim_listing', { p_legacy_id: String(form.get('legacy_id') || '') })
@@ -27,13 +30,17 @@ if (Astro.request.method === 'POST') {
 }
 try {
   ;({ listings, posts } = await loadWorkspace(supabase))
+  const { data: sponsorshipRows } = await supabase.from('directory_sponsorships').select('*')
+  for (const row of (sponsorshipRows ?? []) as DirectorySponsorship[]) {
+    sponsorships.set(row.listing_id, row)
+  }
 } catch (err) {
   error = workspaceError(err)
 }
 const directory = await getDirectoryEntries()
 const { data: isAdmin } = await supabase.rpc('directory_is_admin')
 
-const publishedCount = listings.filter((l) => l.published).length
+const publishedCount = listings.filter((l) => isListingPubliclyVisible(l)).length
 const awaitingReview = listings.filter((l) => l.status === 'pending').length + posts.filter((p) => p.status === 'pending').length
 const showStats = !(listings.length === 1 && publishedCount === 1 && awaitingReview === 0)
 const hasListings = listings.length > 0
@@ -103,8 +110,19 @@ const hasListings = listings.length > 0
     listings.map((listing) => {
       const chip = listingStatusChip(listing)
       const publicId = listing.legacy_id || listing.id
+      const publiclyVisible = isListingPubliclyVisible(listing)
+      const hidden = isListingOwnerHidden(listing)
+      const name = listing.published?.title || listing.draft.title
+      const sponsorship = sponsorships.get(listing.id)
+      const hadActiveBoost = sponsorship ? isSponsorshipActive(sponsorship) : false
       return (
-        <section class="panel listing-card">
+        <section
+          class="panel listing-card"
+          data-listing-id={listing.id}
+          data-listing-version={listing.version}
+          data-listing-name={name}
+          data-owner-hidden={hidden ? 'true' : 'false'}
+        >
           <div class="row">
             <span class={`tag tag-${chip.tone}`}>{chip.label}</span>
           </div>
@@ -121,49 +139,76 @@ const hasListings = listings.length > 0
             </div>
           </div>
           {listing.review_notes && <p class="notice">Reviewer: {listing.review_notes}</p>}
+          {hidden && (
+            <p class="notice muted" role="status">
+              Hidden from the Nomad Directory. Your votes and details are kept.
+              {hadActiveBoost
+                ? ' Any Boost sponsorship is set to end at the current billing period — you can Boost again after you show the listing.'
+                : ' You can Boost again any time after you show the listing.'}
+            </p>
+          )}
           <div class="listing-actions actions">
             <a href={`/console/directory-submission/?id=${listing.id}`} class="button">
               Edit listing
             </a>
-            {listing.published && (
+            {publiclyVisible && (
               <a class="link" href={`/nomad_directory/#listing-${publicId}`}>
                 View listing
               </a>
             )}
-            {
-              isAdmin ? (
-                <div class="console-more" data-console-more>
-                  <button
-                    type="button"
-                    class="console-more-trigger"
-                    aria-expanded="false"
-                    aria-haspopup="menu"
-                    aria-controls={`more-menu-${listing.id}`}
-                    id={`more-trigger-${listing.id}`}
-                  >
-                    More
-                  </button>
-                  <div
-                    class="console-more-menu"
-                    id={`more-menu-${listing.id}`}
-                    role="menu"
-                    aria-labelledby={`more-trigger-${listing.id}`}
-                    hidden
-                  >
-                    <a role="menuitem" href={`/console/updates/?listing=${listing.id}`}>
-                      Post an update
-                    </a>
-                    <a role="menuitem" href={`/console/affiliates/?listing=${listing.id}`}>
-                      Share an affiliate programme
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                <a class="link" href={`/console/affiliates/?listing=${listing.id}`}>
+            {hidden && (
+              <button
+                type="button"
+                class="button secondary"
+                data-show-listing
+                data-listing-id={listing.id}
+                data-listing-version={listing.version}
+                data-listing-name={name}
+              >
+                Show again
+              </button>
+            )}
+            <div class="console-more" data-console-more>
+              <button
+                type="button"
+                class="console-more-trigger"
+                aria-expanded="false"
+                aria-haspopup="menu"
+                aria-controls={`more-menu-${listing.id}`}
+                id={`more-trigger-${listing.id}`}
+              >
+                More
+              </button>
+              <div
+                class="console-more-menu"
+                id={`more-menu-${listing.id}`}
+                role="menu"
+                aria-labelledby={`more-trigger-${listing.id}`}
+                hidden
+              >
+                {isAdmin && (
+                  <a role="menuitem" href={`/console/updates/?listing=${listing.id}`}>
+                    Post an update
+                  </a>
+                )}
+                <a role="menuitem" href={`/console/affiliates/?listing=${listing.id}`}>
                   Share an affiliate programme
                 </a>
-              )
-            }
+                {publiclyVisible && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="console-more-danger"
+                    data-hide-listing
+                    data-listing-id={listing.id}
+                    data-listing-version={listing.version}
+                    data-listing-name={name}
+                  >
+                    Hide listing
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </section>
       )
@@ -199,6 +244,26 @@ const hasListings = listings.length > 0
       </section>
     )
   }
+
+  <div
+    class="console-dialog"
+    id="hide-listing-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="hide-listing-title"
+    hidden
+  >
+    <div class="console-dialog-backdrop" data-hide-dialog-cancel tabindex="-1"></div>
+    <div class="console-dialog-panel">
+      <h2 id="hide-listing-title">Hide listing</h2>
+      <p id="hide-listing-message" class="muted"></p>
+      <div class="console-dialog-actions">
+        <button type="button" class="button" id="hide-listing-confirm">Hide</button>
+        <button type="button" class="button secondary" data-hide-dialog-cancel>Cancel</button>
+      </div>
+      <p class="notice error" id="hide-listing-error" hidden role="alert"></p>
+    </div>
+  </div>
 </ConsoleLayout>
 
 <script>
@@ -223,8 +288,8 @@ const hasListings = listings.length > 0
       trigger.setAttribute('aria-expanded', String(open))
     })
 
-    menu.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => closeMenu(root))
+    menu.querySelectorAll('[role="menuitem"]').forEach((item) => {
+      item.addEventListener('click', () => closeMenu(root))
     })
 
     trigger.addEventListener('keydown', (event) => {
@@ -235,7 +300,7 @@ const hasListings = listings.length > 0
         event.preventDefault()
         menu.hidden = false
         trigger.setAttribute('aria-expanded', 'true')
-        menu.querySelector<HTMLAnchorElement>('[role="menuitem"]')?.focus()
+        menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
       }
     })
 
@@ -255,5 +320,100 @@ const hasListings = listings.length > 0
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return
     document.querySelectorAll<HTMLElement>('[data-console-more]').forEach(closeMenu)
+  })
+
+  const dialog = document.getElementById('hide-listing-dialog') as HTMLElement | null
+  const message = document.getElementById('hide-listing-message')
+  const errorEl = document.getElementById('hide-listing-error')
+  const confirmBtn = document.getElementById('hide-listing-confirm') as HTMLButtonElement | null
+  let pending: { id: string; version: number; name: string } | null = null
+  let lastFocus: HTMLElement | null = null
+
+  const setDialogError = (text: string) => {
+    if (!errorEl) return
+    errorEl.textContent = text
+    errorEl.hidden = !text
+  }
+
+  const closeDialog = () => {
+    if (!dialog) return
+    dialog.hidden = true
+    pending = null
+    setDialogError('')
+    lastFocus?.focus()
+    lastFocus = null
+  }
+
+  const openHideDialog = (id: string, version: number, name: string, trigger: HTMLElement) => {
+    if (!dialog || !message) return
+    pending = { id, version, name }
+    lastFocus = trigger
+    message.textContent = `Hide ${name} from the Nomad Directory? It will disappear from the directory right away. Your votes and details are kept, and you can show it again any time.`
+    setDialogError('')
+    dialog.hidden = false
+    confirmBtn?.focus()
+  }
+
+  const postVisibility = async (action: 'hide' | 'show', id: string, version: number) => {
+    const response = await fetch('/api/directory-listing-visibility/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listing_id: id, action, version }),
+    })
+    const data = (await response.json().catch(() => ({}))) as { error?: unknown }
+    if (!response.ok) {
+      throw new Error(typeof data.error === 'string' ? data.error : 'Could not update listing visibility.')
+    }
+    return data
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-hide-listing]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.dataset.listingId || ''
+      const version = Number(button.dataset.listingVersion || '')
+      const name = button.dataset.listingName || 'this listing'
+      if (!id || !Number.isInteger(version)) return
+      openHideDialog(id, version, name, button)
+    })
+  })
+
+  document.querySelectorAll<HTMLButtonElement>('[data-show-listing]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const id = button.dataset.listingId || ''
+      const version = Number(button.dataset.listingVersion || '')
+      if (!id || !Number.isInteger(version)) return
+      button.disabled = true
+      try {
+        await postVisibility('show', id, version)
+        window.location.reload()
+      } catch (err) {
+        button.disabled = false
+        alert(err instanceof Error ? err.message : 'Could not show listing.')
+      }
+    })
+  })
+
+  dialog?.querySelectorAll('[data-hide-dialog-cancel]').forEach((el) => {
+    el.addEventListener('click', () => closeDialog())
+  })
+
+  dialog?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+      closeDialog()
+    }
+  })
+
+  confirmBtn?.addEventListener('click', async () => {
+    if (!pending || !confirmBtn) return
+    confirmBtn.disabled = true
+    setDialogError('')
+    try {
+      await postVisibility('hide', pending.id, pending.version)
+      window.location.reload()
+    } catch (err) {
+      confirmBtn.disabled = false
+      setDialogError(err instanceof Error ? err.message : 'Could not hide listing.')
+    }
   })
 </script>

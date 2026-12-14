@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers'
 import { serviceClient } from './directory-vote-cast'
 import {
   buildAdminSubmissionEmail,
+  buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
   buildOwnerChangesRequestedEmail,
   type ApprovalEmailContent,
@@ -171,6 +172,31 @@ export function notifyAdminListingSubmitted(options: {
       title: options.title,
       submissionType: options.isNewListing ? 'New listing' : 'Listing edit',
       reviewQueueUrl: `${base}/console/admin/directory/`,
+      note: options.note,
+    })
+    const result = await sendResend(to, content, { testMode })
+    return result.ok
+  })
+}
+
+export function notifyAdminListingVisibility(options: {
+  title: string
+  action: 'hide' | 'show'
+  origin?: string
+  ownerEmail?: string
+  note?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const routing = emailEnv()
+    const adminLive =
+      optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
+    const { to, testMode } = resolveConsoleNotificationRecipient(routing, adminLive)
+    const base = siteOrigin(options.origin)
+    const content = buildAdminVisibilityEmail({
+      title: options.title,
+      action: options.action,
+      consoleUrl: `${base}/console/`,
+      ownerEmail: options.ownerEmail,
       note: options.note,
     })
     const result = await sendResend(to, content, { testMode })

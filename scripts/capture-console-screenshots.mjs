@@ -12,6 +12,7 @@
  *        node scripts/capture-console-screenshots.mjs --set=copy --phase=after --out=pr-assets/console-copy
  *        node scripts/capture-console-screenshots.mjs --set=status-labels --phase=after --out=pr-assets/status-labels
  *        node scripts/capture-console-screenshots.mjs --set=review-queue --phase=after --out=pr-assets/review-queue
+ *        node scripts/capture-console-screenshots.mjs --set=hide-listing --phase=after --out=pr-assets/hide-listing
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -268,12 +269,17 @@ function applyFixture(mode) {
   } else if (mode === 'single') {
     fixtureListings = [allListings[0]]
     fixturePosts = allPosts.filter((post) => post.status !== 'pending')
+  } else if (mode === 'hidden') {
+    fixtureListings = [{ ...allListings[0], owner_hidden: true }]
+    fixturePosts = allPosts.filter((post) => post.status !== 'pending')
+    fixtureSponsorships = sponsorshipActive
+    autoClaimLinked = true
   } else if (mode === 'empty') {
     fixtureListings = []
     fixturePosts = []
     autoClaimLinked = false
   } else {
-    fixtureListings = allListings
+    fixtureListings = allListings.map((row) => ({ ...row, owner_hidden: false }))
     fixturePosts = allPosts
   }
 }
@@ -453,6 +459,12 @@ async function capture(page, name, route, width, height, hooks = {}) {
     await page.locator('.listing-card .console-more-trigger').first().click()
     await page.waitForSelector('.listing-card .console-more-menu:not([hidden])')
   }
+  if (hooks.openHideDialog) {
+    await page.locator('.listing-card .console-more-trigger').first().click()
+    await page.waitForSelector('.listing-card .console-more-menu:not([hidden])')
+    await page.locator('[data-hide-listing]').first().click()
+    await page.waitForSelector('#hide-listing-dialog:not([hidden])')
+  }
   const out = path.join(outDir, `${phase}-${name}-${width}.png`)
   await page.screenshot({ path: out, fullPage: true })
   return out
@@ -627,6 +639,34 @@ try {
           }),
         )
       }
+    }
+  } else if (captureSet === 'hide-listing') {
+    for (const [width, mobile] of [
+      [1280, false],
+      [390, true],
+    ]) {
+      const suffix = mobile ? '-mobile' : ''
+      files.push(
+        await capture(page, `more-menu${suffix}`, '/console/', width, mobile ? 1400 : 1100, {
+          fixture: 'single',
+          openMore: true,
+          admin: false,
+        }),
+      )
+      files.push(
+        await capture(page, `hide-dialog${suffix}`, '/console/', width, mobile ? 1400 : 1100, {
+          fixture: 'single',
+          openHideDialog: true,
+          admin: false,
+        }),
+      )
+      files.push(
+        await capture(page, `hidden-state${suffix}`, '/console/', width, mobile ? 1400 : 1100, {
+          fixture: 'hidden',
+          sponsorship: 'active',
+          admin: false,
+        }),
+      )
     }
   } else {
     for (const [name, route] of routes) {
