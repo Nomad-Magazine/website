@@ -33,7 +33,10 @@ const reviewOrders = new Map<string, DirectoryReviewOrder>()
 const reviewOffers = new Map<string, ReviewOffer>()
 let sponsoredSoldOut = false
 const reviewFlash = Astro.url.searchParams.get('review')
-const reviewFlashListing = Astro.url.searchParams.get('listing_id') || ''
+const reviewFlashListing =
+  Astro.url.searchParams.get('review_listing')?.trim() ||
+  Astro.url.searchParams.get('listing_id')?.trim() ||
+  ''
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const result = await supabase.rpc('directory_claim_listing', { p_legacy_id: String(form.get('legacy_id') || '') })
@@ -254,7 +257,12 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
             </p>
           )}
           {reviewOffers.get(listing.id) && reviewFlash !== 'paid' && (
-            <div style="margin-top: 0.75rem;" id={`review-offer-${listing.id}`}>
+            <div
+              style="margin-top: 0.75rem;"
+              id={`review-offer-${listing.id}`}
+              class:list={[reviewFlashListing === listing.id && 'review-offer-target']}
+              data-review-offer-listing={listing.id}
+            >
               <DirectoryReviewOffer
                 offer={reviewOffers.get(listing.id)!}
                 listingId={listing.id}
@@ -586,4 +594,29 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
       }
     })
   })
+
+  // Approval-email CTA: /console/?review_listing=<id> → scroll + highlight the offer card.
+  const reviewListingParam = new URLSearchParams(window.location.search).get('review_listing')?.trim()
+  if (reviewListingParam) {
+    const target =
+      document.getElementById(`review-offer-${reviewListingParam}`) ||
+      document.getElementById('review-offer-focus') ||
+      document.querySelector(`[data-review-offer-listing="${CSS.escape(reviewListingParam)}"]`)
+    if (target instanceof HTMLElement) {
+      target.classList.add('review-offer-highlight')
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      window.setTimeout(() => target.classList.remove('review-offer-highlight'), 4000)
+    }
+  }
 </script>
+
+<style is:global>
+  .review-offer-highlight,
+  .review-offer-target.review-offer-highlight {
+    outline: 3px solid #facc15;
+    outline-offset: 4px;
+    border-radius: 16px;
+    box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.25);
+    transition: outline-color 0.3s ease, box-shadow 0.3s ease;
+  }
+</style>

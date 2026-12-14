@@ -32,7 +32,7 @@ export const REVIEW_OFFER_COPY = {
   pageLine: 'Review page — €129 one-time',
   benefits: [
     'A permanent, SEO-structured page about your business that stays up after any Boost ends',
-    'Indexed by Google and Bing, the kind of page AI search tools read and cite',
+    'Built to be easy for Google, Bing and AI search tools to read.',
     'A direct link to your website',
   ] as const,
   bundleBenefit: 'Plus 1 month at the top of the directory in a Featured spot',

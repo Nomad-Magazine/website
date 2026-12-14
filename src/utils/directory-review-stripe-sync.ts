@@ -11,11 +11,15 @@ import {
   insertReviewOrder,
   sponsoredSalesSpotAvailable,
 } from './directory-review-store'
+import { refundDuplicateReviewPayment } from './directory-review-refund'
+import { isActiveReviewOrderUniqueViolation } from './directory-review-guards'
 import {
   notifyAdminReviewOrderPaid,
   notifyOwnerReviewOrderPaid,
 } from './directory-console-notify'
 import { serviceClient } from './directory-vote-cast'
+
+export { isActiveReviewOrderUniqueViolation } from './directory-review-guards'
 
 function paymentIntentId(session: Stripe.Checkout.Session): string | null {
   const pi = session.payment_intent
@@ -49,10 +53,11 @@ async function listingTitle(listingId: string): Promise<string> {
 
 /**
  * Idempotent handler for one-time review Checkout (mode=payment).
- * Returns true when the session was a directory review purchase.
+ * Only activates on payment_status=paid. Returns true when the session was a directory review purchase.
+ * Duplicate paid sessions for a listing with an active order are refunded once (no throw).
  */
 export async function syncDirectoryReviewCheckout(
-  _stripe: Stripe,
+  stripe: Stripe,
   session: Stripe.Checkout.Session,
 ): Promise<boolean> {
   if (session.mode !== 'payment' || !isDirectoryReviewMetadata(session.metadata)) return false
@@ -66,6 +71,14 @@ export async function syncDirectoryReviewCheckout(
 
   const existing = await findReviewOrderBySessionId(session.id)
   if (existing) return true
+
+  if (session.payment_status !== 'paid') {
+    console.info('[directory-review] skipping checkout session until paid', {
+      sessionId: session.id,
+      payment_status: session.payment_status,
+    })
+    return true
+  }
 
   const ownerEmail =
     session.customer_email ||
@@ -94,17 +107,45 @@ export async function syncDirectoryReviewCheckout(
       ? session.amount_total
       : amountCentsForReviewOffer(offer)
 
-  await insertReviewOrder({
-    listingId,
-    userId,
-    offer,
-    stripeSessionId: session.id,
-    paymentIntent: paymentIntentId(session),
-    amount,
-    currency: session.currency || 'eur',
-    status,
-    featuredUntil,
-  })
+  const paymentIntent = paymentIntentId(session)
+
+  try {
+    await insertReviewOrder({
+      listingId,
+      userId,
+      offer,
+      stripeSessionId: session.id,
+      paymentIntent,
+      amount,
+      currency: session.currency || 'eur',
+      status,
+      featuredUntil,
+    })
+  } catch (error) {
+    if (isActiveReviewOrderUniqueViolation(error)) {
+      console.warn('[directory-review] listing already has an active review order; refunding duplicate payment', {
+        sessionId: session.id,
+        listingId,
+      })
+      if (paymentIntent) {
+        const refund = await refundDuplicateReviewPayment(stripe, {
+          paymentIntent,
+          sessionId: session.id,
+        })
+        if (!refund.ok) {
+          console.error('[directory-review] duplicate payment refund failed', refund.error)
+        }
+      }
+      return true
+    }
+    // Concurrent webhook for the same session — treat as idempotent success.
+    const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: string }).code || '') : ''
+    const message = error instanceof Error ? error.message : String(error ?? '')
+    if (code === '23505' && /stripe_session_id/i.test(message)) {
+      return true
+    }
+    throw error
+  }
 
   const title = await listingTitle(listingId)
   await notifyAdminReviewOrderPaid({

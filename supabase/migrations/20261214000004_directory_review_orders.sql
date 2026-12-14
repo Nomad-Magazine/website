@@ -31,6 +31,7 @@ for select to authenticated
 using (user_id = (select auth.uid()) or (select public.directory_is_admin()));
 
 -- Sponsored IDs for spotlight: Boost subscriptions + active one-time Featured months from review bundle.
+-- Starts from 20261214000001 (owner_hidden) and unions review_bundle Featured placements.
 create or replace function public.directory_public_active_sponsorships()
 returns table(listing_id text)
 language sql
@@ -44,6 +45,7 @@ as $$
   where s.status in ('active', 'trialing')
     and s.current_period_end > now()
     and l.published is not null
+    and not l.owner_hidden
     and l.status = 'approved'
 
   union
@@ -56,6 +58,7 @@ as $$
     and o.featured_until is not null
     and o.featured_until > now()
     and l.published is not null
+    and not l.owner_hidden
     and l.status = 'approved';
 $$;
 

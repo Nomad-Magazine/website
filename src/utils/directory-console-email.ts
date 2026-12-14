@@ -347,8 +347,8 @@ export function emailContentSanityCheck(
   const blob = `${content.subject}\n${content.html}\n${content.text}`
   if (/great news/i.test(blob)) throw new Error('Email copy must not include "Great news"')
   if (!/Valeria/.test(content.text)) throw new Error('Email must be signed as Valeria')
-  if (/dofollow|pagerank|guaranteed ranking|guaranteed ai citation/i.test(blob)) {
-    throw new Error('Email must not promise rankings, PageRank, or AI citations')
+  if (/dofollow|pagerank|guaranteed ranking|guaranteed ai citation|indexed by google|\bcite\b/i.test(blob)) {
+    throw new Error('Email must not promise rankings, PageRank, indexing, or AI citations')
   }
   if (options?.boostActive) {
     if (!/Your Boost is now active:/.test(content.text)) {

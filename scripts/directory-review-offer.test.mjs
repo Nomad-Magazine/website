@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import {
   REVIEW_BUNDLE_PRICE_ID,
   REVIEW_OFFER_COPY,
@@ -18,6 +20,12 @@ import {
   sponsoredSpotAvailable,
 } from '../src/utils/directory-review-offer.ts'
 import { buildAdminReviewOrderEmail, buildOwnerApprovalEmail, buildOwnerReviewOrderConfirmationEmail, emailContentSanityCheck } from '../src/utils/directory-console-email.ts'
+import {
+  duplicateReviewRefundIdempotencyKey,
+  isActiveReviewOrderUniqueViolation,
+  isStripeAlreadyRefundedError,
+  reviewRefundIdempotencyKey,
+} from '../src/utils/directory-review-guards.ts'
 
 describe('selectReviewOfferVariant', () => {
   test('hides when listing already bought a review page', () => {
@@ -239,5 +247,57 @@ describe('review refund idempotency (pure)', () => {
     // Request changes keeps paid review orders (admin path only calls refund on hardReject).
     expect(shouldRefundReviewOrderOnReject(false, { status: 'paid' })).toBe(true)
     expect(shouldRefundReviewOrderOnReject(true, { status: 'paid' })).toBe(false)
+  })
+
+  test('idempotency keys are stable per order / session', () => {
+    expect(reviewRefundIdempotencyKey('ord_1')).toBe('review-refund-ord_1')
+    expect(duplicateReviewRefundIdempotencyKey('cs_abc')).toBe('review-refund-dup-cs_abc')
+  })
+
+  test('already-refunded Stripe errors are treated as success on retry', () => {
+    expect(isStripeAlreadyRefundedError({ code: 'charge_already_refunded', message: 'x' })).toBe(true)
+    expect(isStripeAlreadyRefundedError(new Error('Charge ch_1 has already been refunded.'))).toBe(true)
+    expect(isStripeAlreadyRefundedError(new Error('card declined'))).toBe(false)
+  })
+})
+
+describe('review webhook guards', () => {
+  test('unique active-order index violations are detected', () => {
+    expect(
+      isActiveReviewOrderUniqueViolation({
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "directory_review_orders_one_active_per_listing"',
+      }),
+    ).toBe(true)
+    expect(
+      isActiveReviewOrderUniqueViolation({
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "directory_review_orders_stripe_session_id_key"',
+      }),
+    ).toBe(false)
+    expect(isActiveReviewOrderUniqueViolation({ code: '42501', message: 'permission' })).toBe(false)
+  })
+})
+
+describe('review offer copy', () => {
+  test('does not claim indexing or citations', () => {
+    const blob = [...REVIEW_OFFER_COPY.benefits, REVIEW_OFFER_COPY.heading, REVIEW_OFFER_COPY.finePrint].join('\n')
+    expect(blob).not.toMatch(/indexed by google|\bcite\b|dofollow|pagerank/i)
+    expect(REVIEW_OFFER_COPY.benefits[1]).toBe('Built to be easy for Google, Bing and AI search tools to read.')
+  })
+})
+
+describe('migration 20261214000004 keeps owner_hidden filter', () => {
+  test('both Boost and review_bundle branches exclude owner_hidden listings', () => {
+    const sql = readFileSync(
+      path.join(import.meta.dir, '../supabase/migrations/20261214000004_directory_review_orders.sql'),
+      'utf8',
+    )
+    const fn = sql.slice(sql.indexOf('create or replace function public.directory_public_active_sponsorships()'))
+    const boostBranch = fn.slice(0, fn.indexOf('union'))
+    const reviewBranch = fn.slice(fn.indexOf('union'))
+    expect(boostBranch).toMatch(/and not l\.owner_hidden/)
+    expect(reviewBranch).toMatch(/and not l\.owner_hidden/)
+    expect(fn.match(/and not l\.owner_hidden/g)?.length).toBeGreaterThanOrEqual(2)
   })
 })
