@@ -51,7 +51,6 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     .eq('id', listingId)
     .maybeSingle()
   if (listingError) return json({ error: 'Listing unavailable.' }, 403)
-  if (listing?.owner_hidden) return json({ error: 'Hidden listings cannot be sponsored.' }, 400)
   const eligibility = listingEligibleForBoostCheckout(listing, user.id)
   if (!eligibility.ok) return json({ error: eligibility.error }, eligibility.status)
 

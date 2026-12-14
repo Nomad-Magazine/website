@@ -3,11 +3,15 @@ import {
   ADD_LISTING_BOOST_BENEFITS,
   ADD_LISTING_BOOST_HEADING,
   ADD_LISTING_BOOST_PAY_COPY,
+  ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE,
   ADD_LISTING_BOOST_PLANS,
   ADD_LISTING_BOOST_SCARCITY,
   ADD_LISTING_BOOST_SOLD_OUT_COPY,
+  ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE,
   ADD_LISTING_BOOST_SUBLINE,
   ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
+  CONSOLE_BOOST_ADD_LISTING_HREF,
+  CONSOLE_BOOST_ELIGIBILITY_NOTE,
   addListingBoostWaitlistNote,
   ADD_LISTING_STEPS,
   addListingBoostNote,
@@ -58,6 +62,12 @@ describe('add-listing wizard', () => {
     expect(ADD_LISTING_BOOST_PAY_COPY).toContain('Stripe')
     expect(ADD_LISTING_BOOST_PAY_COPY).toContain('full refund')
     expect(ADD_LISTING_BOOST_PAY_COPY).not.toMatch(/authorized|not charged until/i)
+    expect(ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE).toMatch(/SPONSORED/)
+    expect(ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE).not.toMatch(/guaranteed/i)
+    expect(ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE).toMatch(/approved/)
+    expect(ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE).toMatch(/Full refund/)
+    expect(CONSOLE_BOOST_ELIGIBILITY_NOTE).toMatch(/pending review/i)
+    expect(CONSOLE_BOOST_ADD_LISTING_HREF).toBe('/nomad-directory-add/?plan=monthly')
     expect(addListingBoostWaitlistNote('yearly')).toContain('Boost waitlist')
     expect(addListingBoostWaitlistNote('yearly')).toContain('Annual Spotlight')
     expect(ADD_LISTING_BOOST_BENEFITS.length).toBe(3)

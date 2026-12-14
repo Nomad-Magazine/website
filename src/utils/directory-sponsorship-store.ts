@@ -24,6 +24,16 @@ export async function upsertDirectorySponsorship(options: {
     { onConflict: 'listing_id' },
   )
   if (error) throw error
+
+  // Console (and add-flow) payments for a free pending listing must flip boost_plan so admin
+  // badges and approve/reject paths treat it like a Boost chosen at submit.
+  if (['active', 'trialing', 'incomplete', 'past_due'].includes(options.subscription.status)) {
+    const { error: planError } = await serviceClient()
+      .from('directory_managed_listings')
+      .update({ boost_plan: options.plan })
+      .eq('id', options.listingId)
+    if (planError) throw planError
+  }
 }
 
 export function planFromSubscription(
