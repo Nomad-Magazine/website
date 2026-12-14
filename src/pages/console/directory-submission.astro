@@ -130,8 +130,9 @@ if (Astro.request.method === 'POST' && !error) {
                 </div>
                 <div class="field">
                   <>
-                    <label for="location">Location</label>
-                    <input id="location" name="location" maxlength="300" value={values.location} />
+                    <label for="location">Location <span class="muted">(only for physical places)</span></label>
+                    <input id="location" name="location" maxlength="300" placeholder="City, Country" value={values.location} aria-describedby="location-hint" />
+                    <p class="muted" id="location-hint">For coworkings, colivings, or projects focused on one country. Leave it empty if you're online or work worldwide.</p>
                   </>
                 </div>
               </>

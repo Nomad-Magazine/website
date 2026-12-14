@@ -128,8 +128,9 @@ const boostBenefits = [
               <p id="description-error" class:list={[errorClass, 'hidden']}></p>
             </div>
             <div>
-              <label for="location" class={labelClass}>Location <span class="text-gray-500 font-normal">(optional)</span></label>
-              <input id="location" name="location" maxlength="300" placeholder="City, Country or Online" class={fieldClass} aria-describedby="location-error" />
+              <label for="location" class={labelClass}>Location <span class="text-gray-500 font-normal">(only for physical places)</span></label>
+              <input id="location" name="location" maxlength="300" placeholder="City, Country" class={fieldClass} aria-describedby="location-hint location-error" />
+              <p id="location-hint" class={hintClass}>For coworkings, colivings, or projects focused on one country. Leave it empty if you're online or work worldwide.</p>
               <p id="location-error" class:list={[errorClass, 'hidden']}></p>
             </div>
             <details id="offer-details" class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
