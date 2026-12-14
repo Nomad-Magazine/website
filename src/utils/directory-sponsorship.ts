@@ -43,6 +43,49 @@ export function hasBlockingSponsorship(
   return isSponsorshipActive(row, nowMs)
 }
 
+/** Listings eligible for Boost checkout: owner-owned, pending review or already approved+published. */
+export function listingEligibleForBoostCheckout(
+  listing: { owner_id: string; status: string; published: unknown } | null | undefined,
+  userId: string,
+): { ok: true } | { ok: false; error: string; status: number } {
+  if (!listing || listing.owner_id !== userId) return { ok: false, error: 'Listing unavailable.', status: 403 }
+  const approvedLive = Boolean(listing.published) && listing.status === 'approved'
+  const pendingOwned = listing.status === 'pending'
+  if (!approvedLive && !pendingOwned) {
+    return { ok: false, error: 'Only pending or published listings you own can be sponsored.', status: 400 }
+  }
+  return { ok: true }
+}
+
+/** Hard sold-out for sales: 4 paid slots already taken (incl. pending-approval). */
+export function sponsoredSpotsSoldOut(activeCount: number, maxSpots = 4): boolean {
+  return activeCount >= maxSpots
+}
+
+/** True when an explicit admin Reject should cancel+refund a brand-new listing's paid Boost. */
+export function shouldRefundBoostOnReject(
+  hadPublished: boolean,
+  sponsorship: Pick<DirectorySponsorship, 'status' | 'current_period_end'> | null | undefined,
+): boolean {
+  if (hadPublished) return false
+  if (!sponsorship) return false
+  return isSponsorshipActive(sponsorship) || sponsorship.status === 'incomplete' || sponsorship.status === 'past_due'
+}
+
+export type BoostAdminBadge = 'paid' | 'unpaid' | 'refunded' | null
+
+export function boostAdminBadge(
+  boostPlan: string | null | undefined,
+  sponsorship: Pick<DirectorySponsorship, 'status' | 'current_period_end'> | null | undefined,
+): BoostAdminBadge {
+  const plan = (boostPlan || 'free').toLowerCase()
+  if (plan !== 'monthly' && plan !== 'yearly') return null
+  if (!sponsorship) return 'unpaid'
+  if (sponsorship.status === 'canceled' || sponsorship.status === 'canceled_over_cap') return 'refunded'
+  if (isSponsorshipActive(sponsorship)) return 'paid'
+  return 'unpaid'
+}
+
 export function isSponsorshipActive(row: Pick<DirectorySponsorship, 'status' | 'current_period_end'>, nowMs = Date.now()): boolean {
   if (!['active', 'trialing'].includes(row.status)) return false
   const end = Date.parse(row.current_period_end)

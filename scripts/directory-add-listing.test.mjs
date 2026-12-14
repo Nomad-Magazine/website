@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  ADD_LISTING_BOOST_BENEFITS,
+  ADD_LISTING_BOOST_PLANS,
+  ADD_LISTING_BOOST_SCARCITY,
+  ADD_LISTING_BOOST_SOLD_OUT_COPY,
+  addListingBoostWaitlistNote,
   ADD_LISTING_STEPS,
   addListingBoostNote,
   addListingPayload,
@@ -23,6 +28,23 @@ const valid = {
 describe('add-listing wizard', () => {
   test('steps end with the upsell and email verification', () => {
     expect(ADD_LISTING_STEPS.map((step) => step.id)).toEqual(['business', 'about', 'logo', 'boost', 'verify'])
+    expect(ADD_LISTING_STEPS.find((step) => step.id === 'boost')?.label).toBe('Boost')
+  })
+
+  test('boost plans keep Stripe prices and recommend yearly by default', () => {
+    expect(emptyAddListing.boost).toBe('yearly')
+    expect(ADD_LISTING_BOOST_PLANS.monthly.price).toBe('€19 / month')
+    expect(ADD_LISTING_BOOST_PLANS.yearly.price).toBe('€190 / year')
+    expect(ADD_LISTING_BOOST_PLANS.yearly.priceMain).toBe('€15.83')
+    expect(ADD_LISTING_BOOST_PLANS.yearly.recommended).toBe(true)
+    expect(ADD_LISTING_BOOST_PLANS.yearly.savingsBadge).toContain('2 months')
+    expect(ADD_LISTING_BOOST_SCARCITY).toBe('Only 4 Sponsored spots')
+    expect(ADD_LISTING_BOOST_SOLD_OUT_COPY).toBe('All 4 Sponsored spots are taken. Submit free now.')
+    expect(addListingBoostWaitlistNote('yearly')).toContain('Boost waitlist')
+    expect(addListingBoostWaitlistNote('yearly')).toContain('Boost yearly')
+    expect(ADD_LISTING_BOOST_BENEFITS.length).toBeGreaterThanOrEqual(2)
+    expect(ADD_LISTING_BOOST_BENEFITS.some((line) => /one of 4 Sponsored cards/i.test(line))).toBe(true)
+    expect(ADD_LISTING_BOOST_BENEFITS.every((line) => !/thousands|more clicks|top spot/i.test(line))).toBe(true)
   })
 
   test('website is normalised to HTTPS', () => {
@@ -76,9 +98,11 @@ describe('add-listing wizard', () => {
 
   test('boost choice becomes an admin note for every plan', () => {
     expect(addListingBoostNote('free')).toContain('Free listing')
-    expect(addListingBoostNote('monthly')).toContain('€19 / month')
+    expect(addListingBoostNote('monthly')).toContain('Boost monthly')
+    expect(addListingBoostNote('monthly')).toContain('payment pending')
     expect(addListingBoostNote('yearly')).toContain('€190 / year')
-    expect(addListingBoostNote('yearly')).toContain('Nothing was charged')
+    expect(addListingBoostNote('yearly', 'paid')).toContain('paid')
+    expect(addListingBoostNote('yearly')).not.toMatch(/abandoned checkout/i)
   })
 
   test('admin email includes the note only when given', () => {

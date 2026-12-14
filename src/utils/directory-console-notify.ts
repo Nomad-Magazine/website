@@ -1,10 +1,14 @@
 import { env } from 'cloudflare:workers'
 import { serviceClient } from './directory-vote-cast'
 import {
+  buildAdminBoostOverCapRefundEmail,
+  buildAdminBoostWaitlistEmail,
   buildAdminSubmissionEmail,
   buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
+  buildOwnerBoostOverCapRefundEmail,
   buildOwnerChangesRequestedEmail,
+  buildOwnerListingRejectedEmail,
   type ApprovalEmailContent,
 } from './directory-console-email'
 import {
@@ -127,6 +131,8 @@ export function notifyOwnerListingApproved(options: {
   /** Managed listing uuid for in-console notification rows. */
   managedListingId?: string
   origin?: string
+  /** Paid/active Boost already on this listing — skip the upsell line. */
+  boostActive?: boolean
 }): Promise<boolean> {
   return safeNotify(async () => {
     await notifyOwnerInApp({
@@ -139,6 +145,7 @@ export function notifyOwnerListingApproved(options: {
     const content = buildOwnerApprovalEmail({
       title: options.title,
       firstPublish: options.firstPublish,
+      boostActive: options.boostActive,
       directoryUrl: options.listingId ? `${base}/nomad_directory/#listing-${encodeURIComponent(options.listingId)}` : `${base}/nomad_directory/`,
       consoleUrl: `${base}/console/`,
     })
@@ -167,6 +174,25 @@ export function notifyOwnerListingChangesRequested(options: {
       title: options.title,
       feedback: options.feedback,
       isLive: options.isLive,
+      consoleUrl: `${base}/console/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
+  })
+}
+
+export function notifyOwnerListingRejected(options: {
+  ownerId: string
+  title: string
+  feedback: string
+  boostRefunded?: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildOwnerListingRejectedEmail({
+      title: options.title,
+      feedback: options.feedback,
+      boostRefunded: options.boostRefunded,
       consoleUrl: `${base}/console/`,
     })
     return deliverOwnerEmail(options.ownerId, content)
@@ -228,5 +254,69 @@ export function notifyAdminListingVisibility(options: {
     })
     const result = await sendResend(to, content, { testMode })
     return result.ok
+  })
+}
+
+async function deliverAdminEmail(content: ApprovalEmailContent, origin?: string): Promise<boolean> {
+  const routing = emailEnv()
+  const adminLive = optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
+  const { to, testMode } = resolveConsoleNotificationRecipient(routing, adminLive)
+  void origin
+  const result = await sendResend(to, content, { testMode })
+  return result.ok
+}
+
+export function notifyOwnerBoostOverCapRefund(options: {
+  ownerId: string
+  title: string
+  refunded: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildOwnerBoostOverCapRefundEmail({
+      title: options.title,
+      refunded: options.refunded,
+      consoleUrl: `${base}/console/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
+  })
+}
+
+export function notifyAdminBoostOverCapRefund(options: {
+  title: string
+  listingId: string
+  refunded: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildAdminBoostOverCapRefundEmail({
+      title: options.title,
+      listingId: options.listingId,
+      refunded: options.refunded,
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    return deliverAdminEmail(content, options.origin)
+  })
+}
+
+export function notifyAdminBoostWaitlist(options: {
+  title: string
+  ownerEmail: string
+  preferredPlan: string
+  note?: string
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildAdminBoostWaitlistEmail({
+      title: options.title,
+      ownerEmail: options.ownerEmail,
+      preferredPlan: options.preferredPlan,
+      note: options.note,
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    return deliverAdminEmail(content, options.origin)
   })
 }

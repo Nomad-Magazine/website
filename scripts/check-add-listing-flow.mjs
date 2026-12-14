@@ -189,6 +189,45 @@ const stepLabel = (page) => page.locator('#progress-label').textContent()
 async function walk(browser, { width, height, label, boost, mobile }) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 })
   const page = await context.newPage()
+  // Pay-at-submit Boost: mock Stripe checkout redirect back to the wizard done screen.
+  await page.route('**/api/directory-sponsorship-checkout/', async (route) => {
+    const post = route.request().postDataJSON() || {}
+    const listingId = post.listing_id || '00000000-0000-4000-8000-000000000099'
+    const plan = post.plan === 'yearly' ? 'yearly' : 'monthly'
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        url:
+          base +
+          '/nomad-directory-add/?boost=paid&listing_id=' +
+          encodeURIComponent(listingId) +
+          '&plan=' +
+          plan +
+          '&session_id=cs_test_flow',
+      }),
+    })
+  })
+  await page.route('**/api/directory-boost-payment-status/**', async (route) => {
+    const u = new URL(route.request().url())
+    const ok = Boolean(u.searchParams.get('session_id') && u.searchParams.get('listing_id'))
+    await route.fulfill({
+      status: ok ? 200 : 400,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        ok
+          ? { confirmed: true, payment_status: 'paid', status: 'complete' }
+          : { confirmed: false, error: 'Missing listing.' },
+      ),
+    })
+  })
+  await page.route('**/api/directory-boost-availability/', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ sold_out: false, max: 4 }),
+    })
+  })
   const consoleErrors = []
   page.on('pageerror', (err) => consoleErrors.push(String(err)))
   const s = (name, full = 'wizard') => shot(page, label + name, width, full)
@@ -252,13 +291,15 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   await page.click('#wizard-next')
   assert.equal(await stepLabel(page), 'Step 4 of 5')
 
-  // Step 4 preview + upsell
-  assert.equal(await page.locator('#card-title').textContent(), title)
-  assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Continue with free listing')
+  // Step 4 Boost upsell (yearly is the recommended default)
+  assert.equal(await page.locator('#boost-spot-title').textContent(), title)
+  assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Continue')
+  assert.equal(await page.locator('input[name="boost"][value="yearly"]').isChecked(), true)
+  assert.equal(await page.locator('#boost-sold-out').isHidden(), true)
   await s('4-preview-upsell')
   if (boost) {
     await page.click('label.boost-option:has(input[value="' + boost + '"])')
-    assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Continue')
+    assert.equal((await page.locator('#wizard-next').textContent()).trim(), boost === 'free' ? 'Continue with free listing' : 'Continue')
     await s('4-preview-upsell-' + boost + '-selected')
     await page.click('#wizard-next')
   } else {
@@ -292,7 +333,13 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   await page.waitForSelector('#state-done:not(.hidden)', { timeout: 20000 })
   assert.equal(new URL(page.url()).pathname, '/nomad-directory-add/')
   assert.equal(await page.locator('#done-title').textContent(), title)
-  assert.equal(await visible(page, '#done-boost'), Boolean(boost))
+  if (boost) {
+    assert.equal(await visible(page, '#done-boost-paid'), true)
+    assert.match(await page.locator('#done-heading').textContent(), /Boost paid/i)
+  } else {
+    assert.equal(await visible(page, '#done-boost-paid'), false)
+    assert.equal(await visible(page, '#done-boost-canceled'), false)
+  }
   assert.equal(await page.evaluate(() => localStorage.getItem('nomad-directory-add-v1')), null, 'saved form cleared after submit')
   await s('7-submitted')
   const saved = db.listings.at(-1)
@@ -317,6 +364,8 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   assert.equal(await reviewForm.count(), 1, 'listing in review queue')
   const queueText = await page.locator('main').textContent()
   assert.match(queueText, /New listing/)
+  assert.equal(await reviewForm.locator('button[value=changes]').count(), 1, 'Request changes action')
+  assert.equal(await reviewForm.locator('button[value=reject]').count(), 1, 'Reject action for new listing')
   await s('8-admin-queue', true)
   await reviewForm.locator('button[value=approve]').click()
   await page.waitForLoadState('networkidle')

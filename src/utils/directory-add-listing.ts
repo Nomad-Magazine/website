@@ -5,13 +5,26 @@ export const ADD_LISTING_STEPS = [
   { id: 'business', label: 'Business' },
   { id: 'about', label: 'Details' },
   { id: 'logo', label: 'Logo' },
-  { id: 'boost', label: 'Preview' },
+  { id: 'boost', label: 'Boost' },
   { id: 'verify', label: 'Email' },
 ] as const
 export type AddListingStepId = (typeof ADD_LISTING_STEPS)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
 export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string; newsletter_opt_in: boolean }
 export type AddListingErrors = Partial<Record<keyof AddListingValues | 'logo', string>>
+
+export type AddListingBoostPlan = {
+  label: string
+  /** Compact price string used in admin notes and the done screen (keep stable). */
+  price: string
+  /** Large figure on the plan card (yearly shows monthly equivalent). */
+  priceMain: string
+  period: string
+  blurb: string
+  billedAs?: string
+  savingsBadge?: string
+  recommended?: boolean
+}
 
 export const emptyAddListing: AddListingValues = {
   title: '',
@@ -20,7 +33,8 @@ export const emptyAddListing: AddListingValues = {
   description: '',
   location: '',
   special_offer: '',
-  boost: 'free',
+  // Yearly is the conversion default (recommended); free stays available via the secondary path.
+  boost: 'yearly',
   email: '',
   contact_first_name: '',
   contact_last_name: '',
@@ -28,9 +42,47 @@ export const emptyAddListing: AddListingValues = {
 }
 
 /** Paid options shown on the upsell step; prices match the existing Stripe Boost prices (console /console/boost/). */
-export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, { label: string; price: string }> = {
-  monthly: { label: 'Boost monthly', price: '€19 / month' },
-  yearly: { label: 'Boost yearly', price: '€190 / year' },
+export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, AddListingBoostPlan> = {
+  monthly: {
+    label: 'Boost monthly',
+    price: '€19 / month',
+    priceMain: '€19',
+    period: '/ month',
+    blurb: 'Sponsored spotlight · cancel any time',
+  },
+  yearly: {
+    label: 'Boost yearly',
+    price: '€190 / year',
+    priceMain: '€15.83',
+    period: '/ month',
+    billedAs: '€190 billed yearly',
+    savingsBadge: 'Save 2 months',
+    blurb: 'Best value — same spotlight, 2 months free',
+    recommended: true,
+  },
+}
+
+/** Benefit bullets for the Boost upsell step (shared with the page for a single source of copy). */
+export const ADD_LISTING_BOOST_BENEFITS = [
+  'One of 4 Sponsored cards at the top of the directory and on the homepage (labelled SPONSORED)',
+  'Also shown on matching category and country pages',
+] as const
+
+/** Honest scarcity line — matches SPOTLIGHT_MAX_SPONSORED in directory-spotlight. */
+export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Sponsored spots'
+
+export const ADD_LISTING_BOOST_PAY_COPY =
+  "You'll pay securely with Stripe after confirming your email. Your Boost starts the moment your listing is approved — if it isn't approved, you get a full refund."
+
+export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
+  'All 4 Sponsored spots are taken. Submit free now.'
+
+export const ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL = 'Email me when a Sponsored spot opens'
+
+/** Admin / review note when a free submit happens while Sponsored spots are full. */
+export function addListingBoostWaitlistNote(preferredPlan: 'monthly' | 'yearly'): string {
+  const plan = ADD_LISTING_BOOST_PLANS[preferredPlan]
+  return `Boost waitlist: owner wants ${plan.label} (${plan.price}) when a Sponsored spot opens.`
 }
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
@@ -113,15 +165,15 @@ export function addListingPayload(values: AddListingValues, image = ''): Listing
   }
 }
 
+export type AddListingBoostPaymentState = 'unpaid' | 'paid' | 'unknown'
+
 /** One line for the admin review email with the Boost plan chosen on the upsell step. */
-export function addListingBoostNote(boost: AddListingBoost): string {
-  if (boost === 'free') return 'Boost plan chosen: Free listing.'
+export function addListingBoostNote(
+  boost: AddListingBoost,
+  payment: AddListingBoostPaymentState = 'unpaid',
+): string {
+  if (boost === 'free') return 'Boost: Free listing.'
   const plan = ADD_LISTING_BOOST_PLANS[boost]
-  return (
-    'Boost plan chosen: ' +
-    plan.label +
-    ' (' +
-    plan.price +
-    '). Nothing was charged; they can start it from Boost in the console once the listing is approved.'
-  )
+  const status = payment === 'paid' ? 'paid' : 'payment pending'
+  return `${plan.label}, ${status} (${plan.price}). Boost goes live only on approval.`
 }

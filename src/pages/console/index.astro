@@ -10,6 +10,10 @@ import {
   isListingOwnerHidden,
 } from '~/utils/directory-listing-visibility'
 import { isSponsorshipActive, type DirectorySponsorship } from '~/utils/directory-sponsorship'
+import { isOverCapCanceledStatus } from '~/utils/directory-boost-cap'
+import { sponsoredSalesCapReached } from '~/utils/directory-boost-checkout'
+import { ADD_LISTING_BOOST_PLANS } from '~/utils/directory-add-listing'
+import { serviceClient } from '~/utils/directory-vote-cast'
 import { getDirectoryEntries } from '~/utils/directory'
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 let listings: WorkspaceListing[] = [],
@@ -17,6 +21,7 @@ let listings: WorkspaceListing[] = [],
   autoLinked: { listing_id: string; title: string }[] = [],
   error = ''
 const sponsorships = new Map<string, DirectorySponsorship>()
+let sponsoredSoldOut = false
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const result = await supabase.rpc('directory_claim_listing', { p_legacy_id: String(form.get('legacy_id') || '') })
@@ -38,6 +43,8 @@ try {
   for (const row of (sponsorshipRows ?? []) as DirectorySponsorship[]) {
     sponsorships.set(row.listing_id, row)
   }
+  const { data: capRows } = await serviceClient().from('directory_sponsorships').select('status').in('status', ['active', 'trialing'])
+  sponsoredSoldOut = sponsoredSalesCapReached(capRows ?? [])
 } catch (err) {
   error = workspaceError(err)
 }
@@ -139,6 +146,20 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
       const hadActiveBoost = sponsorship ? isSponsorshipActive(sponsorship) : false
       const boostNote =
         hadActiveBoost && sponsorship ? formatBoostPeriodEndNote(sponsorship.current_period_end) || '' : ''
+      const boostPlan = String(listing.boost_plan || 'free')
+      const sponsorshipEnded =
+        Boolean(sponsorship) &&
+        (sponsorship!.status === 'canceled' ||
+          isOverCapCanceledStatus(sponsorship!.status) ||
+          sponsorship!.status === 'unpaid')
+      const unpaidBoost =
+        !hidden &&
+        (listing.status === 'pending' || listing.status === 'approved') &&
+        (boostPlan === 'monthly' || boostPlan === 'yearly') &&
+        !(sponsorship && isSponsorshipActive(sponsorship)) &&
+        !sponsorshipEnded
+      const unpaidPlan = unpaidBoost && !sponsoredSoldOut ? ADD_LISTING_BOOST_PLANS[boostPlan as 'monthly' | 'yearly'] : null
+      const showSoldOutNote = unpaidBoost && sponsoredSoldOut
       return (
         <section
           class="panel listing-card"
@@ -170,6 +191,26 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
               {boostNote
                 ? ` ${boostNote}`
                 : ' You can Boost again any time after you show the listing.'}
+            </p>
+          )}
+          {unpaidPlan && (
+            <div class="notice actions" data-complete-boost="1" style="margin-top: 0.75rem;">
+              <p style="margin: 0 0 0.5rem;">
+                <strong>Complete your Boost payment</strong> — {unpaidPlan.label} ({unpaidPlan.price}).
+              </p>
+              <button
+                type="button"
+                class="button console-complete-boost"
+                data-listing-id={listing.id}
+                data-plan={boostPlan}
+              >
+                Complete Boost payment
+              </button>
+            </div>
+          )}
+          {showSoldOutNote && (
+            <p class="notice" data-boost-sold-out="1" style="margin-top: 0.75rem;">
+              Sponsored spots are full.
             </p>
           )}
           <div class="listing-actions actions">
@@ -471,5 +512,27 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
       confirmBtn.disabled = false
       setDialogError(err instanceof Error ? err.message : 'Could not update listing visibility.')
     }
+  })
+
+  document.querySelectorAll<HTMLButtonElement>('.console-complete-boost').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const listingId = button.dataset.listingId
+      const plan = button.dataset.plan === 'yearly' ? 'yearly' : button.dataset.plan === 'monthly' ? 'monthly' : null
+      if (!listingId || !plan) return
+      button.disabled = true
+      try {
+        const response = await fetch('/api/directory-sponsorship-checkout/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ listing_id: listingId, plan }),
+        })
+        const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
+        if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Boost checkout.')
+        window.location.href = data.url
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Could not start Boost checkout.')
+        button.disabled = false
+      }
+    })
   })
 </script>

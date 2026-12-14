@@ -70,6 +70,8 @@ describe('boost plan persistence helpers', () => {
     expect(addListingBoostNote('free')).toContain('Free listing')
     expect(addListingBoostNote('monthly')).toContain('Boost monthly')
     expect(addListingBoostNote('yearly')).toContain('Boost yearly')
+    expect(addListingBoostNote('monthly')).toContain('payment pending')
+    expect(addListingBoostNote('monthly', 'paid')).toMatch(/\bpaid\b/)
   })
 
   test('preserves boost_plan on edit when p_boost_plan is omitted', () => {
