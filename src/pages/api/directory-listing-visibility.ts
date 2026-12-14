@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { notifyAdminListingVisibility } from '~/utils/directory-console-notify'
 import {
   assertListingVisibilityAction,
+  formatBoostPeriodEndNote,
   listingTitleForVisibility,
   parseVisibilityAction,
   type VisibilityListing,
@@ -83,34 +84,46 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   }
 
   let boostNotice: string | undefined
-  if (hide) {
-    const { data: sponsorship } = await supabase
-      .from('directory_sponsorships')
-      .select('status, current_period_end, stripe_subscription_id')
-      .eq('listing_id', listingId)
-      .maybeSingle()
+  const { data: sponsorship } = await supabase
+    .from('directory_sponsorships')
+    .select('status, current_period_end, stripe_subscription_id')
+    .eq('listing_id', listingId)
+    .maybeSingle()
 
+  const activeBoost =
+    sponsorship && isSponsorshipActive(sponsorship as DirectorySponsorship)
+      ? (sponsorship as Pick<DirectorySponsorship, 'status' | 'current_period_end' | 'stripe_subscription_id'>)
+      : null
+
+  if (hide && activeBoost) {
     const stripeKey = getSecret('STRIPE_SECRET_KEY')
     const cancel = await cancelBoostSubscriptionAtPeriodEnd({
-      sponsorship: sponsorship as Pick<DirectorySponsorship, 'status' | 'current_period_end' | 'stripe_subscription_id'> | null,
+      sponsorship: activeBoost,
       stripeSecretKey: stripeKey && !/_PLACEHOLDER$/i.test(stripeKey) ? stripeKey : undefined,
       listingId,
     })
-    boostNotice = cancel.notice
-    if (cancel.canceled || (sponsorship && isSponsorshipActive(sponsorship as DirectorySponsorship))) {
-      boostNotice =
-        boostNotice ||
-        'Your Boost sponsorship will end at the current billing period. You can Boost again after you show the listing.'
+    boostNotice =
+      formatBoostPeriodEndNote(activeBoost.current_period_end) ||
+      cancel.notice ||
+      'Your Boost stays active until the current billing period ends. Show again does not restart it.'
+    if (cancel.notice && !cancel.canceled) {
+      boostNotice = `${boostNotice} ${cancel.notice}`
     }
+  } else if (activeBoost) {
+    boostNotice = formatBoostPeriodEndNote(activeBoost.current_period_end) || undefined
   }
 
+  const smartSuiteNote = smartSuiteOk
+    ? null
+    : 'SmartSuite published flag was not updated; please set it manually so the cache stays in sync.'
+
   const title = listingTitleForVisibility(gate.listing)
-  void notifyAdminListingVisibility({
+  await notifyAdminListingVisibility({
     title,
     action,
     origin: url.origin,
     ownerEmail: user.email || undefined,
-    note: boostNotice,
+    note: [boostNotice, smartSuiteNote].filter(Boolean).join(' ') || undefined,
   })
 
   return json({
@@ -119,5 +132,6 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     owner_hidden: hide,
     smartsuite_synced: smartSuiteOk,
     boost_notice: boostNotice || null,
+    smartsuite_notice: smartSuiteNote,
   })
 }

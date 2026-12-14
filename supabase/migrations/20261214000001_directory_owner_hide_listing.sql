@@ -110,10 +110,26 @@ as $$
     and l.status = 'approved';
 $$;
 
+-- Request-time exclusion from the bundled SmartSuite cache (sf4ad525dd may still be true until CI sync).
+create or replace function public.directory_owner_hidden_listing_ids()
+returns table(listing_id text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(l.legacy_id, l.id::text)
+  from public.directory_managed_listings l
+  where l.owner_hidden;
+$$;
+
 revoke all on function public.directory_public_listings(), public.directory_public_updates() from public;
 grant execute on function public.directory_public_listings(), public.directory_public_updates() to anon, authenticated;
 
 revoke all on function public.directory_public_active_sponsorships() from public;
 grant execute on function public.directory_public_active_sponsorships() to anon, authenticated;
+
+revoke all on function public.directory_owner_hidden_listing_ids() from public;
+grant execute on function public.directory_owner_hidden_listing_ids() to anon, authenticated;
 
 commit;

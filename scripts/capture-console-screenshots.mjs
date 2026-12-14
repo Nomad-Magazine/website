@@ -463,7 +463,7 @@ async function capture(page, name, route, width, height, hooks = {}) {
     await page.locator('.listing-card .console-more-trigger').first().click()
     await page.waitForSelector('.listing-card .console-more-menu:not([hidden])')
     await page.locator('[data-hide-listing]').first().click()
-    await page.waitForSelector('#hide-listing-dialog:not([hidden])')
+    await page.waitForSelector('#visibility-listing-dialog:not([hidden])')
   }
   const out = path.join(outDir, `${phase}-${name}-${width}.png`)
   await page.screenshot({ path: out, fullPage: true })
@@ -656,6 +656,7 @@ try {
       files.push(
         await capture(page, `hide-dialog${suffix}`, '/console/', width, mobile ? 1400 : 1100, {
           fixture: 'single',
+          sponsorship: 'active',
           openHideDialog: true,
           admin: false,
         }),

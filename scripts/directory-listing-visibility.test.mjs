@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  approveSyncPublishedFlag,
   assertListingVisibilityAction,
   canHideListing,
   canShowListing,
+  excludeHiddenDirectoryRecords,
+  formatBoostPeriodEndNote,
   isListingOwnerHidden,
   isListingPubliclyVisible,
   listingTitleForVisibility,
@@ -11,6 +14,7 @@ import {
 import { listingStatusChip } from '../src/utils/directory-workspace.ts'
 import { cancelBoostSubscriptionAtPeriodEnd } from '../src/utils/directory-sponsorship-cancel.ts'
 import { buildAdminVisibilityEmail } from '../src/utils/directory-console-email.ts'
+import { buildSmartSuiteApproveUpdate, mapListingToSmartSuiteFields } from '../src/utils/directory-smartsuite-sync.ts'
 
 const OWNER = '00000000-0000-4000-8000-000000000001'
 const OTHER = '00000000-0000-4000-8000-000000000099'
@@ -144,5 +148,41 @@ describe('admin visibility email', () => {
     })
     expect(show.subject).toBe('Directory listing shown again: Harbor Coliving')
     expect(show.text).toContain('showed again')
+  })
+})
+
+describe('request-time hidden cache filter', () => {
+  test('drops owner-hidden ids from merged records', () => {
+    const records = [{ id: 'a', sf4ad525dd: true }, { id: 'b', sf4ad525dd: true }, { id: 'c', sf4ad525dd: true }]
+    expect(excludeHiddenDirectoryRecords(records, ['b']).map((row) => row.id)).toEqual(['a', 'c'])
+    expect(excludeHiddenDirectoryRecords(records, new Set())).toEqual(records)
+  })
+})
+
+describe('approve sync published flag', () => {
+  test('keeps SmartSuite unpublished when owner_hidden', () => {
+    expect(approveSyncPublishedFlag(true)).toBe(false)
+    expect(approveSyncPublishedFlag(false)).toBe(true)
+    expect(approveSyncPublishedFlag(null)).toBe(true)
+    const fields = mapListingToSmartSuiteFields({
+      draft: liveListing.published,
+      categoryValue: '46e2f0e9-76bf-4a13-ac13-be5f58a6e2e4',
+      contactFirstName: 'Ada',
+      contactLastName: 'Lovelace',
+      email: 'owner@example.com',
+      boostPlan: 'free',
+      newsletterOptIn: false,
+      published: approveSyncPublishedFlag(true),
+      source: 'console-admin-approve',
+    })
+    expect(buildSmartSuiteApproveUpdate(fields).published).toBe(false)
+  })
+})
+
+describe('boost period note', () => {
+  test('formats end date while period is active', () => {
+    const note = formatBoostPeriodEndNote('2099-06-01T00:00:00Z', Date.parse('2026-12-14T00:00:00Z'))
+    expect(note).toBe('Your Boost stays active until 1 Jun 2099, then ends. Show again does not restart it.')
+    expect(formatBoostPeriodEndNote('2020-01-01T00:00:00Z', Date.parse('2026-12-14T00:00:00Z'))).toBeNull()
   })
 })

@@ -4,7 +4,11 @@ import BusinessPicker from '~/components/console/BusinessPicker.astro'
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { listingStatusChip, loadWorkspace, workspaceError, type WorkspaceListing, type WorkspacePost } from '~/utils/directory-workspace'
-import { isListingPubliclyVisible, isListingOwnerHidden } from '~/utils/directory-listing-visibility'
+import {
+  formatBoostPeriodEndNote,
+  isListingPubliclyVisible,
+  isListingOwnerHidden,
+} from '~/utils/directory-listing-visibility'
 import { isSponsorshipActive, type DirectorySponsorship } from '~/utils/directory-sponsorship'
 import { getDirectoryEntries } from '~/utils/directory'
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
@@ -44,6 +48,8 @@ const publishedCount = listings.filter((l) => isListingPubliclyVisible(l)).lengt
 const awaitingReview = listings.filter((l) => l.status === 'pending').length + posts.filter((p) => p.status === 'pending').length
 const showStats = !(listings.length === 1 && publishedCount === 1 && awaitingReview === 0)
 const hasListings = listings.length > 0
+const visibilityFlash = Astro.url.searchParams.get('visibility')
+const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
 ---
 
 <ConsoleLayout title="My listings" currentPage="dashboard">
@@ -68,6 +74,22 @@ const hasListings = listings.length > 0
     error && (
       <p role="alert" class="notice error">
         {error}
+      </p>
+    )
+  }
+  {
+    visibilityFlash === 'hide' && (
+      <p role="status" class="notice">
+        Listing hidden from the Nomad Directory.
+        {smartsuiteFlash && ' SmartSuite was not updated — an admin was notified to fix the published flag.'}
+      </p>
+    )
+  }
+  {
+    visibilityFlash === 'show' && (
+      <p role="status" class="notice">
+        Listing is visible in the Nomad Directory again.
+        {smartsuiteFlash && ' SmartSuite was not updated — an admin was notified to fix the published flag.'}
       </p>
     )
   }
@@ -115,6 +137,8 @@ const hasListings = listings.length > 0
       const name = listing.published?.title || listing.draft.title
       const sponsorship = sponsorships.get(listing.id)
       const hadActiveBoost = sponsorship ? isSponsorshipActive(sponsorship) : false
+      const boostNote =
+        hadActiveBoost && sponsorship ? formatBoostPeriodEndNote(sponsorship.current_period_end) || '' : ''
       return (
         <section
           class="panel listing-card"
@@ -122,6 +146,7 @@ const hasListings = listings.length > 0
           data-listing-version={listing.version}
           data-listing-name={name}
           data-owner-hidden={hidden ? 'true' : 'false'}
+          data-boost-note={boostNote}
         >
           <div class="row">
             <span class={`tag tag-${chip.tone}`}>{chip.label}</span>
@@ -140,10 +165,10 @@ const hasListings = listings.length > 0
           </div>
           {listing.review_notes && <p class="notice">Reviewer: {listing.review_notes}</p>}
           {hidden && (
-            <p class="notice muted" role="status">
+            <p class="notice muted listing-hidden-note" role="status">
               Hidden from the Nomad Directory. Your votes and details are kept.
-              {hadActiveBoost
-                ? ' Any Boost sponsorship is set to end at the current billing period — you can Boost again after you show the listing.'
+              {boostNote
+                ? ` ${boostNote}`
                 : ' You can Boost again any time after you show the listing.'}
             </p>
           )}
@@ -164,6 +189,7 @@ const hasListings = listings.length > 0
                 data-listing-id={listing.id}
                 data-listing-version={listing.version}
                 data-listing-name={name}
+                data-boost-note={boostNote}
               >
                 Show again
               </button>
@@ -203,6 +229,7 @@ const hasListings = listings.length > 0
                     data-listing-id={listing.id}
                     data-listing-version={listing.version}
                     data-listing-name={name}
+                    data-boost-note={boostNote}
                   >
                     Hide listing
                   </button>
@@ -247,21 +274,21 @@ const hasListings = listings.length > 0
 
   <div
     class="console-dialog"
-    id="hide-listing-dialog"
+    id="visibility-listing-dialog"
     role="dialog"
     aria-modal="true"
-    aria-labelledby="hide-listing-title"
+    aria-labelledby="visibility-listing-title"
     hidden
   >
-    <div class="console-dialog-backdrop" data-hide-dialog-cancel tabindex="-1"></div>
+    <div class="console-dialog-backdrop" data-visibility-dialog-cancel tabindex="-1"></div>
     <div class="console-dialog-panel">
-      <h2 id="hide-listing-title">Hide listing</h2>
-      <p id="hide-listing-message" class="muted"></p>
+      <h2 id="visibility-listing-title">Hide listing</h2>
+      <p id="visibility-listing-message" class="muted"></p>
       <div class="console-dialog-actions">
-        <button type="button" class="button" id="hide-listing-confirm">Hide</button>
-        <button type="button" class="button secondary" data-hide-dialog-cancel>Cancel</button>
+        <button type="button" class="button" id="visibility-listing-confirm">Hide</button>
+        <button type="button" class="button secondary" data-visibility-dialog-cancel>Cancel</button>
       </div>
-      <p class="notice error" id="hide-listing-error" hidden role="alert"></p>
+      <p class="notice error" id="visibility-listing-error" hidden role="alert"></p>
     </div>
   </div>
 </ConsoleLayout>
@@ -322,11 +349,12 @@ const hasListings = listings.length > 0
     document.querySelectorAll<HTMLElement>('[data-console-more]').forEach(closeMenu)
   })
 
-  const dialog = document.getElementById('hide-listing-dialog') as HTMLElement | null
-  const message = document.getElementById('hide-listing-message')
-  const errorEl = document.getElementById('hide-listing-error')
-  const confirmBtn = document.getElementById('hide-listing-confirm') as HTMLButtonElement | null
-  let pending: { id: string; version: number; name: string } | null = null
+  const dialog = document.getElementById('visibility-listing-dialog') as HTMLElement | null
+  const titleEl = document.getElementById('visibility-listing-title')
+  const message = document.getElementById('visibility-listing-message')
+  const errorEl = document.getElementById('visibility-listing-error')
+  const confirmBtn = document.getElementById('visibility-listing-confirm') as HTMLButtonElement | null
+  let pending: { id: string; version: number; name: string; action: 'hide' | 'show' } | null = null
   let lastFocus: HTMLElement | null = null
 
   const setDialogError = (text: string) => {
@@ -340,18 +368,40 @@ const hasListings = listings.length > 0
     dialog.hidden = true
     pending = null
     setDialogError('')
+    if (confirmBtn) confirmBtn.disabled = false
     lastFocus?.focus()
     lastFocus = null
   }
 
-  const openHideDialog = (id: string, version: number, name: string, trigger: HTMLElement) => {
-    if (!dialog || !message) return
-    pending = { id, version, name }
+  const openVisibilityDialog = (
+    action: 'hide' | 'show',
+    id: string,
+    version: number,
+    name: string,
+    boostNote: string,
+    trigger: HTMLElement,
+  ) => {
+    if (!dialog || !message || !titleEl || !confirmBtn) return
+    pending = { id, version, name, action }
     lastFocus = trigger
-    message.textContent = `Hide ${name} from the Nomad Directory? It will disappear from the directory right away. Your votes and details are kept, and you can show it again any time.`
+    if (action === 'hide') {
+      titleEl.textContent = 'Hide listing'
+      confirmBtn.textContent = 'Hide'
+      message.textContent = [
+        `Hide ${name} from the Nomad Directory? It will disappear from the directory right away. Your votes and details are kept, and you can show it again any time.`,
+        boostNote,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    } else {
+      titleEl.textContent = 'Show listing again'
+      confirmBtn.textContent = 'Show again'
+      message.textContent = [`Show ${name} in the Nomad Directory again?`, boostNote].filter(Boolean).join(' ')
+    }
     setDialogError('')
+    confirmBtn.disabled = false
     dialog.hidden = false
-    confirmBtn?.focus()
+    confirmBtn.focus()
   }
 
   const postVisibility = async (action: 'hide' | 'show', id: string, version: number) => {
@@ -360,11 +410,21 @@ const hasListings = listings.length > 0
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ listing_id: id, action, version }),
     })
-    const data = (await response.json().catch(() => ({}))) as { error?: unknown }
+    const data = (await response.json().catch(() => ({}))) as {
+      error?: unknown
+      smartsuite_synced?: unknown
+    }
     if (!response.ok) {
       throw new Error(typeof data.error === 'string' ? data.error : 'Could not update listing visibility.')
     }
     return data
+  }
+
+  const finishVisibility = (action: 'hide' | 'show', smartsuiteSynced: boolean) => {
+    const params = new URLSearchParams()
+    params.set('visibility', action)
+    if (!smartsuiteSynced) params.set('smartsuite', '0')
+    window.location.assign(`/console/?${params.toString()}`)
   }
 
   document.querySelectorAll<HTMLButtonElement>('[data-hide-listing]').forEach((button) => {
@@ -372,28 +432,24 @@ const hasListings = listings.length > 0
       const id = button.dataset.listingId || ''
       const version = Number(button.dataset.listingVersion || '')
       const name = button.dataset.listingName || 'this listing'
+      const boostNote = button.dataset.boostNote || ''
       if (!id || !Number.isInteger(version)) return
-      openHideDialog(id, version, name, button)
+      openVisibilityDialog('hide', id, version, name, boostNote, button)
     })
   })
 
   document.querySelectorAll<HTMLButtonElement>('[data-show-listing]').forEach((button) => {
-    button.addEventListener('click', async () => {
+    button.addEventListener('click', () => {
       const id = button.dataset.listingId || ''
       const version = Number(button.dataset.listingVersion || '')
+      const name = button.dataset.listingName || 'this listing'
+      const boostNote = button.dataset.boostNote || ''
       if (!id || !Number.isInteger(version)) return
-      button.disabled = true
-      try {
-        await postVisibility('show', id, version)
-        window.location.reload()
-      } catch (err) {
-        button.disabled = false
-        alert(err instanceof Error ? err.message : 'Could not show listing.')
-      }
+      openVisibilityDialog('show', id, version, name, boostNote, button)
     })
   })
 
-  dialog?.querySelectorAll('[data-hide-dialog-cancel]').forEach((el) => {
+  dialog?.querySelectorAll('[data-visibility-dialog-cancel]').forEach((el) => {
     el.addEventListener('click', () => closeDialog())
   })
 
@@ -409,11 +465,11 @@ const hasListings = listings.length > 0
     confirmBtn.disabled = true
     setDialogError('')
     try {
-      await postVisibility('hide', pending.id, pending.version)
-      window.location.reload()
+      const data = await postVisibility(pending.action, pending.id, pending.version)
+      finishVisibility(pending.action, data.smartsuite_synced !== false)
     } catch (err) {
       confirmBtn.disabled = false
-      setDialogError(err instanceof Error ? err.message : 'Could not hide listing.')
+      setDialogError(err instanceof Error ? err.message : 'Could not update listing visibility.')
     }
   })
 </script>

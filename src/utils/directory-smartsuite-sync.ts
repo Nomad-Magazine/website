@@ -115,6 +115,7 @@ export function buildSmartSuiteApproveUpdate(fields: SmartSuiteListingFields) {
     location: fields.location,
     categoryValue: fields.categoryValue,
     contactName: fields.contactName,
-    published: true as const,
+    // Respect owner_hidden: Approve must not force-publish a listing the owner hid.
+    published: Boolean(fields.published),
   }
 }

@@ -65,3 +65,30 @@ export function parseVisibilityAction(value: unknown): VisibilityAction | null {
 export function listingTitleForVisibility(listing: Pick<VisibilityListing, 'published' | 'draft'>): string {
   return listing.published?.title?.trim() || listing.draft?.title?.trim() || 'Your listing'
 }
+
+/** Drop cache/managed rows whose public id is owner-hidden (request-time, before CI/SmartSuite sync). */
+export function excludeHiddenDirectoryRecords<T extends { id?: unknown }>(
+  records: T[],
+  hiddenIds: Iterable<string>,
+): T[] {
+  const hidden = hiddenIds instanceof Set ? hiddenIds : new Set(Array.from(hiddenIds).map(String))
+  if (!hidden.size) return records
+  return records.filter((record) => !hidden.has(String(record.id ?? '')))
+}
+
+/** Admin Approve must not flip SmartSuite published on when the owner still has the listing hidden. */
+export function approveSyncPublishedFlag(ownerHidden?: boolean | null): boolean {
+  return !ownerHidden
+}
+
+export function formatBoostPeriodEndNote(periodEndIso: string, nowMs = Date.now()): string | null {
+  const end = Date.parse(periodEndIso)
+  if (Number.isNaN(end) || end <= nowMs) return null
+  const date = new Date(end).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  return `Your Boost stays active until ${date}, then ends. Show again does not restart it.`
+}
