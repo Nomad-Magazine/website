@@ -15,6 +15,7 @@ import {
   priceIdForReviewOffer,
   resolveReviewBundleFeaturedState,
   reviewOrderCountsTowardSalesCap,
+  reviewOfferAfterBoostPayment,
   selectReviewOfferVariant,
   shouldRefundReviewOrderOnReject,
   sponsoredSpotAvailable,
@@ -66,6 +67,19 @@ describe('selectReviewOfferVariant', () => {
         sponsoredSpotAvailable: false,
       }),
     ).toBe('review_page')
+  })
+})
+
+describe('reviewOfferAfterBoostPayment', () => {
+  test('downgrades bundle to page-only right after Boost payment', () => {
+    expect(reviewOfferAfterBoostPayment('review_bundle', true)).toBe('review_page')
+    expect(reviewOfferAfterBoostPayment('review_page', true)).toBe('review_page')
+    expect(reviewOfferAfterBoostPayment('hidden', true)).toBe('hidden')
+  })
+
+  test('leaves API offer unchanged when Boost was not just paid', () => {
+    expect(reviewOfferAfterBoostPayment('review_bundle', false)).toBe('review_bundle')
+    expect(reviewOfferAfterBoostPayment('review_page', false)).toBe('review_page')
   })
 })
 

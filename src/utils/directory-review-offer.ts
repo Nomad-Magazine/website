@@ -97,6 +97,20 @@ export function selectReviewOfferVariant(options: {
   return 'review_page'
 }
 
+/**
+ * Confirmation-screen override: right after a Boost payment (before the sponsorship
+ * webhook lands) the GET offer may still be review_bundle. Prefer page-only in that state.
+ * Server checkout remains authoritative for the final price.
+ */
+export function reviewOfferAfterBoostPayment(
+  apiOffer: ReviewOfferVariant,
+  boostJustPaid: boolean,
+): ReviewOfferVariant {
+  if (!boostJustPaid) return apiOffer
+  if (apiOffer === 'review_bundle') return 'review_page'
+  return apiOffer
+}
+
 export function sponsoredSpotAvailable(
   occupiedCount: number,
   maxSpots = SPOTLIGHT_MAX_SPONSORED,

@@ -87,7 +87,9 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     sponsoredSpotAvailable: spotAvailable,
   })
   if (variant === 'hidden') return json({ error: 'Review offer unavailable.' }, 409)
-  if (requestedOffer !== variant) {
+  // Page-only is always allowed when the bundle is still offered (e.g. Boost webhook lag
+  // right after a paid Boost return). Reject only upgrades / unavailable offers.
+  if (requestedOffer !== variant && !(requestedOffer === 'review_page' && variant === 'review_bundle')) {
     return json(
       {
         error: 'That offer is no longer available for this listing.',
@@ -128,6 +130,9 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
+    // Keep Checkout in EUR — Adaptive Pricing was showing USD (+fee) to US visitors.
+    // Matches directory-sponsorship-checkout (apiVersion 2026-02-25.clover).
+    adaptive_pricing: { enabled: false },
     line_items: [{ price: priceId, quantity: 1 }],
     success_url: successUrl,
     cancel_url: cancelUrl,
