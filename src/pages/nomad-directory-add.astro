@@ -52,6 +52,7 @@ const linkButton =
 const boostBenefits = ADD_LISTING_BOOST_BENEFITS
 const yearlyPlan = ADD_LISTING_BOOST_PLANS.yearly
 const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
+const freePlan = ADD_LISTING_BOOST_PLANS.free
 ---
 
 <Layout seo={seo}>
@@ -235,36 +236,26 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
                     <span class="block text-xs text-gray-600">{yearlyPlan.period}</span>
                   </span>
                 </label>
-                <input type="radio" name="boost" value="free" class="sr-only" tabindex="-1" aria-hidden="true" />
+
+                <label class="boost-option flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                  <input type="radio" name="boost" value="free" class="accent-yellow-500 w-4 h-4 mt-1" />
+                  <span class="flex-1 min-w-0">
+                    <span class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold text-gray-900">{freePlan.label}</span>
+                    </span>
+                    <span class="block text-xs text-gray-600 mt-0.5">{freePlan.blurb}</span>
+                  </span>
+                  <span class="text-right shrink-0">
+                    <span class="block text-lg font-bold text-gray-900 tabular-nums">{freePlan.priceMain}</span>
+                    {freePlan.period ? <span class="block text-xs text-gray-600">{freePlan.period}</span> : null}
+                  </span>
+                </label>
               </fieldset>
-              <button type="button" id="skip-boost" class="text-sm text-gray-600 underline hover:text-gray-900">Continue with a free listing instead</button>
             </div>
-            <!-- Mobile: CTA sits under plans (or sold-out banner) so preview/placement don't push it ~2 screens down. -->
+            <!-- Mobile: CTA sits under plans (or sold-out banner). -->
             <div id="boost-inline-cta" class="flex items-center gap-3 pt-1 sm:hidden">
               <button type="button" id="boost-mobile-back" class={secondaryButton}>Back</button>
               <button type="submit" id="boost-mobile-next" class={`${primaryButton} flex-1`}>Continue to secure payment</button>
-            </div>
-
-            <div id="boost-preview-block">
-              <h3 class="text-sm font-semibold text-gray-900 mb-2">Sponsored card preview</h3>
-              <article
-                id="boost-spotlight-preview"
-                class="relative w-full rounded-xl border border-orange-400/50 bg-neutral-900 p-3.5 shadow-[0_0_0_1px_rgba(251,146,60,0.12),0_8px_24px_-12px_rgba(251,146,60,0.45)]"
-                aria-label="Sponsored spotlight preview of your listing"
-              >
-                <span class="mb-2.5 inline-block whitespace-nowrap rounded-full bg-orange-500 px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase text-white">Sponsored</span>
-                <div class="flex min-w-0 items-start gap-3">
-                  <div class={`${directoryLogoBoxClass} h-12 w-12 shrink-0 rounded-lg`}>
-                    <img id="boost-spot-logo" alt="" class="hidden h-full w-full object-cover" width="48" height="48" />
-                    <span id="boost-spot-initial" class={directoryLogoInitialClass} aria-hidden="true"></span>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <h3 id="boost-spot-title" class="truncate text-sm font-bold leading-tight text-white"></h3>
-                    <span id="boost-spot-category" class="mt-1.5 inline-block max-w-full truncate rounded-full border border-yellow-400/30 bg-yellow-400/15 px-2 py-0.5 text-[10px] font-medium text-yellow-400"></span>
-                    <p id="boost-spot-description" class="mt-2 line-clamp-2 text-xs leading-relaxed text-gray-300"></p>
-                  </div>
-                </div>
-              </article>
             </div>
 
             <div class="hidden md:block">
@@ -611,13 +602,6 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     byId('logo-initial').classList.toggle('hidden', Boolean(state.logo))
     byId('logo-remove').classList.toggle('hidden', !state.logo)
     setPreviewLogo('card-logo', 'card-initial')
-    setPreviewLogo('boost-spot-logo', 'boost-spot-initial', 'h-full w-full object-cover')
-  }
-
-  function oneLine(text: string, max = 120) {
-    const cleaned = text.trim().replace(/\s+/g, ' ')
-    if (!cleaned) return ''
-    return cleaned.length > max ? `${cleaned.slice(0, max - 1)}…` : cleaned
   }
 
   function renderPreview() {
@@ -633,10 +617,6 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     byId('card-description').textContent = description || 'Description not available'
     byId('card-offer-text').textContent = offer
     byId('card-offer').classList.toggle('hidden', !offer)
-
-    byId('boost-spot-title').textContent = title || 'Your business'
-    byId('boost-spot-category').textContent = category || 'Category'
-    byId('boost-spot-description').textContent = oneLine(description) || 'Your short description will appear here.'
 
     const cardLocation = byId('card-location')
     if (cardLocation) {
@@ -840,7 +820,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   let waitlistPreferredPlan: 'monthly' | 'yearly' = 'monthly'
   /** Sold-out banner was showing; used so late "available" only restores monthly after a real sold-out → available flip. */
   let boostBannerWasSoldOut = false
-  /** User chose free via skip (or free radio); never let availability flip that back to monthly. */
+  /** User chose the free plan card; never let availability flip that back to monthly. */
   let explicitFreeChoice = state.values.boost === 'free'
 
   async function recordBoostWaitlist(listingId: string, plan: 'monthly' | 'yearly') {
@@ -1300,20 +1280,6 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
   byId('boost-mobile-back').addEventListener('click', () => {
     byId<HTMLButtonElement>('wizard-back').click()
-  })
-
-  byId('skip-boost').addEventListener('click', () => {
-    const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
-    if (free) free.checked = true
-    state.values.boost = 'free'
-    explicitFreeChoice = true
-    trackDirectoryAddBoostSelected('free')
-    readForm()
-    state.values.boost = 'free'
-    trackDirectoryAddStepComplete('boost', state.step + 1)
-    state.step += 1
-    save()
-    renderStep(true)
   })
 
   form.addEventListener('submit', async (event) => {
