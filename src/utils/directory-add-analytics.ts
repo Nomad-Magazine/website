@@ -1,0 +1,53 @@
+/**
+ * GA4 funnel events for the public add-listing wizard.
+ * No PII: never send emails, names, or free-text that could identify a person.
+ */
+
+export type DirectoryAddBoostPlan = 'free' | 'monthly' | 'yearly'
+
+export type DirectoryAddFunnelEvent =
+  | 'directory_add_step_view'
+  | 'directory_add_step_complete'
+  | 'directory_add_boost_selected'
+  | 'directory_add_verification_email_sent'
+  | 'directory_add_email_verified'
+  | 'directory_add_submitted'
+  | 'directory_add_checkout_redirect'
+  | 'directory_add_error'
+
+export type DirectoryAddErrorType = 'validation_step' | 'cross_browser_fallback'
+
+type Gtag = (command: 'event', name: string, params: Record<string, unknown>) => void
+
+/** Fire a GA4 event when gtag is available; never throw. */
+export function trackDirectoryAddEvent(
+  name: DirectoryAddFunnelEvent,
+  params: Record<string, string | number | boolean> = {},
+): void {
+  try {
+    const gtag = (typeof window !== 'undefined' ? (window as unknown as { gtag?: Gtag }).gtag : undefined)
+    if (typeof gtag !== 'function') return
+    gtag('event', name, { ...params })
+  } catch {
+    /* Tracking must never block the wizard. */
+  }
+}
+
+export function trackDirectoryAddStepView(stepName: string, stepNumber: number): void {
+  trackDirectoryAddEvent('directory_add_step_view', { step_name: stepName, step_number: stepNumber })
+}
+
+export function trackDirectoryAddStepComplete(stepName: string, stepNumber: number): void {
+  trackDirectoryAddEvent('directory_add_step_complete', { step_name: stepName, step_number: stepNumber })
+}
+
+export function trackDirectoryAddBoostSelected(plan: DirectoryAddBoostPlan): void {
+  trackDirectoryAddEvent('directory_add_boost_selected', { boost_plan: plan })
+}
+
+export function trackDirectoryAddError(errorType: DirectoryAddErrorType, stepName?: string): void {
+  trackDirectoryAddEvent('directory_add_error', {
+    error_type: errorType,
+    ...(stepName ? { step_name: stepName } : {}),
+  })
+}

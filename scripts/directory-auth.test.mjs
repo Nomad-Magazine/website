@@ -2,8 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import { createClient } from '@supabase/supabase-js'
 import {
   consumeDirectoryReturn,
+  DIRECTORY_ADD_CROSS_BROWSER_COPY,
+  DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY,
+  directoryAddCrossBrowserNoticeUrl,
+  directoryOwnerLoginCrossBrowserNoticeUrl,
   directoryVoteCrossDeviceNoticeUrl,
+  isAddListingAuthReturn,
   isDirectoryVoteEmailReturn,
+  isPkceVerifierError,
   isVoteEmailPkceError,
   sendDirectoryLogin,
 } from '../src/utils/directory-auth'
@@ -112,11 +118,23 @@ describe('vote-email callback routing', () => {
   test('maps PKCE verifier errors', () => {
     expect(isVoteEmailPkceError('PKCE code verifier not found in storage.')).toBe(true)
     expect(isVoteEmailPkceError('Invalid token')).toBe(false)
+    expect(isPkceVerifierError('PKCE code verifier not found in storage.')).toBe(true)
   })
   test('builds directory notice redirect without raw auth errors', () => {
     expect(directoryVoteCrossDeviceNoticeUrl('/nomad_directory/coliving/#listing-x', 'http://localhost:4321')).toBe(
       '/nomad_directory/coliving/?vote_email_notice=cross_device#listing-x',
     )
+  })
+  test('routes add-listing and owner-login PKCE failures to friendly URLs', () => {
+    expect(isAddListingAuthReturn('/nomad-directory-add/?verified=1')).toBe(true)
+    expect(isAddListingAuthReturn('/console/')).toBe(false)
+    expect(directoryAddCrossBrowserNoticeUrl()).toBe('/nomad-directory-add/?auth_notice=cross_browser')
+    expect(directoryOwnerLoginCrossBrowserNoticeUrl('/console/')).toBe('/nomad-directory-edit/?auth_notice=cross_browser')
+    expect(directoryOwnerLoginCrossBrowserNoticeUrl('/console/badges/')).toBe(
+      '/nomad-directory-edit/?auth_notice=cross_browser&next=%2Fconsole%2Fbadges%2F',
+    )
+    expect(DIRECTORY_ADD_CROSS_BROWSER_COPY).toMatch(/6-digit code/)
+    expect(DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY).toMatch(/login link/)
   })
 })
 describe('hosted redirect deployment preflight', () => {

@@ -43,8 +43,22 @@ export function isDirectoryVoteEmailReturn(next: string): boolean {
   }
 }
 
-export function isVoteEmailPkceError(message: string): boolean {
+export function isAddListingAuthReturn(next: string): boolean {
+  try {
+    return new URL(next, 'https://nomad-magazine.com').pathname === '/nomad-directory-add/'
+  } catch {
+    return false
+  }
+}
+
+/** Supabase PKCE fails when the email link opens in another browser/device than the one that requested the OTP. */
+export function isPkceVerifierError(message: string): boolean {
   return /pkce|code verifier/i.test(message)
+}
+
+/** @deprecated Prefer isPkceVerifierError — kept for existing vote-email call sites and tests. */
+export function isVoteEmailPkceError(message: string): boolean {
+  return isPkceVerifierError(message)
 }
 
 export function directoryVoteCrossDeviceNoticeUrl(next: string, origin: string): string {
@@ -52,3 +66,21 @@ export function directoryVoteCrossDeviceNoticeUrl(next: string, origin: string):
   url.searchParams.set('vote_email_notice', 'cross_device')
   return url.pathname + url.search + url.hash
 }
+
+/** Friendly screen on the add-listing wizard when the verify link opened without the PKCE verifier / draft. */
+export function directoryAddCrossBrowserNoticeUrl(): string {
+  return '/nomad-directory-add/?auth_notice=cross_browser'
+}
+
+/** Friendly screen on the owner login page (never surface raw PKCE developer errors). */
+export function directoryOwnerLoginCrossBrowserNoticeUrl(next: string): string {
+  const params = new URLSearchParams({ auth_notice: 'cross_browser' })
+  if (next && next !== '/console/') params.set('next', next)
+  return `/nomad-directory-edit/?${params}`
+}
+
+export const DIRECTORY_ADD_CROSS_BROWSER_COPY =
+  'Almost there — open this link in the browser where you started your listing, or enter the 6-digit code from the email there.'
+
+export const DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY =
+  'Almost there — open this login link in the browser where you requested it, or enter your email below to get a new login link.'

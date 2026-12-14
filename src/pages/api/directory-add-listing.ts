@@ -10,6 +10,7 @@ import {
   addListingBoostWaitlistNote,
   addListingPayload,
   emptyAddListing,
+  normalizeEmailOtp,
   validateAddListing,
   type AddListingBoost,
   type AddListingValues,
@@ -41,7 +42,8 @@ function logoFileFromForm(value: FormDataEntryValue | null): File | null {
 
 /**
  * Public add-listing wizard backend.
- * intent=send-link: emails a sign-in link that returns to the wizard, which then submits the saved form.
+ * intent=send-link: emails a sign-in link (and OTP when the Auth template includes {{ .Token }}) that returns to the wizard.
+ * intent=verify-otp: confirms the 6-digit email code in this browser (avoids cross-browser PKCE loss).
  * intent=submit: signed-in, verified owners only; saves the listing as pending through the same RPC and admin email as the console form.
  */
 export const POST: APIRoute = async ({ request, cookies, url }) => {
@@ -64,6 +66,22 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     if (error) {
       const message = /invalid format|unable to validate email/i.test(error.message) ? 'Enter a valid email address.' : error.message
       return json({ error: message }, 400)
+    }
+    return json({ ok: true })
+  }
+
+  if (intent === 'verify-otp') {
+    const email = textField(form, 'email').toLowerCase()
+    const token = normalizeEmailOtp(textField(form, 'token'))
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Enter a valid email address.' }, 400)
+    if (!token) return json({ error: 'Enter the 6-digit code from your email.' }, 400)
+    const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
+    if (error) {
+      const message = error.message || ''
+      if (/expired|otp_expired/i.test(message)) {
+        return json({ error: 'That code expired. Resend a new one and try again.' }, 400)
+      }
+      return json({ error: 'That code is invalid or expired. Check it and try again, or resend.' }, 400)
     }
     return json({ ok: true })
   }
