@@ -252,13 +252,15 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   await page.click('#wizard-next')
   assert.equal(await stepLabel(page), 'Step 4 of 5')
 
-  // Step 4 preview + upsell
+  // Step 4 Boost upsell (yearly is the recommended default)
   assert.equal(await page.locator('#card-title').textContent(), title)
-  assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Continue with free listing')
+  assert.equal(await page.locator('#boost-spot-title').textContent(), title)
+  assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Continue')
+  assert.equal(await page.locator('input[name="boost"][value="yearly"]').isChecked(), true)
   await s('4-preview-upsell')
   if (boost) {
     await page.click('label.boost-option:has(input[value="' + boost + '"])')
-    assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Continue')
+    assert.equal((await page.locator('#wizard-next').textContent()).trim(), boost === 'free' ? 'Continue with free listing' : 'Continue')
     await s('4-preview-upsell-' + boost + '-selected')
     await page.click('#wizard-next')
   } else {

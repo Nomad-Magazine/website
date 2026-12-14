@@ -5,13 +5,26 @@ export const ADD_LISTING_STEPS = [
   { id: 'business', label: 'Business' },
   { id: 'about', label: 'Details' },
   { id: 'logo', label: 'Logo' },
-  { id: 'boost', label: 'Preview' },
+  { id: 'boost', label: 'Boost' },
   { id: 'verify', label: 'Email' },
 ] as const
 export type AddListingStepId = (typeof ADD_LISTING_STEPS)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
 export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string; newsletter_opt_in: boolean }
 export type AddListingErrors = Partial<Record<keyof AddListingValues | 'logo', string>>
+
+export type AddListingBoostPlan = {
+  label: string
+  /** Compact price string used in admin notes and the done screen (keep stable). */
+  price: string
+  /** Large figure on the plan card (yearly shows monthly equivalent). */
+  priceMain: string
+  period: string
+  blurb: string
+  billedAs?: string
+  savingsBadge?: string
+  recommended?: boolean
+}
 
 export const emptyAddListing: AddListingValues = {
   title: '',
@@ -20,7 +33,8 @@ export const emptyAddListing: AddListingValues = {
   description: '',
   location: '',
   special_offer: '',
-  boost: 'free',
+  // Yearly is the conversion default (recommended); free stays available via the secondary path.
+  boost: 'yearly',
   email: '',
   contact_first_name: '',
   contact_last_name: '',
@@ -28,10 +42,35 @@ export const emptyAddListing: AddListingValues = {
 }
 
 /** Paid options shown on the upsell step; prices match the existing Stripe Boost prices (console /console/boost/). */
-export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, { label: string; price: string }> = {
-  monthly: { label: 'Boost monthly', price: '€19 / month' },
-  yearly: { label: 'Boost yearly', price: '€190 / year' },
+export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, AddListingBoostPlan> = {
+  monthly: {
+    label: 'Boost monthly',
+    price: '€19 / month',
+    priceMain: '€19',
+    period: '/ month',
+    blurb: 'Sponsored spotlight · cancel any time',
+  },
+  yearly: {
+    label: 'Boost yearly',
+    price: '€190 / year',
+    priceMain: '€15.83',
+    period: '/ month',
+    billedAs: '€190 billed yearly',
+    savingsBadge: 'Save 2 months',
+    blurb: 'Best value — same spotlight, 2 months free',
+    recommended: true,
+  },
 }
+
+/** Benefit bullets for the Boost upsell step (shared with the page for a single source of copy). */
+export const ADD_LISTING_BOOST_BENEFITS = [
+  'Top spot in the directory Spotlight row (clearly labelled SPONSORED)',
+  'Also shown on matching category and country pages',
+  'More clicks through to your website from nomads browsing the directory',
+] as const
+
+/** Honest scarcity line: product wants 4 sponsored spots; see selectSpotlightListings maxSponsored today. */
+export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Sponsored spots'
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

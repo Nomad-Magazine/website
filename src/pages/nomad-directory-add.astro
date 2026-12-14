@@ -4,8 +4,14 @@ export const prerender = false
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
-import { ADD_LISTING_BOOST_PLANS, ADD_LISTING_STEPS } from '~/utils/directory-add-listing'
+import {
+  ADD_LISTING_BOOST_BENEFITS,
+  ADD_LISTING_BOOST_PLANS,
+  ADD_LISTING_BOOST_SCARCITY,
+  ADD_LISTING_STEPS,
+} from '~/utils/directory-add-listing'
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
+import SponsoredHighlightPlacementPreviews from '~/components/SponsoredHighlightPlacementPreviews.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
 
@@ -37,11 +43,9 @@ const primaryButton =
   'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-60 disabled:cursor-wait shadow-sm'
 const secondaryButton =
   'inline-flex items-center justify-center px-5 py-3 border border-gray-300 text-gray-900 bg-white rounded-lg hover:bg-gray-50 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 shadow-sm'
-const boostBenefits = [
-  'Spotlight row at the top of the main directory',
-  'Also shown on your matching category and country pages',
-  'Clearly labelled SPONSORED, cancel any time',
-]
+const boostBenefits = ADD_LISTING_BOOST_BENEFITS
+const yearlyPlan = ADD_LISTING_BOOST_PLANS.yearly
+const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 ---
 
 <Layout seo={seo}>
@@ -168,11 +172,61 @@ const boostBenefits = [
 
           <section data-step="boost" class="space-y-6" hidden>
             <div>
-              <h2 class="text-2xl font-bold text-gray-900">Preview your listing</h2>
-              <p class="text-gray-600 text-sm mt-1">This is how your card will look in the directory.</p>
+              <h2 class="text-2xl font-bold text-gray-900">Get seen first by thousands of digital nomads</h2>
+              <p class="text-gray-600 text-sm mt-1">
+                Boost puts your business in the Sponsored spotlight at the top of the Nomad Directory — so remote workers see you before everyone else. Nothing is charged now; start Boost from your account after approval.
+              </p>
             </div>
-            <div class="w-full rounded-2xl bg-hoverw p-5 md:p-6 border border-white/10">
-              <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Live directory preview</h3>
+
+            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              <p class="font-semibold">{ADD_LISTING_BOOST_SCARCITY}</p>
+              <p class="text-amber-900/80 mt-0.5">Limited premium positions in the Spotlight row — first approved Boosts get them.</p>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-semibold text-gray-900 mb-2">Your listing as a Sponsored spotlight</h3>
+              <p class="text-xs text-gray-600 mb-3">This is how Boost looks in the directory Spotlight — with your details and a clear SPONSORED label.</p>
+              <div class="w-full rounded-2xl bg-neutral-900 p-4 md:p-5 border border-white/10">
+                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-yellow-400 mb-3">Spotlight preview</p>
+                <article
+                  id="boost-spotlight-preview"
+                  class="flex w-full max-w-xs flex-col overflow-hidden rounded-2xl border border-orange-400/40 bg-white/5 shadow-[0_0_0_1px_rgba(251,146,60,0.15)]"
+                  aria-label="Sponsored spotlight preview of your listing"
+                >
+                  <div class="relative aspect-8/5 w-full overflow-hidden bg-linear-to-br from-neutral-800 via-neutral-900 to-black">
+                    <span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full bg-orange-500/95 px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase text-white ring-1 ring-white/30">Sponsored</span>
+                    <div class="absolute inset-0 flex items-center justify-center p-6">
+                      <div class={`${directoryLogoBoxClass} h-16 w-16 rounded-xl`}>
+                        <img id="boost-spot-logo" alt="" class="hidden w-full h-full object-cover" width="64" height="64" />
+                        <span id="boost-spot-initial" class={directoryLogoInitialClass} aria-hidden="true"></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex min-h-[6.25rem] flex-1 flex-col gap-2 p-3">
+                    <div class="flex items-start gap-2">
+                      <div class={`${directoryLogoBoxClass} h-10 w-10 shrink-0 rounded-lg`}>
+                        <img id="boost-spot-logo-sm" alt="" class="hidden h-full w-full object-cover" width="40" height="40" />
+                        <span id="boost-spot-initial-sm" class="font-bold text-sm text-white" aria-hidden="true"></span>
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <h3 id="boost-spot-title" class="line-clamp-1 text-sm font-bold text-white"></h3>
+                        <span id="boost-spot-category" class="mt-1 inline-block rounded-full border border-yellow-400/30 bg-yellow-400/15 px-2 py-0.5 text-[10px] font-medium text-yellow-400"></span>
+                      </div>
+                    </div>
+                    <p id="boost-spot-description" class="line-clamp-2 text-xs leading-relaxed text-gray-300"></p>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-semibold text-gray-900 mb-1">Where Boost appears</h3>
+              <p class="text-xs text-gray-600 mb-2">Homepage Digital Nomad Directory block and the directory Spotlight row.</p>
+              <SponsoredHighlightPlacementPreviews />
+            </div>
+
+            <div class="w-full rounded-2xl bg-neutral-900 p-5 md:p-6 border border-white/10">
+              <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Your free directory card</h3>
               <article id="card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
                 <div class="flex w-full min-w-0 items-start gap-4">
                   <div class="shrink-0">
@@ -205,30 +259,56 @@ const boostBenefits = [
             </div>
 
             <fieldset class="space-y-3">
-              <legend class="text-xl font-bold text-gray-900 mb-1">Want more visibility?</legend>
-              <p class="text-gray-600 text-sm mb-3">Optional. Boost puts your card in the Sponsored spotlight. You don't pay now: you can start Boost from your account once your listing is approved.</p>
+              <legend class="text-xl font-bold text-gray-900 mb-1">Choose your Boost plan</legend>
+              <p class="text-gray-600 text-sm mb-3">
+                Optional. Same Sponsored placement either way — yearly saves you 2 months. You pick a plan now; pay later from Boost in your account once approved.
+              </p>
               <ul class="space-y-1.5 mb-4 text-sm text-gray-700">
                 {boostBenefits.map((benefit) => (
                   <li class="flex items-start gap-2"><MaterialSymbolsCheck width="18" height="18" class="text-yellow-600 shrink-0 mt-0.5" aria-hidden="true" />{benefit}</li>
                 ))}
               </ul>
-              <label class="boost-option flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                <input type="radio" name="boost" value="free" class="accent-yellow-500 w-4 h-4" checked />
-                <span class="flex-1"><span class="font-semibold text-gray-900">Free listing</span><span class="block text-xs text-gray-600">Standard card in the directory</span></span>
-                <span class="font-semibold text-gray-900">€0</span>
+
+              <label class="boost-option relative flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-4 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4 mt-1" checked />
+                <span class="flex-1 min-w-0">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-gray-900">{yearlyPlan.label}</span>
+                    {yearlyPlan.recommended && (
+                      <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
+                    )}
+                    {yearlyPlan.savingsBadge && (
+                      <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{yearlyPlan.savingsBadge}</span>
+                    )}
+                  </span>
+                  <span class="block text-xs text-gray-600 mt-1">{yearlyPlan.blurb}</span>
+                  {yearlyPlan.billedAs && <span class="block text-xs text-gray-500 mt-0.5">{yearlyPlan.billedAs}</span>}
+                </span>
+                <span class="text-right shrink-0">
+                  <span class="block text-lg font-bold text-gray-900 tabular-nums">{yearlyPlan.priceMain}</span>
+                  <span class="block text-xs text-gray-600">{yearlyPlan.period}</span>
+                </span>
               </label>
-              <label class="boost-option flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4" />
-                <span class="flex-1"><span class="font-semibold text-gray-900">{ADD_LISTING_BOOST_PLANS.monthly.label}</span><span class="block text-xs text-gray-600">Sponsored spotlight, cancel any time</span></span>
-                <span class="font-semibold text-gray-900 whitespace-nowrap">{ADD_LISTING_BOOST_PLANS.monthly.price}</span>
+
+              <label class="boost-option flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-4 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4 mt-1" />
+                <span class="flex-1 min-w-0">
+                  <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
+                  <span class="block text-xs text-gray-600 mt-1">{monthlyPlan.blurb}</span>
+                </span>
+                <span class="text-right shrink-0">
+                  <span class="block text-lg font-bold text-gray-900 tabular-nums">{monthlyPlan.priceMain}</span>
+                  <span class="block text-xs text-gray-600">{monthlyPlan.period}</span>
+                </span>
               </label>
-              <label class="boost-option flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4" />
-                <span class="flex-1"><span class="font-semibold text-gray-900">{ADD_LISTING_BOOST_PLANS.yearly.label}</span><span class="block text-xs text-gray-600">Save 2 months</span></span>
-                <span class="font-semibold text-gray-900 whitespace-nowrap">{ADD_LISTING_BOOST_PLANS.yearly.price}</span>
+
+              <label class="boost-option flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 cursor-pointer has-[:checked]:border-gray-400 has-[:checked]:bg-white has-[:checked]:ring-1 has-[:checked]:ring-gray-300">
+                <input type="radio" name="boost" value="free" class="accent-gray-500 w-4 h-4" />
+                <span class="flex-1"><span class="font-medium text-gray-800">Free listing</span><span class="block text-xs text-gray-600">Standard card only — no Sponsored spotlight</span></span>
+                <span class="font-semibold text-gray-700">€0</span>
               </label>
             </fieldset>
-            <button type="button" id="skip-boost" class="text-sm text-gray-600 underline hover:text-gray-900">Skip, continue with a free listing</button>
+            <button type="button" id="skip-boost" class="text-sm text-gray-600 underline hover:text-gray-900">Continue with a free listing instead</button>
           </section>
 
           <section data-step="verify" class="space-y-5" hidden>
@@ -292,7 +372,7 @@ const boostBenefits = [
           <span class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black" aria-hidden="true"><MaterialSymbolsCheck width="24" height="24" /></span>
           <h2 class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
-          <p id="done-boost" class="hidden text-gray-700 text-sm">You chose <strong class="text-gray-900" id="done-boost-plan"></strong>. Once your listing is approved, start it from <a href="/console/boost/" class="text-yellow-700 underline hover:text-yellow-800">Boost in your account</a> with secure Stripe checkout. Nothing has been charged.</p>
+          <p id="done-boost" class="hidden text-gray-700 text-sm">You chose <strong class="text-gray-900" id="done-boost-plan"></strong> for the Sponsored spotlight. Once your listing is approved, start it from <a href="/console/boost/" class="text-yellow-700 underline hover:text-yellow-800">Boost in your account</a> with secure Stripe checkout. Nothing has been charged.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
             <a href="/console/" class={primaryButton}>Go to my listings</a>
             <a href="/nomad_directory/" class={secondaryButton}>Back to the directory</a>
@@ -438,30 +518,44 @@ const boostBenefits = [
     byId('description-count').textContent = String(field('description')?.value.trim().length || 0)
   }
 
+  function setPreviewLogo(imgId: string, initialId: string, withLogoClass = 'w-full h-full object-cover') {
+    const img = byId<HTMLImageElement>(imgId)
+    const initialEl = byId(initialId)
+    const initial = (state.values.title.trim().charAt(0) || '?').toUpperCase()
+    if (initialEl) initialEl.textContent = initial
+    if (img) {
+      if (state.logo) {
+        img.src = state.logo
+        img.className = withLogoClass
+        img.classList.remove('hidden')
+      } else {
+        img.removeAttribute('src')
+        img.classList.add('hidden')
+      }
+    }
+    if (initialEl) initialEl.classList.toggle('hidden', Boolean(state.logo))
+  }
+
   function renderLogo() {
-    const img = byId<HTMLImageElement>('logo-image')
-    const cardLogo = byId<HTMLImageElement>('card-logo')
     const initial = (state.values.title.trim().charAt(0) || '?').toUpperCase()
     byId('logo-initial').textContent = initial
-    byId('card-initial').textContent = initial
+    const img = byId<HTMLImageElement>('logo-image')
     if (img) {
       if (state.logo) img.src = state.logo
       else img.removeAttribute('src')
       img.classList.toggle('hidden', !state.logo)
     }
-    if (cardLogo) {
-      if (state.logo) {
-        cardLogo.src = state.logo
-        cardLogo.className = 'w-full h-full object-cover'
-        cardLogo.classList.remove('hidden')
-      } else {
-        cardLogo.removeAttribute('src')
-        cardLogo.classList.add('hidden')
-      }
-    }
     byId('logo-initial').classList.toggle('hidden', Boolean(state.logo))
-    byId('card-initial').classList.toggle('hidden', Boolean(state.logo))
     byId('logo-remove').classList.toggle('hidden', !state.logo)
+    setPreviewLogo('card-logo', 'card-initial')
+    setPreviewLogo('boost-spot-logo', 'boost-spot-initial')
+    setPreviewLogo('boost-spot-logo-sm', 'boost-spot-initial-sm', 'h-full w-full object-cover')
+  }
+
+  function oneLine(text: string, max = 120) {
+    const cleaned = text.trim().replace(/\s+/g, ' ')
+    if (!cleaned) return ''
+    return cleaned.length > max ? `${cleaned.slice(0, max - 1)}…` : cleaned
   }
 
   function renderPreview() {
@@ -477,6 +571,10 @@ const boostBenefits = [
     byId('card-description').textContent = description || 'Description not available'
     byId('card-offer-text').textContent = offer
     byId('card-offer').classList.toggle('hidden', !offer)
+
+    byId('boost-spot-title').textContent = title || 'Your business'
+    byId('boost-spot-category').textContent = category || 'Category'
+    byId('boost-spot-description').textContent = oneLine(description) || 'Your short description will appear here.'
 
     const cardLocation = byId('card-location')
     if (cardLocation) {
