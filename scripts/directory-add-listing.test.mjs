@@ -159,4 +159,10 @@ describe('add-listing wizard', () => {
     expect(directoryReturnTo('/nomad-directory-add/?verified=1')).toBe('/nomad-directory-add/?verified=1')
     expect(directoryReturnTo('/nomad-directory-add-evil/')).toBe('/console/')
   })
+
+  test('magic link may return to console Sponsored Spotlight', () => {
+    expect(directoryReturnTo('/console/boost/')).toBe('/console/boost/')
+    expect(directoryReturnTo('/console/')).toBe('/console/')
+    expect(directoryReturnTo('/console/evil/')).toBe('/console/')
+  })
 })

@@ -38,7 +38,13 @@ interface Props {
   /** Show "Where Boost appears" placement previews. */
   showPlacementPreviews?: boolean
   /** Heading level for the offer title. */
-  headingLevel?: 'h2' | 'h3'
+  headingLevel?: 'h1' | 'h2' | 'h3'
+  /** Override the default Boost heading. */
+  heading?: string
+  /** Override the default Boost subline (scarcity / pricing). */
+  subline?: string
+  /** Extra classes for the heading (sales page hero sizing). */
+  headingClass?: string
 }
 
 const {
@@ -52,6 +58,9 @@ const {
   showWaitlistOptIn = true,
   showPlacementPreviews = true,
   headingLevel = 'h2',
+  heading = ADD_LISTING_BOOST_HEADING,
+  subline = ADD_LISTING_BOOST_SUBLINE,
+  headingClass = 'text-xl md:text-2xl font-bold text-gray-900',
 } = Astro.props
 
 const HeadingTag = headingLevel
@@ -64,8 +73,8 @@ const soldOutClass = soldOut
 
 <div class="space-y-4" data-directory-boost-offer>
   <div>
-    <HeadingTag class="text-xl md:text-2xl font-bold text-gray-900">{ADD_LISTING_BOOST_HEADING}</HeadingTag>
-    <p class="text-sm font-semibold text-amber-800 mt-1">{ADD_LISTING_BOOST_SUBLINE}</p>
+    <HeadingTag class={headingClass}>{heading}</HeadingTag>
+    <p class="text-sm font-semibold text-amber-800 mt-1" data-boost-offer-subline>{subline}</p>
     <p class="sr-only">{ADD_LISTING_BOOST_SCARCITY}</p>
   </div>
 
