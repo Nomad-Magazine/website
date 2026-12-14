@@ -105,6 +105,14 @@ export const CONSOLE_BOOST_ELIGIBILITY_NOTE =
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
   'All 4 Featured spots are taken. Submit free now.'
 
+/** Console Boost sold-out banner — waitlist join + spot-open email are real. */
+export const CONSOLE_BOOST_SOLD_OUT_COPY =
+  "All 4 Featured spots are taken. Join the waitlist below and we'll email you when one opens."
+
+/** Public /feature-your-business/ sold-out banner (no add-form “Submit free now”). */
+export const FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY =
+  'All 4 Featured spots are taken. A waitlist is open.'
+
 export const ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL = 'Email me when a Featured spot opens'
 
 /** Console CTA when the owner has no listing yet. */

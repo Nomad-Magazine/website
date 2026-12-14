@@ -16,6 +16,7 @@ import {
   ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE,
   CONSOLE_BOOST_ADD_LISTING_HREF,
   CONSOLE_BOOST_ELIGIBILITY_NOTE,
+  CONSOLE_BOOST_SOLD_OUT_COPY,
 } from '~/utils/directory-add-listing'
 
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
@@ -75,6 +76,7 @@ const defaultPlan =
         planName="console-boost-plan"
         idPrefix="console-boost"
         soldOut={sponsoredSoldOut}
+        soldOutCopy={CONSOLE_BOOST_SOLD_OUT_COPY}
         showWaitlistOptIn={listings.length > 0}
         showPlacementPreviews={true}
         headingLevel="h2"

@@ -66,15 +66,31 @@ async function captureSpotlight(page, base, label, viewport) {
   console.log('wrote', path.basename(outfile))
 }
 
-async function captureFeaturePage(page, base, viewport) {
+async function captureFeaturePage(page, base, viewport, { soldOut = false } = {}) {
   await page.setViewportSize({ width: viewport.width, height: viewport.height })
+  if (soldOut) {
+    await page.route('**/api/directory-boost-availability/', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ sold_out: true, max: 4, occupied: 4, spots_left: 0 }),
+      })
+    })
+  }
   const response = await page.goto(`${base}/feature-your-business/`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   if (!response?.ok()) throw new Error(`/feature-your-business/ returned ${response?.status()}`)
   await page.evaluate(() => document.fonts.ready)
+  if (soldOut) {
+    await page.waitForFunction(() => {
+      const banner = document.getElementById('feature-boost-sold-out')
+      return banner && !banner.classList.contains('hidden')
+    }, { timeout: 10000 })
+  }
   await page.waitForTimeout(600)
-  const outfile = path.join(outDir, `after-feature-page-${viewport.name}.png`)
+  const outfile = path.join(outDir, `${soldOut ? 'after-feature-page-sold-out' : 'after-feature-page'}-${viewport.name}.png`)
   await page.screenshot({ path: outfile, fullPage: false, animations: 'disabled' })
   console.log('wrote', path.basename(outfile))
+  if (soldOut) await page.unroute('**/api/directory-boost-availability/')
 }
 
 await mkdir(outDir, { recursive: true })
@@ -88,6 +104,7 @@ for (const viewport of viewports) {
 for (const viewport of viewports) {
   await captureSpotlight(page, afterBase, 'after', viewport)
   await captureFeaturePage(page, afterBase, viewport)
+  await captureFeaturePage(page, afterBase, viewport, { soldOut: true })
 }
 
 await context.close()

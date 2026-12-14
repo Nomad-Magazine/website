@@ -35,6 +35,8 @@ interface Props {
   soldOutHiddenUntilClient?: boolean
   /** Show waitlist checkbox inside sold-out banner. */
   showWaitlistOptIn?: boolean
+  /** Override sold-out body copy (defaults to add-listing “Submit free now”). */
+  soldOutCopy?: string
   /** Show "Where Boost appears" placement previews. */
   showPlacementPreviews?: boolean
   /** Heading level for the offer title. */
@@ -56,6 +58,7 @@ const {
   soldOut = false,
   soldOutHiddenUntilClient = false,
   showWaitlistOptIn = true,
+  soldOutCopy = ADD_LISTING_BOOST_SOLD_OUT_COPY,
   showPlacementPreviews = true,
   headingLevel = 'h2',
   heading = ADD_LISTING_BOOST_HEADING,
@@ -80,7 +83,7 @@ const soldOutClass = soldOut
 
   <div id={`${idPrefix}-sold-out`} class={soldOutClass} role="status" data-boost-sold-out={soldOut ? '1' : undefined}>
     <p class="font-semibold">Featured spots are full</p>
-    <p class="text-orange-900/80 mt-0.5">{ADD_LISTING_BOOST_SOLD_OUT_COPY}</p>
+    <p class="text-orange-900/80 mt-0.5">{soldOutCopy}</p>
     {showWaitlistOptIn && (
       <label class="mt-3 flex items-start gap-2 cursor-pointer">
         <input type="checkbox" id={`${idPrefix}-waitlist-opt-in`} class="mt-1" />

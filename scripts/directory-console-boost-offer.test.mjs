@@ -36,7 +36,17 @@ describe('console Sponsored Spotlight offer', () => {
     expect(boostPage).toContain('Continue to secure payment')
     expect(boostPage).toContain('ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE')
     expect(boostPage).toContain('CONSOLE_BOOST_ADD_LISTING_HREF')
+    expect(boostPage).toContain('CONSOLE_BOOST_SOLD_OUT_COPY')
     expect(boostPage).toContain('listingVisibleOnConsoleBoost')
+  })
+
+  test('console sold-out copy points to waitlist email, not submit-free', () => {
+    const listing = readFileSync(join(root, 'src/utils/directory-add-listing.ts'), 'utf8')
+    expect(listing).toContain('CONSOLE_BOOST_SOLD_OUT_COPY')
+    expect(listing).toContain("we'll email you when one opens")
+    expect(listing).toContain("FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY")
+    expect(listing).toMatch(/FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY[\s\S]*A waitlist is open/)
+    expect(listing).toContain("ADD_LISTING_BOOST_SOLD_OUT_COPY =\n  'All 4 Featured spots are taken. Submit free now.'")
   })
 
   test('checkout API relies on listingEligibleForBoostCheckout for hidden/rejected', () => {
