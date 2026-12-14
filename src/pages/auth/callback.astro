@@ -3,9 +3,12 @@ import { createSupabaseServerClient } from '~/utils/supabase-server'
 import type { EmailOtpType } from '@supabase/supabase-js'
 import {
   consumeDirectoryReturn,
+  directoryAddCrossBrowserNoticeUrl,
+  directoryOwnerLoginCrossBrowserNoticeUrl,
   directoryVoteCrossDeviceNoticeUrl,
+  isAddListingAuthReturn,
   isDirectoryVoteEmailReturn,
-  isVoteEmailPkceError,
+  isPkceVerifierError,
 } from '~/utils/directory-auth'
 import {
   consumeVoteNewEmailConfirm,
@@ -25,8 +28,15 @@ const type = url.searchParams.get('type') as EmailOtpType | null
 const error = url.searchParams.get('error')
 
 function authFailureRedirect(message: string) {
-  if (isDirectoryVoteEmailReturn(next) && isVoteEmailPkceError(message)) {
-    return Astro.redirect(directoryVoteCrossDeviceNoticeUrl(next, url.origin))
+  // Never show raw Supabase PKCE / code-verifier errors to visitors.
+  if (isPkceVerifierError(message)) {
+    if (isDirectoryVoteEmailReturn(next)) {
+      return Astro.redirect(directoryVoteCrossDeviceNoticeUrl(next, url.origin))
+    }
+    if (isAddListingAuthReturn(next)) {
+      return Astro.redirect(directoryAddCrossBrowserNoticeUrl())
+    }
+    return Astro.redirect(directoryOwnerLoginCrossBrowserNoticeUrl(next))
   }
   return Astro.redirect(loginUrl(message))
 }

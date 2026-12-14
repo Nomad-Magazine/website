@@ -13,6 +13,7 @@ import {
   addListingBoostNote,
   addListingPayload,
   emptyAddListing,
+  normalizeEmailOtp,
   normalizeWebsite,
   validateAddListing,
 } from '../src/utils/directory-add-listing'
@@ -77,8 +78,21 @@ describe('add-listing wizard', () => {
     expect(validateAddListing(empty, categories, 'boost')).toEqual({})
     // Email is optional on verify (signed-in users don't need it), but names are required
     expect(Object.keys(validateAddListing(empty, categories, 'verify')).sort()).toEqual(['contact_first_name', 'contact_last_name'])
-    // Email validated only if provided
+    // Unsigned visitors must see an inline email error (not only a top alert)
+    expect(validateAddListing(empty, categories, 'verify', { requireEmail: true }).email).toBe('Enter your email address.')
+    expect(validateAddListing({ ...empty, email: 'invalid' }, categories, 'verify', { requireEmail: true }).email).toBe(
+      'Enter a valid email address.',
+    )
+    // Email validated only if provided when not required
     expect(Object.keys(validateAddListing({ ...empty, email: 'invalid' }, categories, 'verify')).sort()).toEqual(['contact_first_name', 'contact_last_name', 'email'])
+  })
+
+  test('normalizes email OTP codes', () => {
+    expect(normalizeEmailOtp('123456')).toBe('123456')
+    expect(normalizeEmailOtp('123 456')).toBe('123456')
+    expect(normalizeEmailOtp('12-34-56')).toBe('123456')
+    expect(normalizeEmailOtp('12345')).toBeNull()
+    expect(normalizeEmailOtp('abcdef')).toBeNull()
   })
 
   test('matches the database limits', () => {

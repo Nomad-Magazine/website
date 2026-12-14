@@ -120,7 +120,7 @@ export function validateAddListing(
   values: AddListingValues,
   categories: readonly string[],
   step?: AddListingStepId,
-  options: { hasLogo?: boolean } = {},
+  options: { hasLogo?: boolean; requireEmail?: boolean } = {},
 ): AddListingErrors {
   const errors: AddListingErrors = {}
   const only = step ? new Set(fieldsByStep[step]) : null
@@ -149,9 +149,10 @@ export function validateAddListing(
     check('logo', options.hasLogo ? false : 'Upload a logo to continue.')
   }
   if (step === 'verify') {
-    // Only check email if not provided (signed-in visitors don't need to re-enter email)
-    if (values.email.trim()) {
-      check('email', !emailPattern.test(values.email.trim()) ? 'Enter a valid email address.' : false)
+    const email = values.email.trim()
+    // Signed-in visitors skip the email field; unsigned must enter a valid address (inline, not only a top alert).
+    if (options.requireEmail || email) {
+      check('email', !email ? 'Enter your email address.' : !emailPattern.test(email) ? 'Enter a valid email address.' : false)
     }
     const firstName = values.contact_first_name.trim()
     const lastName = values.contact_last_name.trim()
@@ -159,6 +160,12 @@ export function validateAddListing(
     check('contact_last_name', !lastName ? 'Enter your last name.' : lastName.length < 1 || lastName.length > 100 ? 'Use 1–100 characters for your last name.' : false)
   }
   return errors
+}
+
+/** Normalize a pasted email OTP (spaces / dashes) to 6 digits, or null if incomplete. */
+export function normalizeEmailOtp(raw: string): string | null {
+  const digits = String(raw || '').replace(/\D/g, '')
+  return /^\d{6}$/.test(digits) ? digits : null
 }
 
 /** The listing payload saved through directory_save_listing (same shape as the console form). */
