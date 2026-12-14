@@ -189,6 +189,19 @@ const stepLabel = (page) => page.locator('#progress-label').textContent()
 async function walk(browser, { width, height, label, boost, mobile }) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 })
   const page = await context.newPage()
+  // Pay-at-submit Boost: mock Stripe checkout redirect back to the wizard done screen.
+  await page.route('**/api/directory-sponsorship-checkout/', async (route) => {
+    const post = route.request().postDataJSON() || {}
+    const listingId = post.listing_id || '00000000-0000-4000-8000-000000000099'
+    const plan = post.plan === 'yearly' ? 'yearly' : 'monthly'
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        url: base + '/nomad-directory-add/?boost=paid&listing_id=' + encodeURIComponent(listingId) + '&plan=' + plan,
+      }),
+    })
+  })
   const consoleErrors = []
   page.on('pageerror', (err) => consoleErrors.push(String(err)))
   const s = (name, full = 'wizard') => shot(page, label + name, width, full)
@@ -294,7 +307,13 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   await page.waitForSelector('#state-done:not(.hidden)', { timeout: 20000 })
   assert.equal(new URL(page.url()).pathname, '/nomad-directory-add/')
   assert.equal(await page.locator('#done-title').textContent(), title)
-  assert.equal(await visible(page, '#done-boost'), Boolean(boost))
+  if (boost) {
+    assert.equal(await visible(page, '#done-boost-paid'), true)
+    assert.match(await page.locator('#done-heading').textContent(), /Boost paid/i)
+  } else {
+    assert.equal(await visible(page, '#done-boost-paid'), false)
+    assert.equal(await visible(page, '#done-boost-canceled'), false)
+  }
   assert.equal(await page.evaluate(() => localStorage.getItem('nomad-directory-add-v1')), null, 'saved form cleared after submit')
   await s('7-submitted')
   const saved = db.listings.at(-1)

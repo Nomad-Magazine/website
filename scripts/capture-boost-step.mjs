@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Capture Boost-step screenshots for /nomad-directory-add/ at 1280 and 390.
+ * Capture Boost-step (+ done-screen) screenshots for /nomad-directory-add/ at 1280 and 390.
  * Usage:
  *   PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome \
- *   bun scripts/capture-boost-step.mjs --prefix=before --out=pr-assets/boost-step --port=4327
+ *   bun scripts/capture-boost-step.mjs --prefix=after --out=pr-assets/boost-step --port=4327
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -85,6 +85,24 @@ const draft = {
   sentTo: '',
 }
 
+async function shot(page, name, width) {
+  await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+  await page.waitForTimeout(350)
+  const box = await page.locator('#add-listing').boundingBox()
+  const out = path.join(outDir, `${prefix}-${name}-${width}.png`)
+  if (box) {
+    const scrollY = await page.evaluate(() => window.scrollY)
+    await page.screenshot({
+      path: out,
+      fullPage: true,
+      clip: { x: 0, y: 0, width, height: Math.min(Math.ceil(box.y + scrollY + box.height + 48), 3200) },
+    })
+  } else {
+    await page.screenshot({ path: out, fullPage: true })
+  }
+  return path.relative(root, out)
+}
+
 let dev
 let mock
 let savedDevVars = false
@@ -122,27 +140,46 @@ try {
       deviceScaleFactor: width <= 390 ? 2 : 1,
     })
     const page = await context.newPage()
+    await page.route('**/api/directory-active-sponsors/', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ listing_ids: [] }) })
+    })
+
     await page.goto(base + '/nomad-directory-add/', { waitUntil: 'networkidle' })
     await page.evaluate((payload) => {
       localStorage.setItem('nomad-directory-add-v1', JSON.stringify(payload))
     }, draft)
     await page.reload({ waitUntil: 'networkidle' })
     await page.waitForSelector('[data-step="boost"]:not([hidden])')
-    await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
-    await page.waitForTimeout(400)
-    const box = await page.locator('#add-listing').boundingBox()
-    const out = path.join(outDir, `${prefix}-boost-${width}.png`)
-    if (box) {
-      const scrollY = await page.evaluate(() => window.scrollY)
-      await page.screenshot({
-        path: out,
-        fullPage: true,
-        clip: { x: 0, y: 0, width, height: Math.min(Math.ceil(box.y + scrollY + box.height + 48), 2400) },
-      })
-    } else {
-      await page.screenshot({ path: out, fullPage: true })
-    }
-    files.push(path.relative(root, out))
+    files.push(await shot(page, 'boost', width))
+
+    // Done: paid
+    await page.evaluate(() => {
+      sessionStorage.setItem(
+        'nomad-directory-add-pending-boost',
+        JSON.stringify({ listingId: '30000000-0000-4000-8000-000000000001', plan: 'yearly', title: 'Harbor Desk Coliving' }),
+      )
+    })
+    await page.goto(base + '/nomad-directory-add/?boost=paid&listing_id=30000000-0000-4000-8000-000000000001', {
+      waitUntil: 'networkidle',
+    })
+    await page.waitForSelector('#state-done:not(.hidden)')
+    files.push(await shot(page, 'done-paid', width))
+
+    // Done: canceled + Complete payment
+    await page.evaluate(() => {
+      sessionStorage.setItem(
+        'nomad-directory-add-pending-boost',
+        JSON.stringify({ listingId: '30000000-0000-4000-8000-000000000001', plan: 'yearly', title: 'Harbor Desk Coliving' }),
+      )
+    })
+    await page.goto(
+      base + '/nomad-directory-add/?boost=canceled&listing_id=30000000-0000-4000-8000-000000000001&plan=yearly',
+      { waitUntil: 'networkidle' },
+    )
+    await page.waitForSelector('#state-done:not(.hidden)')
+    await page.waitForSelector('#done-complete-payment:not([hidden])')
+    files.push(await shot(page, 'done-canceled', width))
+
     await context.close()
   }
 

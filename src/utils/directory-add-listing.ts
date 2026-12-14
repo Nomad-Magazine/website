@@ -69,8 +69,14 @@ export const ADD_LISTING_BOOST_BENEFITS = [
   'More clicks through to your website from nomads browsing the directory',
 ] as const
 
-/** Honest scarcity line: product wants 4 sponsored spots; see selectSpotlightListings maxSponsored today. */
+/** Honest scarcity line — matches SPOTLIGHT_MAX_SPONSORED in directory-spotlight. */
 export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Sponsored spots'
+
+export const ADD_LISTING_BOOST_PAY_COPY =
+  "You'll pay securely with Stripe after confirming your email. Your Boost starts the moment your listing is approved — if it isn't approved, you get a full refund."
+
+export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
+  'All 4 Sponsored spots are currently filled. You can still Boost — after approval your listing joins the Sponsored pool and appears when a spot opens (sponsors rotate).'
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -152,15 +158,24 @@ export function addListingPayload(values: AddListingValues, image = ''): Listing
   }
 }
 
+export type AddListingBoostPaymentState = 'unpaid' | 'paid' | 'unknown'
+
 /** One line for the admin review email with the Boost plan chosen on the upsell step. */
-export function addListingBoostNote(boost: AddListingBoost): string {
+export function addListingBoostNote(
+  boost: AddListingBoost,
+  payment: AddListingBoostPaymentState = 'unpaid',
+): string {
   if (boost === 'free') return 'Boost plan chosen: Free listing.'
   const plan = ADD_LISTING_BOOST_PLANS[boost]
+  const base = 'Boost plan chosen: ' + plan.label + ' (' + plan.price + ').'
+  if (payment === 'paid') {
+    return (
+      base +
+      ' PAID via Stripe. Boost goes live only when this listing is approved. If you reject it, refund and cancel the subscription.'
+    )
+  }
   return (
-    'Boost plan chosen: ' +
-    plan.label +
-    ' (' +
-    plan.price +
-    '). Nothing was charged; they can start it from Boost in the console once the listing is approved.'
+    base +
+    ' Payment via Stripe Checkout after email verification (may still be unpaid if they abandoned checkout). Boost goes live only on approval; reject must refund if paid.'
   )
 }

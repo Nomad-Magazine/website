@@ -93,7 +93,9 @@ describe('add-listing wizard', () => {
     expect(addListingBoostNote('free')).toContain('Free listing')
     expect(addListingBoostNote('monthly')).toContain('€19 / month')
     expect(addListingBoostNote('yearly')).toContain('€190 / year')
-    expect(addListingBoostNote('yearly')).toContain('Nothing was charged')
+    expect(addListingBoostNote('yearly')).toContain('Payment via Stripe Checkout')
+    expect(addListingBoostNote('yearly', 'paid')).toContain('PAID via Stripe')
+    expect(addListingBoostNote('yearly', 'paid')).toContain('refund')
   })
 
   test('admin email includes the note only when given', () => {

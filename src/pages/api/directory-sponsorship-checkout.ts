@@ -2,7 +2,11 @@ import type { APIRoute } from 'astro'
 import Stripe from 'stripe'
 import { getSecret } from 'astro:env/server'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
-import { hasBlockingSponsorship, SPONSORSHIP_PRODUCT_TYPE } from '~/utils/directory-sponsorship'
+import {
+  hasBlockingSponsorship,
+  listingEligibleForBoostCheckout,
+  SPONSORSHIP_PRODUCT_TYPE,
+} from '~/utils/directory-sponsorship'
 
 export const prerender = false
 
@@ -21,7 +25,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   const yearlyPrice = getSecret('STRIPE_PRICE_YEARLY')
   if (!stripeSecretKey || !monthlyPrice || !yearlyPrice) return json({ error: 'Sponsorship checkout is not configured yet.' }, 503)
 
-  let body: { listing_id?: unknown; plan?: unknown }
+  let body: { listing_id?: unknown; plan?: unknown; return_to?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -30,6 +34,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const listingId = typeof body.listing_id === 'string' ? body.listing_id.trim() : ''
   const plan = body.plan === 'yearly' ? 'yearly' : body.plan === 'monthly' ? 'monthly' : null
+  const returnTo = body.return_to === 'add-listing' ? 'add-listing' : 'console'
   if (!listingId || !/^[0-9a-f-]{36}$/i.test(listingId) || !plan) return json({ error: 'Choose a listing and billing period.' }, 400)
 
   const supabase = createSupabaseServerClient(request, cookies)
@@ -43,10 +48,10 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     .select('id, owner_id, published, status, owner_hidden')
     .eq('id', listingId)
     .maybeSingle()
-  if (listingError || !listing || listing.owner_id !== user.id) return json({ error: 'Listing unavailable.' }, 403)
-  if (!listing.published || listing.status !== 'approved' || listing.owner_hidden) {
-    return json({ error: 'Only published listings can be sponsored.' }, 400)
-  }
+  if (listingError) return json({ error: 'Listing unavailable.' }, 403)
+  if (listing?.owner_hidden) return json({ error: 'Hidden listings cannot be sponsored.' }, 400)
+  const eligibility = listingEligibleForBoostCheckout(listing, user.id)
+  if (!eligibility.ok) return json({ error: eligibility.error }, eligibility.status)
 
   const { data: existingSponsorship } = await supabase
     .from('directory_sponsorships')
@@ -69,12 +74,20 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
   const priceId = plan === 'yearly' ? yearlyPrice : monthlyPrice
   const site = url.origin
+  const successUrl =
+    returnTo === 'add-listing'
+      ? `${site}/nomad-directory-add/?boost=paid&listing_id=${encodeURIComponent(listingId)}`
+      : `${site}/console/boost/?success=1`
+  const cancelUrl =
+    returnTo === 'add-listing'
+      ? `${site}/nomad-directory-add/?boost=canceled&listing_id=${encodeURIComponent(listingId)}&plan=${plan}`
+      : `${site}/console/boost/?canceled=1`
 
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     line_items: [{ price: priceId, quantity: 1 }],
-    success_url: `${site}/console/boost/?success=1`,
-    cancel_url: `${site}/console/boost/?canceled=1`,
+    success_url: successUrl,
+    cancel_url: cancelUrl,
     client_reference_id: listingId,
     ...(priorBilling?.stripe_customer_id
       ? { customer: priorBilling.stripe_customer_id }
@@ -86,6 +99,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       listing_id: listingId,
       user_id: user.id,
       plan,
+      source: returnTo === 'add-listing' ? 'add_listing' : 'console_boost',
     },
     subscription_data: {
       metadata: {
@@ -93,6 +107,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         listing_id: listingId,
         user_id: user.id,
         plan,
+        source: returnTo === 'add-listing' ? 'add_listing' : 'console_boost',
       },
     },
   })

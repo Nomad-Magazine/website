@@ -6,8 +6,10 @@ import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import {
   ADD_LISTING_BOOST_BENEFITS,
+  ADD_LISTING_BOOST_PAY_COPY,
   ADD_LISTING_BOOST_PLANS,
   ADD_LISTING_BOOST_SCARCITY,
+  ADD_LISTING_BOOST_SOLD_OUT_COPY,
   ADD_LISTING_STEPS,
 } from '~/utils/directory-add-listing'
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
@@ -174,13 +176,17 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
             <div>
               <h2 class="text-2xl font-bold text-gray-900">Get seen first by thousands of digital nomads</h2>
               <p class="text-gray-600 text-sm mt-1">
-                Boost puts your business in the Sponsored spotlight at the top of the Nomad Directory — so remote workers see you before everyone else. Nothing is charged now; start Boost from your account after approval.
+                Boost puts your business in the Sponsored spotlight at the top of the Nomad Directory — so remote workers see you before everyone else. {ADD_LISTING_BOOST_PAY_COPY}
               </p>
             </div>
 
             <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
               <p class="font-semibold">{ADD_LISTING_BOOST_SCARCITY}</p>
               <p class="text-amber-900/80 mt-0.5">Limited premium positions in the Spotlight row — first approved Boosts get them.</p>
+            </div>
+            <div id="boost-sold-out" class="hidden rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950" role="status">
+              <p class="font-semibold">Sponsored spots are full</p>
+              <p class="text-orange-900/80 mt-0.5">{ADD_LISTING_BOOST_SOLD_OUT_COPY}</p>
             </div>
 
             <div>
@@ -261,7 +267,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
             <fieldset class="space-y-3">
               <legend class="text-xl font-bold text-gray-900 mb-1">Choose your Boost plan</legend>
               <p class="text-gray-600 text-sm mb-3">
-                Optional. Same Sponsored placement either way — yearly saves you 2 months. You pick a plan now; pay later from Boost in your account once approved.
+                Optional. Same Sponsored placement either way — yearly saves you 2 months. {ADD_LISTING_BOOST_PAY_COPY}
               </p>
               <ul class="space-y-1.5 mb-4 text-sm text-gray-700">
                 {boostBenefits.map((benefit) => (
@@ -370,11 +376,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
         <section id="state-done" class="hidden rounded-2xl border border-yellow-300 bg-yellow-50 shadow-sm p-5 md:p-8 space-y-4" role="status">
           <span class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black" aria-hidden="true"><MaterialSymbolsCheck width="24" height="24" /></span>
-          <h2 class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
+          <h2 id="done-heading" class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
-          <p id="done-boost" class="hidden text-gray-700 text-sm">You chose <strong class="text-gray-900" id="done-boost-plan"></strong> for the Sponsored spotlight. Once your listing is approved, start it from <a href="/console/boost/" class="text-yellow-700 underline hover:text-yellow-800">Boost in your account</a> with secure Stripe checkout. Nothing has been charged.</p>
+          <p id="done-boost-paid" class="hidden text-gray-700 text-sm">Payment received for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Sponsored spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
+          <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Sponsored spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
-            <a href="/console/" class={primaryButton}>Go to my listings</a>
+            <button type="button" id="done-complete-payment" hidden class={primaryButton}>Complete payment</button>
+            <a href="/console/" class={primaryButton} id="done-console-link">Go to my listings</a>
             <a href="/nomad_directory/" class={secondaryButton}>Back to the directory</a>
           </div>
         </section>
@@ -402,6 +410,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     type AddListingStepId,
     type AddListingValues,
   } from '~/utils/directory-add-listing'
+  import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
+  import { sponsoredSpotsSoldOut } from '~/utils/directory-sponsorship'
 
   type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
   const STORAGE_KEY = 'nomad-directory-add-v1'
@@ -629,7 +639,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       item.classList.toggle('text-gray-500', index > state.step)
     })
     backButton.classList.toggle('invisible', state.step === 0)
-    if (current.id === 'boost') renderPreview()
+    if (current.id === 'boost') {
+      renderPreview()
+      void refreshSoldOutBanner()
+    }
     if (current.id === 'verify') {
       byId('verify-email-field').classList.toggle('hidden', Boolean(signedInEmail))
       byId('verify-signed-in').classList.toggle('hidden', !signedInEmail)
@@ -659,10 +672,97 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
             : []
   }
 
+  const PENDING_BOOST_KEY = 'nomad-directory-add-pending-boost'
+  type PendingBoost = { listingId: string; plan: 'monthly' | 'yearly'; title: string }
+
+  function savePendingBoost(pending: PendingBoost) {
+    try {
+      sessionStorage.setItem(PENDING_BOOST_KEY, JSON.stringify(pending))
+    } catch {
+      /* ignore */
+    }
+  }
+  function loadPendingBoost(): PendingBoost | null {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(PENDING_BOOST_KEY) || 'null') as Partial<PendingBoost> | null
+      if (!raw || typeof raw !== 'object') return null
+      if (!raw.listingId || (raw.plan !== 'monthly' && raw.plan !== 'yearly')) return null
+      return { listingId: String(raw.listingId), plan: raw.plan, title: String(raw.title || '') }
+    } catch {
+      return null
+    }
+  }
+  function clearPendingBoost() {
+    try {
+      sessionStorage.removeItem(PENDING_BOOST_KEY)
+    } catch {
+      /* ignore */
+    }
+  }
+
   async function postForm(body: FormData) {
     const response = await fetch('/api/directory-add-listing/', { method: 'POST', body })
     const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: string; code?: string }
     return { response, data }
+  }
+
+  async function startBoostCheckout(listingId: string, plan: 'monthly' | 'yearly') {
+    const response = await fetch('/api/directory-sponsorship-checkout/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listing_id: listingId, plan, return_to: 'add-listing' }),
+    })
+    const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
+    if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Boost checkout.')
+    window.location.href = data.url
+  }
+
+  async function refreshSoldOutBanner() {
+    const banner = byId('boost-sold-out')
+    if (!banner) return
+    try {
+      const response = await fetch('/api/directory-active-sponsors/', { credentials: 'same-origin' })
+      const data = (await response.json().catch(() => ({}))) as { listing_ids?: string[] }
+      const count = Array.isArray(data.listing_ids) ? data.listing_ids.length : 0
+      banner.classList.toggle('hidden', !sponsoredSpotsSoldOut(count, SPOTLIGHT_MAX_SPONSORED))
+    } catch {
+      banner.classList.add('hidden')
+    }
+  }
+
+  function showDoneScreen(options: {
+    title: string
+    mode: 'free' | 'paid' | 'canceled'
+    plan?: 'monthly' | 'yearly'
+    listingId?: string
+  }) {
+    byId('done-title').textContent = options.title
+    byId('done-boost-paid').classList.add('hidden')
+    byId('done-boost-canceled').classList.add('hidden')
+    const payBtn = byId<HTMLButtonElement>('done-complete-payment')
+    payBtn.hidden = true
+    payBtn.onclick = null
+    if (options.mode === 'paid' && options.plan) {
+      byId('done-heading').textContent = 'Submitted — Boost paid'
+      byId('done-boost-plan-paid').textContent = `${ADD_LISTING_BOOST_PLANS[options.plan].label} (${ADD_LISTING_BOOST_PLANS[options.plan].price})`
+      byId('done-boost-paid').classList.remove('hidden')
+    } else if (options.mode === 'canceled' && options.plan && options.listingId) {
+      byId('done-heading').textContent = 'Submitted — complete Boost payment'
+      byId('done-boost-canceled').classList.remove('hidden')
+      payBtn.hidden = false
+      payBtn.onclick = async () => {
+        payBtn.disabled = true
+        try {
+          await startBoostCheckout(options.listingId!, options.plan!)
+        } catch (err) {
+          showAlert(err instanceof Error ? err.message : 'Could not start Boost checkout.')
+          payBtn.disabled = false
+        }
+      }
+    } else {
+      byId('done-heading').textContent = 'Submitted for review'
+    }
+    showView('done')
   }
 
   async function sendLink(email: string) {
@@ -703,14 +803,21 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         showAlert('Your sign-in link expired or was opened in another browser. Enter your email to get a new one.')
         return
       }
-      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not submit your listing. Please try again.')
-      byId('done-title').textContent = state.values.title.trim()
-      if (state.values.boost !== 'free') {
-        byId('done-boost-plan').textContent = `${ADD_LISTING_BOOST_PLANS[state.values.boost].label} (${ADD_LISTING_BOOST_PLANS[state.values.boost].price})`
-        byId('done-boost').classList.remove('hidden')
+      if (!response.ok || !data.ok || !data.id) throw new Error(data.error || 'Could not submit your listing. Please try again.')
+      const listingId = String(data.id)
+      const title = state.values.title.trim()
+      const boost = state.values.boost
+      if (boost === 'monthly' || boost === 'yearly') {
+        savePendingBoost({ listingId, plan: boost, title })
+        clearSaved()
+        byId('state-submitting').querySelector('h2')!.textContent = 'Listing submitted — opening secure checkout…'
+        byId('state-submitting').querySelector('p')!.textContent = 'Your listing is in review. Complete Stripe Checkout to pay for Boost.'
+        await startBoostCheckout(listingId, boost)
+        return
       }
       clearSaved()
-      showView('done')
+      clearPendingBoost()
+      showDoneScreen({ title, mode: 'free' })
       history.replaceState(null, '', '/nomad-directory-add/')
     } catch (err) {
       showView('wizard')
@@ -879,7 +986,26 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   renderStep()
   const params = new URLSearchParams(location.search)
   const hasDraft = Boolean(state.values.title.trim())
-  if (params.get('verified') === '1' && signedInEmail) {
+  const boostReturn = params.get('boost')
+  const boostListingId = params.get('listing_id') || ''
+  const boostPlanParam = params.get('plan') === 'yearly' ? 'yearly' : params.get('plan') === 'monthly' ? 'monthly' : null
+  const pendingBoost = loadPendingBoost()
+
+  if (boostReturn === 'paid' && boostListingId) {
+    const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
+    const plan = pendingBoost?.plan || (state.values.boost === 'yearly' || state.values.boost === 'monthly' ? state.values.boost : 'monthly')
+    clearSaved()
+    clearPendingBoost()
+    showDoneScreen({ title, mode: 'paid', plan })
+    history.replaceState(null, '', '/nomad-directory-add/')
+  } else if (boostReturn === 'canceled' && boostListingId) {
+    const plan = boostPlanParam || pendingBoost?.plan || 'yearly'
+    const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
+    savePendingBoost({ listingId: boostListingId, plan, title })
+    clearSaved()
+    showDoneScreen({ title, mode: 'canceled', plan, listingId: boostListingId })
+    history.replaceState(null, '', '/nomad-directory-add/?boost=canceled&listing_id=' + encodeURIComponent(boostListingId) + '&plan=' + plan)
+  } else if (params.get('verified') === '1' && signedInEmail) {
     // Opened from the email link (or signed in via the account page): submit the form saved in this browser.
     if (hasDraft && state.step === ADD_LISTING_STEPS.length - 1) void submitListing()
     else if (hasDraft) showView('wizard')

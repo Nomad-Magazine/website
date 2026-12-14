@@ -43,6 +43,35 @@ export function hasBlockingSponsorship(
   return isSponsorshipActive(row, nowMs)
 }
 
+/** Listings eligible for Boost checkout: owner-owned, pending review or already approved+published. */
+export function listingEligibleForBoostCheckout(
+  listing: { owner_id: string; status: string; published: unknown } | null | undefined,
+  userId: string,
+): { ok: true } | { ok: false; error: string; status: number } {
+  if (!listing || listing.owner_id !== userId) return { ok: false, error: 'Listing unavailable.', status: 403 }
+  const approvedLive = Boolean(listing.published) && listing.status === 'approved'
+  const pendingOwned = listing.status === 'pending'
+  if (!approvedLive && !pendingOwned) {
+    return { ok: false, error: 'Only pending or published listings you own can be sponsored.', status: 400 }
+  }
+  return { ok: true }
+}
+
+/** Soft sold-out: 4 visible Sponsored slots are filled; extras still rotate into the pool after approval. */
+export function sponsoredSpotsSoldOut(activeCount: number, maxSpots = 4): boolean {
+  return activeCount >= maxSpots
+}
+
+/** True when a paid Boost should be refunded on reject of a brand-new listing. */
+export function shouldRefundBoostOnReject(
+  hadPublished: boolean,
+  sponsorship: Pick<DirectorySponsorship, 'status' | 'current_period_end'> | null | undefined,
+): boolean {
+  if (hadPublished) return false
+  if (!sponsorship) return false
+  return isSponsorshipActive(sponsorship) || sponsorship.status === 'incomplete' || sponsorship.status === 'past_due'
+}
+
 export function isSponsorshipActive(row: Pick<DirectorySponsorship, 'status' | 'current_period_end'>, nowMs = Date.now()): boolean {
   if (!['active', 'trialing'].includes(row.status)) return false
   const end = Date.parse(row.current_period_end)

@@ -1,5 +1,7 @@
 ---
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
+import Stripe from 'stripe'
+import { getSecret } from 'astro:env/server'
 import { directoryImageUrl } from '~/utils/directory-public'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { notifyOwnerListingApproved, notifyOwnerListingChangesRequested } from '~/utils/directory-console-notify'
@@ -7,12 +9,15 @@ import { loadWorkspace, workspaceError, type ListingPayload, type WorkspaceListi
 import { boostPlanAdminLabel } from '~/utils/directory-smartsuite-sync'
 import { syncApprovedListingToSmartSuite } from '~/utils/directory-smartsuite-publish'
 import { serviceClient } from '~/utils/directory-vote-cast'
+import { isSponsorshipActive, shouldRefundBoostOnReject, type DirectorySponsorship } from '~/utils/directory-sponsorship'
+import { refundAndCancelDirectorySponsorship } from '~/utils/directory-sponsorship-refund'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
 let error = '',
   listings: WorkspaceListing[] = [],
   posts: WorkspacePost[] = []
+let refundNotice = ''
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const kind = String(form.get('kind'))
@@ -100,6 +105,35 @@ if (Astro.request.method === 'POST') {
           origin: Astro.url.origin,
         })
       } else {
+        // Rejecting a brand-new listing that already paid Boost → refund + cancel.
+        try {
+          const { data: sponsorship } = await serviceClient()
+            .from('directory_sponsorships')
+            .select('*')
+            .eq('listing_id', listingId)
+            .maybeSingle()
+          const row = sponsorship as DirectorySponsorship | null
+          if (shouldRefundBoostOnReject(listingReview.hadPublished, row)) {
+            const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
+            if (stripeSecretKey && row) {
+              const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
+              const result = await refundAndCancelDirectorySponsorship(stripe, row)
+              if (result.ok) {
+                refundNotice = result.refunded
+                  ? 'Paid Boost refunded and subscription canceled.'
+                  : 'Boost subscription canceled (no charge found to refund).'
+              } else {
+                refundNotice = 'Paid Boost — automatic refund failed. Refund needed in Stripe.'
+                console.error('[DIRECTORY] Boost refund on reject failed', listingId, result.error)
+              }
+            } else if (row) {
+              refundNotice = 'Paid Boost — refund needed (Stripe not configured).'
+            }
+          }
+        } catch (refundError) {
+          refundNotice = 'Paid Boost — automatic refund failed. Refund needed in Stripe.'
+          console.error('[DIRECTORY] Boost refund on reject threw', listingId, refundError)
+        }
         await notifyOwnerListingChangesRequested({
           ownerId: listingReview.ownerId,
           title: listingReview.title,
@@ -110,7 +144,9 @@ if (Astro.request.method === 'POST') {
         })
       }
     }
-    return Astro.redirect('/console/admin/directory/?saved=1', 303)
+    const params = new URLSearchParams({ saved: '1' })
+    if (refundNotice) params.set('refund', refundNotice)
+    return Astro.redirect('/console/admin/directory/?' + params.toString(), 303)
   }
 }
 try {
@@ -131,10 +167,23 @@ const formatSubmittedAt = (value: string) =>
         timeZone: 'Europe/Lisbon',
       })}`
     : ''
+const sponsorshipByListing = new Map<string, DirectorySponsorship>()
+try {
+  const pendingIds = listings.filter((l) => l.status === 'pending').map((l) => l.id)
+  if (pendingIds.length) {
+    const { data: sponsorshipRows } = await client.from('directory_sponsorships').select('*').in('listing_id', pendingIds)
+    for (const row of (sponsorshipRows ?? []) as DirectorySponsorship[]) {
+      sponsorshipByListing.set(row.listing_id, row)
+    }
+  }
+} catch {
+  /* Admin queue still works without sponsorship badges. */
+}
 const queue = [
   ...listings.filter((l) => l.status === 'pending').map((l) => ({ ...l, kind: 'listing' as const })),
   ...posts.filter((p) => p.status === 'pending'),
 ].sort((a, b) => new Date(submittedAt(a)).getTime() - new Date(submittedAt(b)).getTime())
+const refundQuery = Astro.url.searchParams.get('refund') || ''
 
 const fieldOrder = ['title', 'category', 'website', 'location', 'description', 'special_offer', 'image', 'body', 'url']
 const fieldLabels: Record<string, string> = {
@@ -180,10 +229,10 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
         {error}
       </p>
     )
-  }{
+  }  {
     Astro.url.searchParams.has('saved') && (
       <p class="notice actions" role="status">
-        Review saved.
+        Review saved.{refundQuery ? ` ${refundQuery}` : ''}
       </p>
     )
   }
@@ -196,6 +245,11 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
       const contactName = firstName || lastName ? `${firstName} ${lastName}`.trim() : ''
       const boostPlan = item.kind === 'listing' && 'boost_plan' in item ? String(item.boost_plan || 'free') : ''
       const submittedLabel = formatSubmittedAt(submittedAt(item))
+      const sponsorship = item.kind === 'listing' ? sponsorshipByListing.get(item.id) : undefined
+      const paidBoost =
+        sponsorship &&
+        (isSponsorshipActive(sponsorship) || sponsorship.status === 'incomplete' || sponsorship.status === 'past_due')
+      const unpaidChosenBoost = boostPlan && boostPlan !== 'free' && !paidBoost
       return (
       <section class="panel">
         <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
@@ -204,6 +258,19 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
         {boostPlan && (
           <p class="muted" style="margin-top: 0.35rem;" data-boost-plan={boostPlan}>
             Boost plan: <strong>{boostPlanAdminLabel(boostPlan)}</strong>
+            {paidBoost && (
+              <span class="tag approved" style="margin-left: 0.5rem;" title="Stripe subscription active; goes live on approve. Reject refunds automatically when Stripe is configured.">
+                Paid Boost — refund on reject
+              </span>
+            )}
+            {unpaidChosenBoost && (
+              <span class="tag pending" style="margin-left: 0.5rem;">Boost chosen · unpaid</span>
+            )}
+          </p>
+        )}
+        {paidBoost && sponsorship && (
+          <p class="muted" style="margin-top: 0.25rem;" data-paid-boost="1">
+            Stripe {sponsorship.plan} · status {sponsorship.status}. Rejecting a new listing refunds the latest payment and cancels the subscription when STRIPE_SECRET_KEY is set.
           </p>
         )}
         {summary.isNew ? (
