@@ -96,7 +96,12 @@ const seo: SEOProps = {
     <!-- Main layout: left filters + right listings -->
     <section class="pb-20 pt-2">
       <div class="container mx-auto px-4 max-w-7xl">
-        <DirectorySpotlightRow listings={spotlightListings} pageType="all" />
+        <DirectorySpotlightRow
+          listings={spotlightListings}
+          pageType="all"
+          scrollStrip
+          organicFeaturedBadge={false}
+        />
 
         <!-- Stats + Sort bar (above both columns) -->
         <div class="flex items-center justify-between mb-4">

@@ -12,20 +12,38 @@ interface Props {
   filterValue?: string
   /** Hide Featured heading, subtitle, and boost CTA (e.g. home page directory section). */
   embedded?: boolean
+  /**
+   * Horizontal scroll strip (up to 10 cards, arrows/snap). Defaults to `embedded`.
+   * Directory main page sets this true while keeping the Featured heading.
+   */
+  scrollStrip?: boolean
+  /**
+   * When false, unpaid cards never show a FEATURED badge (only SPONSORED / NEW).
+   * Defaults to true so the homepage keeps its current labels.
+   */
+  organicFeaturedBadge?: boolean
 }
 
-const { listings, pageType, filterValue = '', embedded = false } = Astro.props
+const {
+  listings,
+  pageType,
+  filterValue = '',
+  embedded = false,
+  scrollStrip = embedded,
+  organicFeaturedBadge = true,
+} = Astro.props
 
 const json = JSON.stringify({
   listings,
   pageType,
   filterValue,
   newDays: SPOTLIGHT_NEW_DAYS,
-  scrollStrip: embedded,
+  scrollStrip,
   scrollMax: SPOTLIGHT_SCROLL_STRIP_MAX,
+  organicFeaturedBadge,
 })
-const showSpotlight = embedded ? listings.length >= 4 : listings.length >= 4
-const skeletonCount = embedded ? 4 : 4
+const showSpotlight = listings.length >= 4
+const skeletonCount = 4
 const trackId = embedded ? 'directory-spotlight-track-home' : 'directory-spotlight-track'
 const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight-data'
 ---
@@ -36,7 +54,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
   aria-label={embedded ? 'Featured and sponsored directory listings' : undefined}
   aria-labelledby={embedded ? undefined : 'directory-spotlight-heading'}
   data-directory-spotlight
-  data-spotlight-scroll={embedded ? 'true' : undefined}>
+  data-spotlight-scroll={scrollStrip ? 'true' : undefined}>
   {!embedded && (
     <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
       <div>
@@ -47,8 +65,8 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     </div>
   )}
 
-  <div class:list={['relative', embedded ? 'min-h-[19.5rem]' : 'min-h-[19.5rem] md:min-h-[38rem] lg:min-h-[19.5rem]']}>
-    {embedded && (
+  <div class:list={['relative', scrollStrip ? 'min-h-[19.5rem]' : 'min-h-[19.5rem] md:min-h-[38rem] lg:min-h-[19.5rem]']}>
+    {scrollStrip && (
       <>
         <button
           type="button"
@@ -78,7 +96,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       id={trackId}
       class:list={[
         'directory-spotlight-track',
-        embedded
+        scrollStrip
           ? '-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 pb-2 pl-1 pr-4 [scrollbar-width:thin] max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden lg:scroll-smooth'
           : '-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1 pl-1 pr-4 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:pb-0 md:pl-0 md:pr-0 md:snap-none lg:grid-cols-4',
       ]}
@@ -89,7 +107,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
         <div
           class:list={[
             'overflow-hidden rounded-2xl border border-white/10 bg-white/5',
-            embedded
+            scrollStrip
               ? 'w-[min(82vw,17.5rem)] shrink-0 snap-start max-md:last:mr-1 lg:w-[calc((100%-3rem)/4)] lg:shrink-0 lg:snap-start'
               : 'w-[min(82vw,17.5rem)] shrink-0 snap-start max-md:last:mr-1 md:w-auto md:shrink md:snap-none',
           ]}
@@ -123,6 +141,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     newDays: number
     scrollStrip?: boolean
     scrollMax?: number
+    organicFeaturedBadge?: boolean
   }
 
   async function loadSponsoredIds(): Promise<Set<string>> {
@@ -157,22 +176,34 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     return 'group flex w-[min(82vw,17.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 transition-colors hover:border-yellow-400/40 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none max-md:last:mr-1 md:w-auto md:min-w-0 md:shrink md:snap-none'
   }
 
-  function renderCard(item: SpotlightListing, sponsored: boolean, scrollStrip: boolean): string {
-    const label = sponsored ? 'SPONSORED' : isSpotlightListingNew(item.addedAt) ? 'NEW' : 'FEATURED'
+  function renderCard(
+    item: SpotlightListing,
+    sponsored: boolean,
+    scrollStrip: boolean,
+    organicFeaturedBadge: boolean,
+  ): string {
+    const isNew = isSpotlightListingNew(item.addedAt)
+    const label = sponsored ? 'SPONSORED' : isNew ? 'NEW' : organicFeaturedBadge ? 'FEATURED' : null
     const labelClass = sponsored
       ? 'bg-orange-500/95 text-white ring-1 ring-white/30'
       : label === 'NEW'
         ? 'bg-emerald-500/90 text-black'
         : 'bg-yellow-400/95 text-black'
+    const badgeHtml = label
+      ? `<span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase ${labelClass}">${label}</span>`
+      : ''
+    // Paid Boost disclosure: rel=sponsored only when this card is a paid sponsor.
+    // Directory scroll strip opts in; homepage still omits it (unchanged).
+    const relAttr = sponsored && !organicFeaturedBadge ? ' rel="sponsored"' : ''
     const href = listingHref(item.id)
     return `
       <a
-        href="${esc(href)}"
+        href="${esc(href)}"${relAttr}
         role="listitem"
         class="${cardClasses(scrollStrip)}"
         aria-label="${esc(`${item.title} — ${item.category}`)}">
         <div class="relative aspect-8/5 w-full overflow-hidden bg-black/40">
-          <span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase ${labelClass}">${label}</span>
+          ${badgeHtml}
           <img
             src="${esc(item.screenshot)}"
             alt="${esc(`Website preview of ${item.title}`)}"
@@ -239,7 +270,6 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
 
   document.querySelectorAll('[data-directory-spotlight]').forEach((rootEl) => {
     const root = rootEl as HTMLElement
-    const scrollStrip = root.getAttribute('data-spotlight-scroll') === 'true'
     const dataEl = root.querySelector<HTMLScriptElement>('script[type="application/json"]')
     const track = root.querySelector<HTMLElement>('.directory-spotlight-track')
     if (!dataEl || !track) return
@@ -249,6 +279,8 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       root.remove()
       return
     }
+
+    const organicFeaturedBadge = payload.organicFeaturedBadge !== false
 
     void loadSponsoredIds().then((sponsoredIds) => {
       const chosen = payload.scrollStrip
@@ -267,7 +299,9 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       }
 
       track.innerHTML = chosen
-        .map((item) => renderCard(item, sponsoredIds.has(item.id), !!payload.scrollStrip))
+        .map((item) =>
+          renderCard(item, sponsoredIds.has(item.id), !!payload.scrollStrip, organicFeaturedBadge),
+        )
         .join('')
       track.setAttribute('aria-busy', 'false')
 
