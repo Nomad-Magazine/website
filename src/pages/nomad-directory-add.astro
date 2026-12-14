@@ -425,7 +425,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         <section id="state-cross-browser" class="hidden rounded-2xl border border-amber-200 bg-amber-50 shadow-sm p-5 md:p-8 space-y-4" role="status">
           <h2 class="text-2xl font-bold text-gray-900">Almost there</h2>
           <p class="text-gray-800 text-base font-medium">{DIRECTORY_ADD_CROSS_BROWSER_COPY}</p>
-          <p class="text-sm text-gray-700">Your listing draft stays in the browser where you started. Go back there to enter the code, or start again here.</p>
+          <p class="text-sm text-gray-700">Your listing draft stays in the browser where you started. Go back there, tap Resend code, enter the new code, or start again here.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
             <button type="button" id="cross-browser-start-over" class={primaryButton}>Start again</button>
             <a href="/nomad_directory/" class={secondaryButton}>Back to the directory</a>
@@ -458,6 +458,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     trackDirectoryAddStepComplete,
     trackDirectoryAddStepView,
   } from '~/utils/directory-add-analytics'
+  import { DIRECTORY_EMAIL_OTP_FAILED_COPY } from '~/utils/directory-auth'
   type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
   const STORAGE_KEY = 'nomad-directory-add-v1'
   const root = document.getElementById('add-listing') as HTMLElement
@@ -998,7 +999,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     body.set('token', token)
     const { response, data } = await postForm(body)
     if (!response.ok) {
-      errorEl.textContent = data.error || 'That code is invalid or expired. Try again or resend.'
+      errorEl.textContent = data.error || DIRECTORY_EMAIL_OTP_FAILED_COPY
       errorEl.classList.remove('hidden')
       byId<HTMLInputElement>('email-otp').focus()
       return false

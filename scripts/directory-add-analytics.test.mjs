@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  resetDirectoryAddBoostSelectedDedupe,
   trackDirectoryAddBoostSelected,
   trackDirectoryAddError,
   trackDirectoryAddEvent,
@@ -9,6 +10,7 @@ import {
 
 describe('directory add GA4 funnel helpers', () => {
   test('sends step and funnel events without PII keys', () => {
+    resetDirectoryAddBoostSelectedDedupe()
     const events = []
     globalThis.window = {
       gtag: (command, name, params) => {
@@ -44,6 +46,22 @@ describe('directory add GA4 funnel helpers', () => {
     expect(events[2].params).toEqual({ boost_plan: 'yearly' })
     expect(events[7].params).toEqual({ error_type: 'cross_browser_fallback' })
     expect(events[8].params).toEqual({ error_type: 'validation_step', step_name: 'verify' })
+  })
+
+  test('directory_add_boost_selected fires once per choice', () => {
+    resetDirectoryAddBoostSelectedDedupe()
+    const events = []
+    globalThis.window = {
+      gtag: (command, name, params) => {
+        events.push({ command, name, params })
+      },
+    }
+    trackDirectoryAddBoostSelected('yearly')
+    trackDirectoryAddBoostSelected('yearly')
+    trackDirectoryAddBoostSelected('monthly')
+    trackDirectoryAddBoostSelected('monthly')
+    trackDirectoryAddBoostSelected('free')
+    expect(events.map((e) => e.params.boost_plan)).toEqual(['yearly', 'monthly', 'free'])
   })
 
   test('no-ops when gtag is missing', () => {

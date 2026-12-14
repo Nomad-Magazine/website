@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import {
   consumeDirectoryReturn,
   DIRECTORY_ADD_CROSS_BROWSER_COPY,
+  DIRECTORY_EMAIL_OTP_FAILED_COPY,
   DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY,
   directoryAddCrossBrowserNoticeUrl,
   directoryOwnerLoginCrossBrowserNoticeUrl,
@@ -133,8 +134,14 @@ describe('vote-email callback routing', () => {
     expect(directoryOwnerLoginCrossBrowserNoticeUrl('/console/badges/')).toBe(
       '/nomad-directory-edit/?auth_notice=cross_browser&next=%2Fconsole%2Fbadges%2F',
     )
-    expect(DIRECTORY_ADD_CROSS_BROWSER_COPY).toMatch(/6-digit code/)
-    expect(DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY).toMatch(/login link/)
+    expect(DIRECTORY_ADD_CROSS_BROWSER_COPY).toMatch(/Resend code/)
+    expect(DIRECTORY_ADD_CROSS_BROWSER_COPY).toMatch(/new 6-digit code/)
+    expect(DIRECTORY_ADD_CROSS_BROWSER_COPY).not.toMatch(/enter the 6-digit code from the email there/i)
+    expect(DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY).toMatch(/Resend login link/)
+    expect(DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY).not.toMatch(/6-digit/)
+    expect(DIRECTORY_EMAIL_OTP_FAILED_COPY).toBe(
+      "That code didn't work. Check it, or tap Resend code to get a new one.",
+    )
   })
 })
 describe('hosted redirect deployment preflight', () => {

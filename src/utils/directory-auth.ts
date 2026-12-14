@@ -80,7 +80,11 @@ export function directoryOwnerLoginCrossBrowserNoticeUrl(next: string): string {
 }
 
 export const DIRECTORY_ADD_CROSS_BROWSER_COPY =
-  'Almost there — open this link in the browser where you started your listing, or enter the 6-digit code from the email there.'
+  "Go back to the browser or device where you started, tap Resend code, then enter the new 6-digit code. Opening the link here used up the code from that email."
 
 export const DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY =
-  'Almost there — open this login link in the browser where you requested it, or enter your email below to get a new login link.'
+  'Go back to the browser or device where you started, or enter your email below and tap Resend login link to get a new one. Opening the link here used up the previous login email.'
+
+/** Shown when email OTP verify fails — Supabase uses the same error for wrong and expired codes. */
+export const DIRECTORY_EMAIL_OTP_FAILED_COPY =
+  "That code didn't work. Check it, or tap Resend code to get a new one."
