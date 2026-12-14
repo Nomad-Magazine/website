@@ -12,20 +12,31 @@ interface Props {
   filterValue?: string
   /** Hide Featured heading, subtitle, and boost CTA (e.g. home page directory section). */
   embedded?: boolean
+  /**
+   * Horizontal scroll strip (up to 10 cards, arrows/snap). Defaults to `embedded`.
+   * Directory main page sets this true while keeping the Featured heading.
+   */
+  scrollStrip?: boolean
 }
 
-const { listings, pageType, filterValue = '', embedded = false } = Astro.props
+const {
+  listings,
+  pageType,
+  filterValue = '',
+  embedded = false,
+  scrollStrip = embedded,
+} = Astro.props
 
 const json = JSON.stringify({
   listings,
   pageType,
   filterValue,
   newDays: SPOTLIGHT_NEW_DAYS,
-  scrollStrip: embedded,
+  scrollStrip,
   scrollMax: SPOTLIGHT_SCROLL_STRIP_MAX,
 })
-const showSpotlight = embedded ? listings.length >= 4 : listings.length >= 4
-const skeletonCount = embedded ? 4 : 4
+const showSpotlight = listings.length >= 4
+const skeletonCount = 4
 const trackId = embedded ? 'directory-spotlight-track-home' : 'directory-spotlight-track'
 const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight-data'
 ---
@@ -36,7 +47,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
   aria-label={embedded ? 'Featured and sponsored directory listings' : undefined}
   aria-labelledby={embedded ? undefined : 'directory-spotlight-heading'}
   data-directory-spotlight
-  data-spotlight-scroll={embedded ? 'true' : undefined}>
+  data-spotlight-scroll={scrollStrip ? 'true' : undefined}>
   {!embedded && (
     <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
       <div>
@@ -47,12 +58,12 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     </div>
   )}
 
-  <div class:list={['relative', embedded ? 'min-h-[19.5rem]' : 'min-h-[19.5rem] md:min-h-[38rem] lg:min-h-[19.5rem]']}>
-    {embedded && (
+  <div class:list={['relative', scrollStrip ? 'min-h-[19.5rem]' : 'min-h-[19.5rem] md:min-h-[38rem] lg:min-h-[19.5rem]']}>
+    {scrollStrip && (
       <>
         <button
           type="button"
-          class="directory-spotlight-nav directory-spotlight-prev absolute top-[38%] left-0 z-20 hidden h-10 w-10 -translate-y-1/2 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
+          class="directory-spotlight-nav directory-spotlight-prev absolute top-[38%] left-0 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
           aria-label="Scroll directory spotlight left"
           data-spotlight-prev>
           <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -61,7 +72,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
         </button>
         <button
           type="button"
-          class="directory-spotlight-nav directory-spotlight-next absolute top-[38%] right-0 z-20 hidden h-10 w-10 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
+          class="directory-spotlight-nav directory-spotlight-next absolute top-[38%] right-0 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
           aria-label="Scroll directory spotlight right"
           data-spotlight-next>
           <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -78,7 +89,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       id={trackId}
       class:list={[
         'directory-spotlight-track',
-        embedded
+        scrollStrip
           ? '-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 pb-2 pl-1 pr-4 [scrollbar-width:thin] max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden lg:scroll-smooth'
           : '-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1 pl-1 pr-4 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:pb-0 md:pl-0 md:pr-0 md:snap-none lg:grid-cols-4',
       ]}
@@ -89,7 +100,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
         <div
           class:list={[
             'overflow-hidden rounded-2xl border border-white/10 bg-white/5',
-            embedded
+            scrollStrip
               ? 'w-[min(82vw,17.5rem)] shrink-0 snap-start max-md:last:mr-1 lg:w-[calc((100%-3rem)/4)] lg:shrink-0 lg:snap-start'
               : 'w-[min(82vw,17.5rem)] shrink-0 snap-start max-md:last:mr-1 md:w-auto md:shrink md:snap-none',
           ]}
@@ -164,10 +175,12 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       : label === 'NEW'
         ? 'bg-emerald-500/90 text-black'
         : 'bg-yellow-400/95 text-black'
+    // Paid Boost disclosure on the card link (homepage + directory).
+    const relAttr = sponsored ? ' rel="sponsored"' : ''
     const href = listingHref(item.id)
     return `
       <a
-        href="${esc(href)}"
+        href="${esc(href)}"${relAttr}
         role="listitem"
         class="${cardClasses(scrollStrip)}"
         aria-label="${esc(`${item.title} — ${item.category}`)}">
@@ -239,7 +252,6 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
 
   document.querySelectorAll('[data-directory-spotlight]').forEach((rootEl) => {
     const root = rootEl as HTMLElement
-    const scrollStrip = root.getAttribute('data-spotlight-scroll') === 'true'
     const dataEl = root.querySelector<HTMLScriptElement>('script[type="application/json"]')
     const track = root.querySelector<HTMLElement>('.directory-spotlight-track')
     if (!dataEl || !track) return
