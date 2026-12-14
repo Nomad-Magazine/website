@@ -28,7 +28,15 @@ describe('directory console email templates', () => {
     expect(content.text).toContain('Cafe Nomad is now live in the Nomad Directory.')
     expect(content.text).toContain('— Valeria')
     expect(content.text).toContain('https://nomad-magazine.com/console/boost/')
+    expect(content.text).toContain(
+      'Lock Cafe Nomad on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. Boost your listing: https://nomad-magazine.com/console/boost/',
+    )
+    expect(content.html).toContain(
+      'Lock Cafe Nomad on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. <a href="https://nomad-magazine.com/console/boost/">Boost your listing</a>.',
+    )
     expect(content.html).not.toMatch(/great news/i)
+    expect(content.html).not.toContain('Sponsored Spotlight')
+    expect(content.text).not.toContain('Sponsored Spotlight')
     emailContentSanityCheck(content)
   })
 

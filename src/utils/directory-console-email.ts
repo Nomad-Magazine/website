@@ -27,8 +27,8 @@ export function buildOwnerApprovalEmail(options: {
   const opener = options.firstPublish
     ? `${title} is now live in the Nomad Directory.`
     : `${title} is updated in the Nomad Directory.`
-  const boostHtml = `<p>You can feature ${safeTitle} in the Sponsored Spotlight at the top of the directory for €19/month or €190/year. <a href="${BOOST_URL}">Boost your listing</a>.</p>`
-  const boostText = `You can feature ${title} in the Sponsored Spotlight at the top of the directory for €19/month or €190/year: ${BOOST_URL}`
+  const boostHtml = `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. <a href="${BOOST_URL}">Boost your listing</a>.</p>`
+  const boostText = `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. Boost your listing: ${BOOST_URL}`
   const html = `<p>${escapeHtml(opener)}</p>
 <p>View the directory: <a href="${escapeHtml(options.directoryUrl)}">${escapeHtml(options.directoryUrl)}</a><br />
 Manage your listing: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
