@@ -47,6 +47,8 @@ if (Astro.request.method === 'POST' && !error) {
         title: values.title,
         isNewListing: !listing?.id,
         origin: Astro.url.origin,
+        ownerId: user.id,
+        managedListingId: typeof data === 'string' ? data : listing?.id,
       })
     }
     return Astro.redirect(`/console/directory-submission/?id=${data}&saved=1`, 303)

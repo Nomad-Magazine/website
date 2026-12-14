@@ -1,8 +1,7 @@
-import { isSponsorshipActive } from './directory-sponsorship'
-
 export type OwnerNotificationType =
   | 'listing_published'
   | 'listing_edit_approved'
+  | 'listing_submitted'
   | 'changes_requested'
   | 'listing_not_approved'
   | 'boost_activated'
@@ -29,18 +28,32 @@ export type OwnerNotificationInput = {
   link?: string
 }
 
+export type SponsorshipNotifyState = {
+  status: string
+  plan?: string | null
+  cancel_at_period_end?: boolean
+}
+
 const CONSOLE_HOME = '/console/'
 const CONSOLE_BOOST = '/console/boost/'
+
+const PAID_STATUSES = new Set(['active', 'trialing'])
 
 export function listingDisplayTitle(title: string | null | undefined): string {
   const trimmed = title?.trim()
   return trimmed || 'Your listing'
 }
 
+export function isPaidSponsorshipStatus(status: string | null | undefined): boolean {
+  return PAID_STATUSES.has(String(status || ''))
+}
+
 export function formatOwnerNotification(options: {
   type: OwnerNotificationType
   listingTitle: string
   reviewNotes?: string
+  /** When set for boost_activated: true = listing already live in the directory. */
+  listingIsLive?: boolean
 }): { title: string; body: string; link: string } {
   const name = listingDisplayTitle(options.listingTitle)
   switch (options.type) {
@@ -53,6 +66,12 @@ export function formatOwnerNotification(options: {
     case 'listing_edit_approved':
       return {
         title: `Your edit to ${name} was approved`,
+        body: '',
+        link: CONSOLE_HOME,
+      }
+    case 'listing_submitted':
+      return {
+        title: `${name} was submitted for review`,
         body: '',
         link: CONSOLE_HOME,
       }
@@ -72,7 +91,10 @@ export function formatOwnerNotification(options: {
       }
     case 'boost_activated':
       return {
-        title: `Boost is active for ${name}`,
+        title:
+          options.listingIsLive === false
+            ? `Boost payment received for ${name}, live once your listing is approved`
+            : `Boost is active for ${name}`,
         body: '',
         link: CONSOLE_BOOST,
       }
@@ -94,6 +116,8 @@ export function notificationTone(type: string): 'success' | 'warning' | 'info' |
     case 'changes_requested':
     case 'listing_not_approved':
       return 'warning'
+    case 'listing_submitted':
+      return 'info'
     case 'boost_ended':
       return 'neutral'
     default:
@@ -158,11 +182,13 @@ export async function notifyOwnerInApp(options: {
   type: OwnerNotificationType
   listingTitle: string
   reviewNotes?: string
+  listingIsLive?: boolean
 }): Promise<string | null> {
   const formatted = formatOwnerNotification({
     type: options.type,
     listingTitle: options.listingTitle,
     reviewNotes: options.reviewNotes,
+    listingIsLive: options.listingIsLive,
   })
   return createOwnerNotification({
     userId: options.userId,
@@ -174,39 +200,70 @@ export async function notifyOwnerInApp(options: {
   })
 }
 
-export async function listingTitleForId(listingId: string): Promise<string> {
+export async function listingNotifyContext(listingId: string): Promise<{ title: string; isLive: boolean }> {
   try {
     const client = await getServiceClient()
     const { data, error } = await client
       .from('directory_managed_listings')
-      .select('draft, published')
+      .select('draft, published, status')
       .eq('id', listingId)
       .maybeSingle()
-    if (error || !data) return 'Your listing'
+    if (error || !data) return { title: 'Your listing', isLive: false }
     const published = data.published as { title?: string } | null
     const draft = data.draft as { title?: string } | null
-    return listingDisplayTitle(published?.title || draft?.title)
+    const isLive = published != null && data.status === 'approved'
+    return {
+      title: listingDisplayTitle(published?.title || draft?.title),
+      isLive,
+    }
   } catch {
-    return 'Your listing'
+    return { title: 'Your listing', isLive: false }
   }
 }
 
-export function sponsorshipBecameActive(
-  previous: { status: string; current_period_end: string } | null | undefined,
-  next: { status: string; current_period_end: string },
-  nowMs = Date.now(),
-): boolean {
-  const wasActive = previous ? isSponsorshipActive(previous, nowMs) : false
-  const isActive = isSponsorshipActive(next, nowMs)
-  return !wasActive && isActive
+export async function listingTitleForId(listingId: string): Promise<string> {
+  const { title } = await listingNotifyContext(listingId)
+  return title
 }
 
-export function sponsorshipBecameInactive(
-  previous: { status: string; current_period_end: string } | null | undefined,
-  next: { status: string; current_period_end: string },
-  nowMs = Date.now(),
+/** True when sponsorship newly enters a paid Stripe status (active/trialing). Status-only — ignore period end. */
+export function sponsorshipBecameActive(
+  previous: SponsorshipNotifyState | null | undefined,
+  next: SponsorshipNotifyState,
 ): boolean {
-  const wasActive = previous ? isSponsorshipActive(previous, nowMs) : false
-  const isActive = isSponsorshipActive(next, nowMs)
-  return wasActive && !isActive
+  const wasPaid = previous ? isPaidSponsorshipStatus(previous.status) : false
+  const isPaid = isPaidSponsorshipStatus(next.status)
+  return !wasPaid && isPaid
+}
+
+/**
+ * True when Boost should notify as ended.
+ * Status-only: a transition to `canceled` always ends, even if the stored period end already passed
+ * (renewal / cancel-at-period-end deletion). Plan changes and cancel_at_period_end while still
+ * active/trialing do not end Boost.
+ */
+export function sponsorshipBecameInactive(
+  previous: SponsorshipNotifyState | null | undefined,
+  next: SponsorshipNotifyState,
+): boolean {
+  if (!previous) return false
+  if (previous.status === 'canceled' && next.status === 'canceled') return false
+  if (next.status === 'canceled') {
+    return isPaidSponsorshipStatus(previous.status) || previous.status !== 'canceled'
+  }
+  const wasPaid = isPaidSponsorshipStatus(previous.status)
+  const isPaid = isPaidSponsorshipStatus(next.status)
+  return wasPaid && !isPaid
+}
+
+/** True when a paid sponsorship changed plan without leaving paid status. */
+export function sponsorshipPlanChanged(
+  previous: SponsorshipNotifyState | null | undefined,
+  next: SponsorshipNotifyState,
+): boolean {
+  if (!previous) return false
+  if (!isPaidSponsorshipStatus(previous.status) || !isPaidSponsorshipStatus(next.status)) return false
+  const prevPlan = previous.plan ?? null
+  const nextPlan = next.plan ?? null
+  return Boolean(prevPlan && nextPlan && prevPlan !== nextPlan)
 }

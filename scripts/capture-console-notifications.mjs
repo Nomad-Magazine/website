@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
  * Capture console notification bell UI against local mock Supabase.
+ * Does not modify tracked source files — "before" hides the bell via injected CSS.
+ *
  * Usage:
  *   node scripts/capture-console-notifications.mjs --phase=before
  *   node scripts/capture-console-notifications.mjs --phase=after
@@ -12,15 +14,12 @@ import { spawn } from 'node:child_process'
 import { readFile, writeFile, unlink, mkdir, copyFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = path.join(root, 'pr-assets/console-notifications')
-const layoutPath = path.join(root, 'src/layouts/console/ConsoleLayout.astro')
-const cssPath = path.join(root, 'src/styles/console.css')
 const phase = process.argv.includes('--phase=before') ? 'before' : 'after'
 const empty = process.argv.includes('--empty')
 const base = 'http://127.0.0.1:3000'
@@ -270,8 +269,6 @@ async function login(context) {
   if (callback.status() !== 302) throw new Error(`Callback failed: ${callback.status()}`)
 }
 
-let savedLayout
-let savedCss
 let savedDevVars = false
 let dev
 let mock
@@ -279,13 +276,6 @@ const files = []
 
 try {
   await mkdir(outDir, { recursive: true })
-
-  if (phase === 'before') {
-    savedLayout = await readFile(layoutPath, 'utf8')
-    savedCss = await readFile(cssPath, 'utf8')
-    await writeFile(layoutPath, execFileSync('git', ['show', 'origin/main:src/layouts/console/ConsoleLayout.astro'], { cwd: root, encoding: 'utf8' }))
-    await writeFile(cssPath, execFileSync('git', ['show', 'origin/main:src/styles/console.css'], { cwd: root, encoding: 'utf8' }))
-  }
 
   mock = createMock()
   await new Promise((resolve) => mock.listen(0, '127.0.0.1', resolve))
@@ -342,8 +332,12 @@ try {
     const response = await page.goto(`${base}/console/`, { waitUntil: 'networkidle' })
     if (!response || response.status() >= 400) throw new Error(`/console/ returned ${response?.status()}`)
     await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+    if (phase === 'before') {
+      // Simulate pre-feature header without rewriting tracked source files.
+      await page.addStyleTag({ content: '[data-console-notifications]{display:none!important}' })
+    }
     await page.evaluate(() => document.fonts.ready)
-    if (openPanel) {
+    if (openPanel && phase === 'after') {
       await page.locator('[data-notifications-trigger]').click()
       await page.waitForSelector('[data-notifications-panel]:not([hidden])')
       await page.waitForTimeout(200)
@@ -357,8 +351,6 @@ try {
 } finally {
   if (dev && !dev.killed) dev.kill('SIGTERM')
   if (mock) await new Promise((r) => mock.close(r))
-  if (savedLayout) await writeFile(layoutPath, savedLayout)
-  if (savedCss) await writeFile(cssPath, savedCss)
   const devVars = path.join(root, '.dev.vars')
   if (savedDevVars) await copyFile(`${devVars}.capture-bak`, devVars).then(() => unlink(`${devVars}.capture-bak`))
   else {

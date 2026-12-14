@@ -21,7 +21,8 @@ create index if not exists directory_owner_notifications_user_unread
 
 alter table public.directory_owner_notifications enable row level security;
 revoke all on public.directory_owner_notifications from anon, authenticated;
-grant select, update on public.directory_owner_notifications to authenticated;
+grant select on public.directory_owner_notifications to authenticated;
+grant update (read_at) on public.directory_owner_notifications to authenticated;
 
 drop policy if exists "Owners select own notifications" on public.directory_owner_notifications;
 create policy "Owners select own notifications" on public.directory_owner_notifications
@@ -37,6 +38,7 @@ with check (user_id = (select auth.uid()));
 create or replace function public.directory_owner_notifications_guard_update()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   if new.id is distinct from old.id

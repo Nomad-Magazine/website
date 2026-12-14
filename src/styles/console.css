@@ -238,7 +238,11 @@
   flex: 1;
 }
 .console-notifications-link {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   color: #1c1917;
   text-decoration: none;
   font-size: 14px;

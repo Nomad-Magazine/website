@@ -157,7 +157,7 @@ export function notifyOwnerListingChangesRequested(options: {
     await notifyOwnerInApp({
       userId: options.ownerId,
       listingId: options.managedListingId,
-      type: options.isLive ? 'changes_requested' : 'listing_not_approved',
+      type: 'changes_requested',
       listingTitle: options.title,
       reviewNotes: options.feedback,
     })
@@ -177,8 +177,18 @@ export function notifyAdminListingSubmitted(options: {
   isNewListing: boolean
   origin?: string
   note?: string
+  ownerId?: string
+  managedListingId?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
+    if (options.ownerId) {
+      await notifyOwnerInApp({
+        userId: options.ownerId,
+        listingId: options.managedListingId,
+        type: 'listing_submitted',
+        listingTitle: options.title,
+      })
+    }
     const routing = emailEnv()
     const adminLive =
       optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'

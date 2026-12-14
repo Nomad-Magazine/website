@@ -38,7 +38,11 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   if (action === 'mark_read') {
     const ids = Array.isArray(body.ids)
-      ? body.ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id))
+      ? body.ids.filter(
+          (id): id is string =>
+            typeof id === 'string' &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id),
+        )
       : []
     if (!ids.length) return json({ ok: true, updated: 0 })
     query = query.in('id', ids)

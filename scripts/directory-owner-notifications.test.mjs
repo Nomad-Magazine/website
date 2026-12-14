@@ -2,10 +2,12 @@ import { describe, expect, test } from 'bun:test'
 import {
   formatOwnerNotification,
   formatRelativeTime,
+  isPaidSponsorshipStatus,
   listingDisplayTitle,
   notificationTone,
   sponsorshipBecameActive,
   sponsorshipBecameInactive,
+  sponsorshipPlanChanged,
 } from '../src/utils/directory-owner-notifications.ts'
 
 describe('listingDisplayTitle', () => {
@@ -32,6 +34,12 @@ describe('formatOwnerNotification', () => {
     expect(n.title).toBe('Your edit to Nomad Magazine was approved')
   })
 
+  test('listing submitted', () => {
+    const n = formatOwnerNotification({ type: 'listing_submitted', listingTitle: 'Nomad Magazine' })
+    expect(n.title).toBe('Nomad Magazine was submitted for review')
+    expect(n.link).toBe('/console/')
+  })
+
   test('changes requested includes admin note', () => {
     const n = formatOwnerNotification({
       type: 'changes_requested',
@@ -42,7 +50,7 @@ describe('formatOwnerNotification', () => {
     expect(n.body).toBe('Add a clearer website URL')
   })
 
-  test('not approved', () => {
+  test('not approved (real rejection copy)', () => {
     const n = formatOwnerNotification({
       type: 'listing_not_approved',
       listingTitle: 'Nomad Magazine',
@@ -52,8 +60,20 @@ describe('formatOwnerNotification', () => {
     expect(n.body).toBe('Needs a logo')
   })
 
-  test('boost activated and ended', () => {
+  test('boost activated when listing is live', () => {
+    expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X', listingIsLive: true }).title).toBe(
+      'Boost is active for X',
+    )
     expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X' }).title).toBe('Boost is active for X')
+  })
+
+  test('boost payment received when listing is not yet published', () => {
+    expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X', listingIsLive: false }).title).toBe(
+      'Boost payment received for X, live once your listing is approved',
+    )
+  })
+
+  test('boost ended', () => {
     expect(formatOwnerNotification({ type: 'boost_ended', listingTitle: 'X' }).title).toBe('Boost ended for X')
     expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X' }).link).toBe('/console/boost/')
   })
@@ -62,6 +82,7 @@ describe('formatOwnerNotification', () => {
 describe('notificationTone', () => {
   test('maps event types', () => {
     expect(notificationTone('listing_published')).toBe('success')
+    expect(notificationTone('listing_submitted')).toBe('info')
     expect(notificationTone('changes_requested')).toBe('warning')
     expect(notificationTone('boost_ended')).toBe('neutral')
     expect(notificationTone('unknown')).toBe('info')
@@ -87,20 +108,58 @@ describe('formatRelativeTime', () => {
   })
 })
 
-describe('sponsorship transitions', () => {
-  const active = { status: 'active', current_period_end: '2027-01-01T00:00:00Z' }
-  const canceled = { status: 'canceled', current_period_end: '2027-01-01T00:00:00Z' }
-  const now = Date.parse('2026-12-14T12:00:00Z')
-
-  test('became active from none', () => {
-    expect(sponsorshipBecameActive(null, active, now)).toBe(true)
-    expect(sponsorshipBecameActive(canceled, active, now)).toBe(true)
-    expect(sponsorshipBecameActive(active, active, now)).toBe(false)
+describe('sponsorship transitions (status-based)', () => {
+  test('paid status helper', () => {
+    expect(isPaidSponsorshipStatus('active')).toBe(true)
+    expect(isPaidSponsorshipStatus('trialing')).toBe(true)
+    expect(isPaidSponsorshipStatus('canceled')).toBe(false)
+    expect(isPaidSponsorshipStatus('past_due')).toBe(false)
   })
 
-  test('became inactive', () => {
-    expect(sponsorshipBecameInactive(active, canceled, now)).toBe(true)
-    expect(sponsorshipBecameInactive(null, canceled, now)).toBe(false)
-    expect(sponsorshipBecameInactive(active, active, now)).toBe(false)
+  test('became active from none or canceled', () => {
+    expect(sponsorshipBecameActive(null, { status: 'active', plan: 'monthly' })).toBe(true)
+    expect(sponsorshipBecameActive({ status: 'canceled', plan: 'monthly' }, { status: 'active', plan: 'monthly' })).toBe(
+      true,
+    )
+    expect(sponsorshipBecameActive({ status: 'active', plan: 'monthly' }, { status: 'active', plan: 'monthly' })).toBe(
+      false,
+    )
+  })
+
+  test('renewal does not re-fire active even if stored period end would already be past', () => {
+    // Stored row may have an expired current_period_end at webhook time; status stays active.
+    const previous = { status: 'active', plan: 'monthly' }
+    const next = { status: 'active', plan: 'monthly', cancel_at_period_end: false }
+    expect(sponsorshipBecameActive(previous, next)).toBe(false)
+    expect(sponsorshipBecameInactive(previous, next)).toBe(false)
+  })
+
+  test('cancel-at-period-end while still active does not end; deleted/canceled does', () => {
+    const active = { status: 'active', plan: 'monthly' }
+    const cancelScheduled = { status: 'active', plan: 'monthly', cancel_at_period_end: true }
+    expect(sponsorshipBecameInactive(active, cancelScheduled)).toBe(false)
+    expect(sponsorshipBecameActive(active, cancelScheduled)).toBe(false)
+
+    const deleted = { status: 'canceled', plan: 'monthly', cancel_at_period_end: false }
+    expect(sponsorshipBecameInactive(cancelScheduled, deleted)).toBe(true)
+    expect(sponsorshipBecameActive(cancelScheduled, deleted)).toBe(false)
+  })
+
+  test('transition to canceled ends Boost regardless of period end', () => {
+    expect(
+      sponsorshipBecameInactive({ status: 'active', plan: 'yearly' }, { status: 'canceled', plan: 'yearly' }),
+    ).toBe(true)
+    expect(sponsorshipBecameInactive(null, { status: 'canceled', plan: 'yearly' })).toBe(false)
+    expect(
+      sponsorshipBecameInactive({ status: 'canceled', plan: 'yearly' }, { status: 'canceled', plan: 'yearly' }),
+    ).toBe(false)
+  })
+
+  test('plan change while paid does not fire active or ended', () => {
+    const previous = { status: 'active', plan: 'monthly' }
+    const next = { status: 'active', plan: 'yearly', cancel_at_period_end: false }
+    expect(sponsorshipPlanChanged(previous, next)).toBe(true)
+    expect(sponsorshipBecameActive(previous, next)).toBe(false)
+    expect(sponsorshipBecameInactive(previous, next)).toBe(false)
   })
 })
