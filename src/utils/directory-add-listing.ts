@@ -33,7 +33,7 @@ export const emptyAddListing: AddListingValues = {
   description: '',
   location: '',
   special_offer: '',
-  // Monthly is the conversion default; free stays available via the secondary path.
+  // Monthly is the conversion default; free is a third plan card on the Boost step.
   boost: 'monthly',
   email: '',
   contact_first_name: '',
@@ -41,8 +41,8 @@ export const emptyAddListing: AddListingValues = {
   newsletter_opt_in: false,
 }
 
-/** Paid options shown on the upsell step; prices match the existing Stripe Boost prices (console /console/boost/). */
-export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, AddListingBoostPlan> = {
+/** Options shown on the upsell step; paid prices match Stripe Boost (console /console/boost/). */
+export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPlan> = {
   monthly: {
     label: 'Monthly Spotlight',
     price: '€19 / month',
@@ -59,6 +59,13 @@ export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, A
     billedAs: '€190 billed yearly',
     savingsBadge: 'Save 2 months',
     blurb: 'Lock in your spot for a full year and get 2 months free',
+  },
+  free: {
+    label: 'Free listing',
+    price: '€0',
+    priceMain: '€0',
+    period: '',
+    blurb: 'Standard listing, no Featured spot',
   },
 }
 

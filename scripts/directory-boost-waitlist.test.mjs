@@ -41,7 +41,7 @@ describe('boost waitlist helpers', () => {
   })
 
   test('free stays free when availability resolves late (never was sold-out)', () => {
-    // User clicked "Continue with a free listing instead" before the ~1s availability call returned.
+    // User selected the free plan card before the ~1s availability call returned.
     const afterSkip = {
       boost: /** @type {'free'} */ ('free'),
       previouslySoldOut: false,
