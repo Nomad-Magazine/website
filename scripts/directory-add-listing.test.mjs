@@ -37,7 +37,9 @@ describe('add-listing wizard', () => {
     expect(ADD_LISTING_BOOST_PLANS.yearly.recommended).toBe(true)
     expect(ADD_LISTING_BOOST_PLANS.yearly.savingsBadge).toContain('2 months')
     expect(ADD_LISTING_BOOST_SCARCITY).toBe('Only 4 Sponsored spots')
-    expect(ADD_LISTING_BOOST_BENEFITS.length).toBeGreaterThanOrEqual(3)
+    expect(ADD_LISTING_BOOST_BENEFITS.length).toBeGreaterThanOrEqual(2)
+    expect(ADD_LISTING_BOOST_BENEFITS.some((line) => /one of 4 Sponsored cards/i.test(line))).toBe(true)
+    expect(ADD_LISTING_BOOST_BENEFITS.every((line) => !/thousands|more clicks|top spot/i.test(line))).toBe(true)
   })
 
   test('website is normalised to HTTPS', () => {
@@ -91,11 +93,11 @@ describe('add-listing wizard', () => {
 
   test('boost choice becomes an admin note for every plan', () => {
     expect(addListingBoostNote('free')).toContain('Free listing')
-    expect(addListingBoostNote('monthly')).toContain('€19 / month')
+    expect(addListingBoostNote('monthly')).toContain('Boost monthly')
+    expect(addListingBoostNote('monthly')).toContain('payment pending')
     expect(addListingBoostNote('yearly')).toContain('€190 / year')
-    expect(addListingBoostNote('yearly')).toContain('Payment via Stripe Checkout')
-    expect(addListingBoostNote('yearly', 'paid')).toContain('PAID via Stripe')
-    expect(addListingBoostNote('yearly', 'paid')).toContain('refund')
+    expect(addListingBoostNote('yearly', 'paid')).toContain('paid')
+    expect(addListingBoostNote('yearly')).not.toMatch(/abandoned checkout/i)
   })
 
   test('admin email includes the note only when given', () => {

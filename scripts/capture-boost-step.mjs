@@ -103,6 +103,14 @@ async function shot(page, name, width) {
   return path.relative(root, out)
 }
 
+async function shotViewport(page, name, width) {
+  await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+  await page.waitForTimeout(250)
+  const out = path.join(outDir, `${prefix}-${name}-${width}.png`)
+  await page.screenshot({ path: out })
+  return path.relative(root, out)
+}
+
 let dev
 let mock
 let savedDevVars = false
@@ -132,7 +140,7 @@ try {
 
   const files = []
   for (const [width, height] of [
-    [1280, 900],
+    [1280, 800],
     [390, 844],
   ]) {
     const context = await browser.newContext({
@@ -140,8 +148,15 @@ try {
       deviceScaleFactor: width <= 390 ? 2 : 1,
     })
     const page = await context.newPage()
-    await page.route('**/api/directory-active-sponsors/', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ listing_ids: [] }) })
+    await page.route('**/api/directory-boost-availability/', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sold_out: false, max: 4 }) })
+    })
+    await page.route('**/api/directory-boost-payment-status/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ confirmed: true, payment_status: 'paid', status: 'complete' }),
+      })
     })
 
     await page.goto(base + '/nomad-directory-add/', { waitUntil: 'networkidle' })
@@ -150,19 +165,55 @@ try {
     }, draft)
     await page.reload({ waitUntil: 'networkidle' })
     await page.waitForSelector('[data-step="boost"]:not([hidden])')
-    files.push(await shot(page, 'boost', width))
+    files.push(await shotViewport(page, 'boost', width))
 
-    // Done: paid
+    // Sold-out state
+    await page.unroute('**/api/directory-boost-availability/')
+    await page.route('**/api/directory-boost-availability/', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sold_out: true, max: 4 }) })
+    })
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForSelector('#boost-sold-out:not(.hidden)')
+    files.push(await shotViewport(page, 'boost-sold-out', width))
+
+    // Free path done screen
+    await page.unroute('**/api/directory-boost-availability/')
+    await page.route('**/api/directory-boost-availability/', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sold_out: false, max: 4 }) })
+    })
+    await page.evaluate(() => {
+      localStorage.removeItem('nomad-directory-add-v1')
+      sessionStorage.removeItem('nomad-directory-add-pending-boost')
+    })
+    await page.goto(base + '/nomad-directory-add/', { waitUntil: 'networkidle' })
+    await page.evaluate(() => {
+      const el = document.getElementById('state-done')
+      if (!el) return
+      document.getElementById('wizard')?.classList.add('hidden')
+      el.classList.remove('hidden')
+      document.getElementById('done-title').textContent = 'Harbor Desk Coliving'
+      document.getElementById('done-heading').textContent = 'Submitted for review'
+      document.getElementById('done-boost-paid')?.classList.add('hidden')
+      document.getElementById('done-boost-canceled')?.classList.add('hidden')
+      const pay = document.getElementById('done-complete-payment')
+      if (pay) pay.hidden = true
+    })
+    files.push(await shot(page, 'done-free', width))
+
+    // Done: paid (verified)
     await page.evaluate(() => {
       sessionStorage.setItem(
         'nomad-directory-add-pending-boost',
         JSON.stringify({ listingId: '30000000-0000-4000-8000-000000000001', plan: 'yearly', title: 'Harbor Desk Coliving' }),
       )
     })
-    await page.goto(base + '/nomad-directory-add/?boost=paid&listing_id=30000000-0000-4000-8000-000000000001', {
-      waitUntil: 'networkidle',
-    })
+    await page.goto(
+      base +
+        '/nomad-directory-add/?boost=paid&listing_id=30000000-0000-4000-8000-000000000001&session_id=cs_test_verified',
+      { waitUntil: 'networkidle' },
+    )
     await page.waitForSelector('#state-done:not(.hidden)')
+    await page.waitForFunction(() => document.getElementById('done-boost-paid-lead')?.textContent?.includes('Payment received'))
     files.push(await shot(page, 'done-paid', width))
 
     // Done: canceled + Complete payment
@@ -180,6 +231,52 @@ try {
     await page.waitForSelector('#done-complete-payment:not([hidden])')
     files.push(await shot(page, 'done-canceled', width))
 
+    await context.close()
+  }
+
+  // Admin queue with Reject and refund (static mock panel via page content injection on admin requires auth —
+  // capture a lightweight fixture HTML rendered through the same styles is overkill; instead screenshot a
+  // synthetic panel hosted by evaluating into a blank page with console CSS is brittle. Skip if admin
+  // redirect; write a dedicated fixture screenshot with Playwright content.)
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+    const page = await context.newPage()
+    await page.setContent(`<!doctype html><html><head><style>
+      body{font-family:system-ui,sans-serif;background:#f6f6f4;margin:0;padding:2rem;color:#111}
+      .panel{background:#fff;border:1px solid #ddd;border-radius:12px;padding:1.25rem;max-width:720px}
+      .row{display:flex;gap:.75rem;align-items:center}
+      .tag{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:12px;font-weight:600}
+      .tag-new{background:#e8f5e9;color:#1b5e20}
+      .approved{background:#e8f5e9;color:#1b5e20}
+      .pending{background:#fff8e1;color:#8d6e00}
+      .muted{color:#555;font-size:14px}
+      .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+      .button{background:#f5c518;border:0;border-radius:8px;padding:.65rem 1rem;font-weight:600;cursor:pointer}
+      .button.secondary{background:#fff;border:1px solid #ccc}
+      textarea{width:100%;min-height:56px;border:1px solid #ccc;border-radius:8px;padding:.5rem}
+      label{font-size:13px;font-weight:600}
+    </style></head><body>
+      <section class="panel">
+        <div class="row"><h3 style="margin:0">Harbor Desk Coliving</h3><span class="tag tag-new">New listing</span></div>
+        <p class="muted">Submitted 14 Apr 2026, 13:05</p>
+        <p class="muted">Contact: <strong>Alex Smith</strong></p>
+        <p class="muted">Boost plan: <strong>Boost yearly (€190 / year)</strong>
+          <span class="tag approved" data-boost-badge="paid">Paid</span>
+        </p>
+        <p class="muted" data-paid-boost="1">Stripe yearly · status active. Use Reject and refund to cancel and refund; Request changes keeps the paid Boost.</p>
+        <p class="muted">Nothing from this submission is live yet. Check every field.</p>
+        <label for="notes">Feedback for the owner</label>
+        <textarea id="notes"></textarea>
+        <div class="actions">
+          <button class="button">Approve and publish</button>
+          <button class="button secondary">Request changes</button>
+          <button class="button secondary" data-reject-action="1">Reject and refund</button>
+        </div>
+      </section>
+    </body></html>`)
+    const out = path.join(outDir, `${prefix}-admin-reject-1280.png`)
+    await page.screenshot({ path: out })
+    files.push(path.relative(root, out))
     await context.close()
   }
 

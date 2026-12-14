@@ -198,8 +198,28 @@ async function walk(browser, { width, height, label, boost, mobile }) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        url: base + '/nomad-directory-add/?boost=paid&listing_id=' + encodeURIComponent(listingId) + '&plan=' + plan,
+        url:
+          base +
+          '/nomad-directory-add/?boost=paid&listing_id=' +
+          encodeURIComponent(listingId) +
+          '&plan=' +
+          plan +
+          '&session_id=cs_test_flow',
       }),
+    })
+  })
+  await page.route('**/api/directory-boost-payment-status/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ confirmed: true, payment_status: 'paid', status: 'complete' }),
+    })
+  })
+  await page.route('**/api/directory-boost-availability/', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ sold_out: false, max: 4 }),
     })
   })
   const consoleErrors = []
@@ -266,10 +286,10 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   assert.equal(await stepLabel(page), 'Step 4 of 5')
 
   // Step 4 Boost upsell (yearly is the recommended default)
-  assert.equal(await page.locator('#card-title').textContent(), title)
   assert.equal(await page.locator('#boost-spot-title').textContent(), title)
   assert.equal((await page.locator('#wizard-next').textContent()).trim(), 'Continue')
   assert.equal(await page.locator('input[name="boost"][value="yearly"]').isChecked(), true)
+  assert.equal(await page.locator('#boost-sold-out').isHidden(), true)
   await s('4-preview-upsell')
   if (boost) {
     await page.click('label.boost-option:has(input[value="' + boost + '"])')
@@ -338,6 +358,8 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   assert.equal(await reviewForm.count(), 1, 'listing in review queue')
   const queueText = await page.locator('main').textContent()
   assert.match(queueText, /New listing/)
+  assert.equal(await reviewForm.locator('button[value=changes]').count(), 1, 'Request changes action')
+  assert.equal(await reviewForm.locator('button[value=reject]').count(), 1, 'Reject action for new listing')
   await s('8-admin-queue', true)
   await reviewForm.locator('button[value=approve]').click()
   await page.waitForLoadState('networkidle')

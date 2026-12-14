@@ -18,6 +18,8 @@ export function buildOwnerApprovalEmail(options: {
   firstPublish: boolean
   directoryUrl: string
   consoleUrl: string
+  /** When the listing already has a paid/active Boost sponsorship. */
+  boostActive?: boolean
 }): ApprovalEmailContent {
   const title = options.title.trim() || 'Your listing'
   const safeTitle = escapeHtml(title)
@@ -27,8 +29,12 @@ export function buildOwnerApprovalEmail(options: {
   const opener = options.firstPublish
     ? `${title} is now live in the Nomad Directory.`
     : `${title} is updated in the Nomad Directory.`
-  const boostHtml = `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. <a href="${BOOST_URL}">Boost your listing</a>.</p>`
-  const boostText = `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. Boost your listing: ${BOOST_URL}`
+  const boostHtml = options.boostActive
+    ? `<p>Your Boost is now active: ${safeTitle} is one of the 4 Sponsored listings on the homepage and at the top of the directory.</p>`
+    : `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. <a href="${BOOST_URL}">Boost your listing</a>.</p>`
+  const boostText = options.boostActive
+    ? `Your Boost is now active: ${title} is one of the 4 Sponsored listings on the homepage and at the top of the directory.`
+    : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. Boost your listing: ${BOOST_URL}`
   const html = `<p>${escapeHtml(opener)}</p>
 <p>View the directory: <a href="${escapeHtml(options.directoryUrl)}">${escapeHtml(options.directoryUrl)}</a><br />
 Manage your listing: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
@@ -150,9 +156,18 @@ Console: ${options.consoleUrl}`
   return { subject, html, text }
 }
 
-export function emailContentSanityCheck(content: { subject: string; html: string; text: string }): void {
+export function emailContentSanityCheck(
+  content: { subject: string; html: string; text: string },
+  options?: { boostActive?: boolean },
+): void {
   const blob = `${content.subject}\n${content.html}\n${content.text}`
   if (/great news/i.test(blob)) throw new Error('Email copy must not include "Great news"')
   if (!/Valeria/.test(content.text)) throw new Error('Email must be signed as Valeria')
-  if (!content.text.includes(BOOST_URL)) throw new Error('Approval email must include Boost URL')
+  if (options?.boostActive) {
+    if (!/Your Boost is now active:/.test(content.text)) {
+      throw new Error('Boost-active approval email must confirm Boost is active')
+    }
+  } else if (!content.text.includes(BOOST_URL)) {
+    throw new Error('Approval email must include Boost URL')
+  }
 }

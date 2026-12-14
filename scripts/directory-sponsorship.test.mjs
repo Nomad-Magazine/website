@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  boostAdminBadge,
   hasBlockingSponsorship,
   listingEligibleForBoostCheckout,
   shouldRefundBoostOnReject,
@@ -146,6 +147,15 @@ describe('shouldRefundBoostOnReject', () => {
     expect(shouldRefundBoostOnReject(true, { status: 'active', current_period_end: '2099-01-01T00:00:00Z' })).toBe(false)
     expect(shouldRefundBoostOnReject(false, null)).toBe(false)
     expect(shouldRefundBoostOnReject(false, { status: 'canceled', current_period_end: '2099-01-01T00:00:00Z' })).toBe(false)
+  })
+})
+
+describe('boostAdminBadge', () => {
+  test('shows Paid / Unpaid / Refunded for Boost plans', () => {
+    expect(boostAdminBadge('yearly', { status: 'active', current_period_end: '2099-01-01T00:00:00Z' })).toBe('paid')
+    expect(boostAdminBadge('monthly', null)).toBe('unpaid')
+    expect(boostAdminBadge('yearly', { status: 'canceled', current_period_end: '2099-01-01T00:00:00Z' })).toBe('refunded')
+    expect(boostAdminBadge('free', null)).toBe(null)
   })
 })
 

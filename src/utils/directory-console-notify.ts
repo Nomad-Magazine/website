@@ -128,6 +128,8 @@ export function notifyOwnerListingApproved(options: {
   /** Managed listing uuid for in-console notification rows. */
   managedListingId?: string
   origin?: string
+  /** Paid/active Boost already on this listing — skip the upsell line. */
+  boostActive?: boolean
 }): Promise<boolean> {
   return safeNotify(async () => {
     await notifyOwnerInApp({
@@ -140,6 +142,7 @@ export function notifyOwnerListingApproved(options: {
     const content = buildOwnerApprovalEmail({
       title: options.title,
       firstPublish: options.firstPublish,
+      boostActive: options.boostActive,
       directoryUrl: options.listingId ? `${base}/nomad_directory/#listing-${encodeURIComponent(options.listingId)}` : `${base}/nomad_directory/`,
       consoleUrl: `${base}/console/`,
     })

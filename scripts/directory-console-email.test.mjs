@@ -52,6 +52,22 @@ describe('directory console email templates', () => {
     emailContentSanityCheck(content)
   })
 
+  test('approval email replaces upsell when Boost is already active', () => {
+    const content = buildOwnerApprovalEmail({
+      title: 'Cafe Nomad',
+      firstPublish: true,
+      boostActive: true,
+      directoryUrl: 'https://nomad-magazine.com/nomad_directory/',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+    })
+    expect(content.text).toContain(
+      'Your Boost is now active: Cafe Nomad is one of the 4 Sponsored listings on the homepage and at the top of the directory.',
+    )
+    expect(content.text).not.toContain('https://nomad-magazine.com/console/boost/')
+    expect(content.text).not.toContain('€19/month')
+    emailContentSanityCheck(content, { boostActive: true })
+  })
+
   test('changes requested email escapes feedback', () => {
     const content = buildOwnerChangesRequestedEmail({
       title: 'Cafe <Nomad>',

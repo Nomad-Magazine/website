@@ -45,6 +45,8 @@ const primaryButton =
   'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-60 disabled:cursor-wait shadow-sm'
 const secondaryButton =
   'inline-flex items-center justify-center px-5 py-3 border border-gray-300 text-gray-900 bg-white rounded-lg hover:bg-gray-50 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 shadow-sm'
+const linkButton =
+  'inline-flex items-center justify-center px-3 py-2 text-sm text-gray-700 underline underline-offset-2 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-yellow-400 rounded'
 const boostBenefits = ADD_LISTING_BOOST_BENEFITS
 const yearlyPlan = ADD_LISTING_BOOST_PLANS.yearly
 const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
@@ -76,7 +78,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           </span>
           <h1 class="text-3xl md:text-5xl font-bold text-gray-900">Add your business</h1>
         </div>
-        <p class="text-gray-600 mb-8">Get in front of thousands of digital nomads. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.</p>
+        <p class="text-gray-600 mb-8">List your business in the Nomad Directory. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.</p>
 
         <div id="wizard-progress" class="mb-8">
           <div class="flex items-center justify-between text-sm mb-2">
@@ -172,28 +174,67 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
             <p id="logo-error" class:list={[errorClass, 'hidden']} role="alert"></p>
           </section>
 
-          <section data-step="boost" class="space-y-6" hidden>
+          <section data-step="boost" class="space-y-4" hidden>
             <div>
-              <h2 class="text-2xl font-bold text-gray-900">Get seen first by thousands of digital nomads</h2>
-              <p class="text-gray-600 text-sm mt-1">
-                Boost puts your business in the Sponsored spotlight at the top of the Nomad Directory — so remote workers see you before everyone else. {ADD_LISTING_BOOST_PAY_COPY}
-              </p>
+              <h2 class="text-xl md:text-2xl font-bold text-gray-900">Boost your listing to a Sponsored spot</h2>
+              <p class="text-sm font-semibold text-amber-800 mt-1">{ADD_LISTING_BOOST_SCARCITY}</p>
             </div>
 
-            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-              <p class="font-semibold">{ADD_LISTING_BOOST_SCARCITY}</p>
-              <p class="text-amber-900/80 mt-0.5">Limited premium positions in the Spotlight row — first approved Boosts get them.</p>
-            </div>
             <div id="boost-sold-out" class="hidden rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950" role="status">
               <p class="font-semibold">Sponsored spots are full</p>
               <p class="text-orange-900/80 mt-0.5">{ADD_LISTING_BOOST_SOLD_OUT_COPY}</p>
             </div>
 
-            <div>
-              <h3 class="text-sm font-semibold text-gray-900 mb-2">Your listing as a Sponsored spotlight</h3>
-              <p class="text-xs text-gray-600 mb-3">This is how Boost looks in the directory Spotlight — with your details and a clear SPONSORED label.</p>
-              <div class="w-full rounded-2xl bg-neutral-900 p-4 md:p-5 border border-white/10">
-                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-yellow-400 mb-3">Spotlight preview</p>
+            <div id="boost-plans" class="space-y-3">
+              <fieldset class="space-y-2.5">
+                <legend class="sr-only">Choose your Boost plan</legend>
+                <ul class="space-y-1 text-sm text-gray-700 mb-2">
+                  {boostBenefits.map((benefit) => (
+                    <li class="flex items-start gap-2"><MaterialSymbolsCheck width="18" height="18" class="text-yellow-600 shrink-0 mt-0.5" aria-hidden="true" />{benefit}</li>
+                  ))}
+                </ul>
+                <p class="text-xs text-gray-600">{ADD_LISTING_BOOST_PAY_COPY}</p>
+
+                <label class="boost-option relative flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                  <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4 mt-1" checked />
+                  <span class="flex-1 min-w-0">
+                    <span class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold text-gray-900">{yearlyPlan.label}</span>
+                      {yearlyPlan.recommended && (
+                        <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
+                      )}
+                      {yearlyPlan.savingsBadge && (
+                        <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{yearlyPlan.savingsBadge}</span>
+                      )}
+                    </span>
+                    <span class="block text-xs text-gray-600 mt-0.5">{yearlyPlan.blurb}</span>
+                    {yearlyPlan.billedAs && <span class="block text-xs text-gray-500">{yearlyPlan.billedAs}</span>}
+                  </span>
+                  <span class="text-right shrink-0">
+                    <span class="block text-lg font-bold text-gray-900 tabular-nums">{yearlyPlan.priceMain}</span>
+                    <span class="block text-xs text-gray-600">{yearlyPlan.period}</span>
+                  </span>
+                </label>
+
+                <label class="boost-option flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                  <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4 mt-1" />
+                  <span class="flex-1 min-w-0">
+                    <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
+                    <span class="block text-xs text-gray-600 mt-0.5">{monthlyPlan.blurb}</span>
+                  </span>
+                  <span class="text-right shrink-0">
+                    <span class="block text-lg font-bold text-gray-900 tabular-nums">{monthlyPlan.priceMain}</span>
+                    <span class="block text-xs text-gray-600">{monthlyPlan.period}</span>
+                  </span>
+                </label>
+                <input type="radio" name="boost" value="free" class="sr-only" tabindex="-1" aria-hidden="true" />
+              </fieldset>
+              <button type="button" id="skip-boost" class="text-sm text-gray-600 underline hover:text-gray-900">Continue with a free listing instead</button>
+            </div>
+
+            <div id="boost-preview-block">
+              <h3 class="text-sm font-semibold text-gray-900 mb-2">Sponsored card preview</h3>
+              <div class="w-full rounded-2xl bg-neutral-900 p-3 md:p-4 border border-white/10">
                 <article
                   id="boost-spotlight-preview"
                   class="flex w-full max-w-xs flex-col overflow-hidden rounded-2xl border border-orange-400/40 bg-white/5 shadow-[0_0_0_1px_rgba(251,146,60,0.15)]"
@@ -208,7 +249,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
                       </div>
                     </div>
                   </div>
-                  <div class="flex min-h-[6.25rem] flex-1 flex-col gap-2 p-3">
+                  <div class="flex min-h-[5.5rem] flex-1 flex-col gap-2 p-3">
                     <div class="flex items-start gap-2">
                       <div class={`${directoryLogoBoxClass} h-10 w-10 shrink-0 rounded-lg`}>
                         <img id="boost-spot-logo-sm" alt="" class="hidden h-full w-full object-cover" width="40" height="40" />
@@ -225,14 +266,14 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
               </div>
             </div>
 
-            <div>
+            <div class="hidden md:block">
               <h3 class="text-sm font-semibold text-gray-900 mb-1">Where Boost appears</h3>
-              <p class="text-xs text-gray-600 mb-2">Homepage Digital Nomad Directory block and the directory Spotlight row.</p>
+              <p class="text-xs text-gray-600 mb-2">Homepage and the directory Spotlight row.</p>
               <SponsoredHighlightPlacementPreviews />
             </div>
 
-            <div class="w-full rounded-2xl bg-neutral-900 p-5 md:p-6 border border-white/10">
-              <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Your free directory card</h3>
+            <div class="w-full rounded-2xl bg-neutral-900 p-4 md:p-5 border border-white/10">
+              <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Your free directory card</h3>
               <article id="card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
                 <div class="flex w-full min-w-0 items-start gap-4">
                   <div class="shrink-0">
@@ -263,58 +304,6 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
                 </div>
               </article>
             </div>
-
-            <fieldset class="space-y-3">
-              <legend class="text-xl font-bold text-gray-900 mb-1">Choose your Boost plan</legend>
-              <p class="text-gray-600 text-sm mb-3">
-                Optional. Same Sponsored placement either way — yearly saves you 2 months. {ADD_LISTING_BOOST_PAY_COPY}
-              </p>
-              <ul class="space-y-1.5 mb-4 text-sm text-gray-700">
-                {boostBenefits.map((benefit) => (
-                  <li class="flex items-start gap-2"><MaterialSymbolsCheck width="18" height="18" class="text-yellow-600 shrink-0 mt-0.5" aria-hidden="true" />{benefit}</li>
-                ))}
-              </ul>
-
-              <label class="boost-option relative flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-4 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4 mt-1" checked />
-                <span class="flex-1 min-w-0">
-                  <span class="flex flex-wrap items-center gap-2">
-                    <span class="font-semibold text-gray-900">{yearlyPlan.label}</span>
-                    {yearlyPlan.recommended && (
-                      <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
-                    )}
-                    {yearlyPlan.savingsBadge && (
-                      <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{yearlyPlan.savingsBadge}</span>
-                    )}
-                  </span>
-                  <span class="block text-xs text-gray-600 mt-1">{yearlyPlan.blurb}</span>
-                  {yearlyPlan.billedAs && <span class="block text-xs text-gray-500 mt-0.5">{yearlyPlan.billedAs}</span>}
-                </span>
-                <span class="text-right shrink-0">
-                  <span class="block text-lg font-bold text-gray-900 tabular-nums">{yearlyPlan.priceMain}</span>
-                  <span class="block text-xs text-gray-600">{yearlyPlan.period}</span>
-                </span>
-              </label>
-
-              <label class="boost-option flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-4 py-4 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4 mt-1" />
-                <span class="flex-1 min-w-0">
-                  <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
-                  <span class="block text-xs text-gray-600 mt-1">{monthlyPlan.blurb}</span>
-                </span>
-                <span class="text-right shrink-0">
-                  <span class="block text-lg font-bold text-gray-900 tabular-nums">{monthlyPlan.priceMain}</span>
-                  <span class="block text-xs text-gray-600">{monthlyPlan.period}</span>
-                </span>
-              </label>
-
-              <label class="boost-option flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 cursor-pointer has-[:checked]:border-gray-400 has-[:checked]:bg-white has-[:checked]:ring-1 has-[:checked]:ring-gray-300">
-                <input type="radio" name="boost" value="free" class="accent-gray-500 w-4 h-4" />
-                <span class="flex-1"><span class="font-medium text-gray-800">Free listing</span><span class="block text-xs text-gray-600">Standard card only — no Sponsored spotlight</span></span>
-                <span class="font-semibold text-gray-700">€0</span>
-              </label>
-            </fieldset>
-            <button type="button" id="skip-boost" class="text-sm text-gray-600 underline hover:text-gray-900">Continue with a free listing instead</button>
           </section>
 
           <section data-step="verify" class="space-y-5" hidden>
@@ -378,12 +367,12 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           <span class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black" aria-hidden="true"><MaterialSymbolsCheck width="24" height="24" /></span>
           <h2 id="done-heading" class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
-          <p id="done-boost-paid" class="hidden text-gray-700 text-sm">Payment received for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Sponsored spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
+          <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Sponsored spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
           <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Sponsored spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
-          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+          <div id="done-actions" class="flex flex-col sm:flex-row sm:flex-nowrap sm:items-center gap-3 pt-2">
             <button type="button" id="done-complete-payment" hidden class={primaryButton}>Complete payment</button>
-            <a href="/console/" class={primaryButton} id="done-console-link">Go to my listings</a>
-            <a href="/nomad_directory/" class={secondaryButton}>Back to the directory</a>
+            <a href="/console/" class={secondaryButton} id="done-console-link">Go to my listings</a>
+            <a href="/nomad_directory/" class={linkButton} id="done-directory-link">Back to the directory</a>
           </div>
         </section>
 
@@ -410,9 +399,6 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     type AddListingStepId,
     type AddListingValues,
   } from '~/utils/directory-add-listing'
-  import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
-  import { sponsoredSpotsSoldOut } from '~/utils/directory-sponsorship'
-
   type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
   const STORAGE_KEY = 'nomad-directory-add-v1'
   const root = document.getElementById('add-listing') as HTMLElement
@@ -424,6 +410,12 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   const alertBox = byId('wizard-alert')
   const nextButton = byId<HTMLButtonElement>('wizard-next')
   const backButton = byId<HTMLButtonElement>('wizard-back')
+  const primaryButton =
+    'inline-flex items-center justify-center px-7 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-60 disabled:cursor-wait shadow-sm'
+  const secondaryButton =
+    'inline-flex items-center justify-center px-5 py-3 border border-gray-300 text-gray-900 bg-white rounded-lg hover:bg-gray-50 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 shadow-sm'
+  const linkButton =
+    'inline-flex items-center justify-center px-3 py-2 text-sm text-gray-700 underline underline-offset-2 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-yellow-400 rounded'
 
   function load(): Saved {
     try {
@@ -719,14 +711,23 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
   async function refreshSoldOutBanner() {
     const banner = byId('boost-sold-out')
+    const plans = byId('boost-plans')
     if (!banner) return
     try {
-      const response = await fetch('/api/directory-active-sponsors/', { credentials: 'same-origin' })
-      const data = (await response.json().catch(() => ({}))) as { listing_ids?: string[] }
-      const count = Array.isArray(data.listing_ids) ? data.listing_ids.length : 0
-      banner.classList.toggle('hidden', !sponsoredSpotsSoldOut(count, SPOTLIGHT_MAX_SPONSORED))
+      const response = await fetch('/api/directory-boost-availability/', { credentials: 'same-origin' })
+      const data = (await response.json().catch(() => ({}))) as { sold_out?: boolean }
+      const soldOut = Boolean(data.sold_out)
+      banner.classList.toggle('hidden', !soldOut)
+      if (plans) plans.classList.toggle('hidden', soldOut)
+      if (soldOut) {
+        state.values.boost = 'free'
+        const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
+        if (free) free.checked = true
+        save()
+      }
     } catch {
       banner.classList.add('hidden')
+      if (plans) plans.classList.remove('hidden')
     }
   }
 
@@ -735,21 +736,32 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     mode: 'free' | 'paid' | 'canceled'
     plan?: 'monthly' | 'yearly'
     listingId?: string
+    paymentConfirmed?: boolean
   }) {
     byId('done-title').textContent = options.title
     byId('done-boost-paid').classList.add('hidden')
     byId('done-boost-canceled').classList.add('hidden')
     const payBtn = byId<HTMLButtonElement>('done-complete-payment')
+    const consoleLink = byId<HTMLAnchorElement>('done-console-link')
+    const directoryLink = byId<HTMLAnchorElement>('done-directory-link')
     payBtn.hidden = true
     payBtn.onclick = null
+    consoleLink.className = secondaryButton
+    directoryLink.className = linkButton
     if (options.mode === 'paid' && options.plan) {
-      byId('done-heading').textContent = 'Submitted — Boost paid'
+      const confirmed = Boolean(options.paymentConfirmed)
+      byId('done-heading').textContent = confirmed ? 'Submitted — Boost paid' : 'Submitted for review'
+      byId('done-boost-paid-lead').textContent = confirmed
+        ? 'Payment received'
+        : "Payment submitted. We'll confirm by email."
       byId('done-boost-plan-paid').textContent = `${ADD_LISTING_BOOST_PLANS[options.plan].label} (${ADD_LISTING_BOOST_PLANS[options.plan].price})`
       byId('done-boost-paid').classList.remove('hidden')
     } else if (options.mode === 'canceled' && options.plan && options.listingId) {
       byId('done-heading').textContent = 'Submitted — complete Boost payment'
       byId('done-boost-canceled').classList.remove('hidden')
       payBtn.hidden = false
+      consoleLink.className = secondaryButton
+      directoryLink.className = linkButton
       payBtn.onclick = async () => {
         payBtn.disabled = true
         try {
@@ -761,6 +773,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       }
     } else {
       byId('done-heading').textContent = 'Submitted for review'
+      consoleLink.className = primaryButton
     }
     showView('done')
   }
@@ -812,7 +825,17 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         clearSaved()
         byId('state-submitting').querySelector('h2')!.textContent = 'Listing submitted — opening secure checkout…'
         byId('state-submitting').querySelector('p')!.textContent = 'Your listing is in review. Complete Stripe Checkout to pay for Boost.'
-        await startBoostCheckout(listingId, boost)
+        try {
+          await startBoostCheckout(listingId, boost)
+        } catch {
+          // Listing already submitted — never return to the wizard (avoids duplicate submit).
+          showDoneScreen({ title, mode: 'canceled', plan: boost, listingId })
+          history.replaceState(
+            null,
+            '',
+            '/nomad-directory-add/?boost=canceled&listing_id=' + encodeURIComponent(listingId) + '&plan=' + boost,
+          )
+        }
         return
       }
       clearSaved()
@@ -916,6 +939,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   byId('skip-boost').addEventListener('click', () => {
     const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
     if (free) free.checked = true
+    state.values.boost = 'free'
     readForm()
     state.step += 1
     save()
@@ -984,36 +1008,56 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
   // Start: restore progress, then continue where the visitor left off.
   fillForm()
   renderStep()
-  const params = new URLSearchParams(location.search)
-  const hasDraft = Boolean(state.values.title.trim())
-  const boostReturn = params.get('boost')
-  const boostListingId = params.get('listing_id') || ''
-  const boostPlanParam = params.get('plan') === 'yearly' ? 'yearly' : params.get('plan') === 'monthly' ? 'monthly' : null
-  const pendingBoost = loadPendingBoost()
+  void (async () => {
+    const params = new URLSearchParams(location.search)
+    const hasDraft = Boolean(state.values.title.trim())
+    const boostReturn = params.get('boost')
+    const boostListingId = params.get('listing_id') || ''
+    const boostPlanParam = params.get('plan') === 'yearly' ? 'yearly' : params.get('plan') === 'monthly' ? 'monthly' : null
+    const pendingBoost = loadPendingBoost()
 
-  if (boostReturn === 'paid' && boostListingId) {
-    const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
-    const plan = pendingBoost?.plan || (state.values.boost === 'yearly' || state.values.boost === 'monthly' ? state.values.boost : 'monthly')
-    clearSaved()
-    clearPendingBoost()
-    showDoneScreen({ title, mode: 'paid', plan })
-    history.replaceState(null, '', '/nomad-directory-add/')
-  } else if (boostReturn === 'canceled' && boostListingId) {
-    const plan = boostPlanParam || pendingBoost?.plan || 'yearly'
-    const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
-    savePendingBoost({ listingId: boostListingId, plan, title })
-    clearSaved()
-    showDoneScreen({ title, mode: 'canceled', plan, listingId: boostListingId })
-    history.replaceState(null, '', '/nomad-directory-add/?boost=canceled&listing_id=' + encodeURIComponent(boostListingId) + '&plan=' + plan)
-  } else if (params.get('verified') === '1' && signedInEmail) {
-    // Opened from the email link (or signed in via the account page): submit the form saved in this browser.
-    if (hasDraft && state.step === ADD_LISTING_STEPS.length - 1) void submitListing()
-    else if (hasDraft) showView('wizard')
-    else showView('missing')
-  } else if (state.sentTo && !signedInEmail && state.step === ADD_LISTING_STEPS.length - 1) {
-    byId('sent-to').textContent = state.sentTo
-    showView('check-email')
-  } else {
-    showView('wizard')
-  }
+    if (boostReturn === 'paid' && boostListingId) {
+      const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
+      const plan =
+        pendingBoost?.plan || (state.values.boost === 'yearly' || state.values.boost === 'monthly' ? state.values.boost : 'monthly')
+      const sessionId = params.get('session_id') || ''
+      clearSaved()
+      clearPendingBoost()
+      let paymentConfirmed = false
+      if (sessionId) {
+        try {
+          const response = await fetch('/api/directory-boost-payment-status/?session_id=' + encodeURIComponent(sessionId), {
+            credentials: 'same-origin',
+          })
+          const data = (await response.json().catch(() => ({}))) as { confirmed?: boolean }
+          paymentConfirmed = Boolean(data.confirmed)
+        } catch {
+          paymentConfirmed = false
+        }
+      }
+      showDoneScreen({ title, mode: 'paid', plan, paymentConfirmed })
+      history.replaceState(null, '', '/nomad-directory-add/')
+    } else if (boostReturn === 'canceled' && boostListingId) {
+      const plan = boostPlanParam || pendingBoost?.plan || 'yearly'
+      const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
+      savePendingBoost({ listingId: boostListingId, plan, title })
+      clearSaved()
+      showDoneScreen({ title, mode: 'canceled', plan, listingId: boostListingId })
+      history.replaceState(
+        null,
+        '',
+        '/nomad-directory-add/?boost=canceled&listing_id=' + encodeURIComponent(boostListingId) + '&plan=' + plan,
+      )
+    } else if (params.get('verified') === '1' && signedInEmail) {
+      // Opened from the email link (or signed in via the account page): submit the form saved in this browser.
+      if (hasDraft && state.step === ADD_LISTING_STEPS.length - 1) void submitListing()
+      else if (hasDraft) showView('wizard')
+      else showView('missing')
+    } else if (state.sentTo && !signedInEmail && state.step === ADD_LISTING_STEPS.length - 1) {
+      byId('sent-to').textContent = state.sentTo
+      showView('check-email')
+    } else {
+      showView('wizard')
+    }
+  })()
 </script>
