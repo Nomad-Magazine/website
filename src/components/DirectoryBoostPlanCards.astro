@@ -1,0 +1,109 @@
+---
+/**
+ * Shared Boost / Sponsored Spotlight plan cards (add-listing step 4 + owner console).
+ * Paid prices come from ADD_LISTING_BOOST_PLANS so the two surfaces cannot drift.
+ */
+import {
+  ADD_LISTING_BOOST_PLANS,
+  type AddListingBoost,
+} from '~/utils/directory-add-listing'
+
+interface Props {
+  /** Include the Free listing card (add-listing only). */
+  includeFree?: boolean
+  /** Radio group name. */
+  name?: string
+  /** Initially selected plan. */
+  selected?: Exclude<AddListingBoost, 'free'> | 'free'
+  /** Optional id prefix for inputs (avoid clashes when embedded twice). */
+  idPrefix?: string
+}
+
+const {
+  includeFree = true,
+  name = 'boost',
+  selected = 'monthly',
+  idPrefix = 'boost',
+} = Astro.props
+
+const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
+const yearlyPlan = ADD_LISTING_BOOST_PLANS.yearly
+const freePlan = ADD_LISTING_BOOST_PLANS.free
+
+const optionClass =
+  'boost-option relative flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20'
+---
+
+<div class="space-y-2.5" data-boost-plan-cards>
+  <label class={optionClass} for={`${idPrefix}-monthly`}>
+    <input
+      type="radio"
+      id={`${idPrefix}-monthly`}
+      name={name}
+      value="monthly"
+      class="accent-yellow-500 w-4 h-4 mt-1"
+      checked={selected === 'monthly'}
+    />
+    <span class="flex-1 min-w-0">
+      <span class="flex flex-wrap items-center gap-2">
+        <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
+        {monthlyPlan.recommended && (
+          <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
+        )}
+      </span>
+      <span class="block text-xs text-gray-600 mt-0.5">{monthlyPlan.blurb}</span>
+    </span>
+    <span class="text-right shrink-0">
+      <span class="block text-lg font-bold text-gray-900 tabular-nums">{monthlyPlan.priceMain}</span>
+      <span class="block text-xs text-gray-600">{monthlyPlan.period}</span>
+    </span>
+  </label>
+
+  <label class={optionClass} for={`${idPrefix}-yearly`}>
+    <input
+      type="radio"
+      id={`${idPrefix}-yearly`}
+      name={name}
+      value="yearly"
+      class="accent-yellow-500 w-4 h-4 mt-1"
+      checked={selected === 'yearly'}
+    />
+    <span class="flex-1 min-w-0">
+      <span class="flex flex-wrap items-center gap-2">
+        <span class="font-semibold text-gray-900">{yearlyPlan.label}</span>
+        {yearlyPlan.savingsBadge && (
+          <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{yearlyPlan.savingsBadge}</span>
+        )}
+      </span>
+      <span class="block text-xs text-gray-600 mt-0.5">{yearlyPlan.blurb}</span>
+      {yearlyPlan.billedAs && <span class="block text-xs text-gray-500">{yearlyPlan.billedAs}</span>}
+    </span>
+    <span class="text-right shrink-0">
+      <span class="block text-lg font-bold text-gray-900 tabular-nums">{yearlyPlan.priceMain}</span>
+      <span class="block text-xs text-gray-600">{yearlyPlan.period}</span>
+    </span>
+  </label>
+
+  {includeFree && (
+    <label class={optionClass} for={`${idPrefix}-free`}>
+      <input
+        type="radio"
+        id={`${idPrefix}-free`}
+        name={name}
+        value="free"
+        class="accent-yellow-500 w-4 h-4 mt-1"
+        checked={selected === 'free'}
+      />
+      <span class="flex-1 min-w-0">
+        <span class="flex flex-wrap items-center gap-2">
+          <span class="font-semibold text-gray-900">{freePlan.label}</span>
+        </span>
+        <span class="block text-xs text-gray-600 mt-0.5">{freePlan.blurb}</span>
+      </span>
+      <span class="text-right shrink-0">
+        <span class="block text-lg font-bold text-gray-900 tabular-nums">{freePlan.priceMain}</span>
+        {freePlan.period ? <span class="block text-xs text-gray-600">{freePlan.period}</span> : null}
+      </span>
+    </label>
+  )}
+</div>

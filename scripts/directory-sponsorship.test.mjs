@@ -3,6 +3,7 @@ import {
   boostAdminBadge,
   hasBlockingSponsorship,
   listingEligibleForBoostCheckout,
+  listingVisibleOnConsoleBoost,
   shouldRefundBoostOnReject,
   sponsoredSpotsSoldOut,
   subscriptionPeriodEndUnix,
@@ -119,8 +120,10 @@ describe('selectSpotlightListings maxSponsored = 4', () => {
 })
 
 describe('boost checkout eligibility and sold-out', () => {
-  test('pending owned listing is eligible', () => {
-    expect(listingEligibleForBoostCheckout({ owner_id: 'u1', status: 'pending', published: null }, 'u1')).toEqual({ ok: true })
+  test('pending owned listing is eligible regardless of boost_plan', () => {
+    expect(listingEligibleForBoostCheckout({ owner_id: 'u1', status: 'pending', published: null }, 'u1')).toEqual({
+      ok: true,
+    })
   })
 
   test('approved published listing is eligible', () => {
@@ -129,9 +132,32 @@ describe('boost checkout eligibility and sold-out', () => {
     ).toEqual({ ok: true })
   })
 
-  test('other owners and drafts are refused', () => {
+  test('rejected, deleted, hidden, drafts and other owners are refused', () => {
     expect(listingEligibleForBoostCheckout({ owner_id: 'u2', status: 'pending', published: null }, 'u1').ok).toBe(false)
     expect(listingEligibleForBoostCheckout({ owner_id: 'u1', status: 'draft', published: null }, 'u1').ok).toBe(false)
+    expect(listingEligibleForBoostCheckout({ owner_id: 'u1', status: 'rejected', published: null }, 'u1').ok).toBe(false)
+    expect(listingEligibleForBoostCheckout({ owner_id: 'u1', status: 'deleted', published: null }, 'u1').ok).toBe(false)
+    expect(
+      listingEligibleForBoostCheckout(
+        { owner_id: 'u1', status: 'pending', published: null, owner_hidden: true },
+        'u1',
+      ).ok,
+    ).toBe(false)
+    expect(
+      listingEligibleForBoostCheckout(
+        { owner_id: 'u1', status: 'approved', published: { title: 'x' }, owner_hidden: true },
+        'u1',
+      ).error,
+    ).toMatch(/hidden/i)
+  })
+
+  test('console Boost page shows pending free listings and live approved; hides rejected/hidden', () => {
+    expect(listingVisibleOnConsoleBoost({ status: 'pending', published: null })).toBe(true)
+    expect(listingVisibleOnConsoleBoost({ status: 'approved', published: { title: 'x' } })).toBe(true)
+    expect(listingVisibleOnConsoleBoost({ status: 'approved', published: null })).toBe(false)
+    expect(listingVisibleOnConsoleBoost({ status: 'draft', published: null })).toBe(false)
+    expect(listingVisibleOnConsoleBoost({ status: 'rejected', published: null })).toBe(false)
+    expect(listingVisibleOnConsoleBoost({ status: 'pending', published: null, owner_hidden: true })).toBe(false)
   })
 
   test('sold-out when active count reaches 4', () => {

@@ -90,10 +90,25 @@ export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Featured spots'
 export const ADD_LISTING_BOOST_PAY_COPY =
   "You'll pay securely with Stripe after confirming your email. If your listing isn't approved, you get a full refund."
 
+/** Short transparency note for console / surfaces that are not mid email-verify. */
+export const ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE =
+  'Sponsored cards are clearly labelled SPONSORED. Secure checkout via Stripe — cancel anytime.'
+
+/** Pending listing paid from console or add-flow: Spotlight is gated on approval. */
+export const ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE =
+  "Your Spotlight starts when the listing is approved. Full refund if it isn't."
+
+/** Owner console eligibility one-liner (approved live or any pending review). */
+export const CONSOLE_BOOST_ELIGIBILITY_NOTE =
+  'Sponsorship is for approved listings, or listings pending review.'
+
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
   'All 4 Featured spots are taken. Submit free now.'
 
 export const ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL = 'Email me when a Featured spot opens'
+
+/** Console CTA when the owner has no listing yet. */
+export const CONSOLE_BOOST_ADD_LISTING_HREF = '/nomad-directory-add/?plan=monthly'
 
 /** Admin / review note when a free submit happens while Featured spots are full. */
 export function addListingBoostWaitlistNote(preferredPlan: 'monthly' | 'yearly'): string {
