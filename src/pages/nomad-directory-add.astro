@@ -449,7 +449,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     type AddListingStepId,
     type AddListingValues,
   } from '~/utils/directory-add-listing'
-  import { REVIEW_OFFER_COPY, type ReviewOffer } from '~/utils/directory-review-offer'
+  import { REVIEW_OFFER_COPY, reviewOfferAfterBoostPayment, type ReviewOffer } from '~/utils/directory-review-offer'
   import {
     boostPlanAfterSoldOutClears,
     shouldRecordBoostWaitlistOnCheckoutSoldOut,
@@ -956,7 +956,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     })
   }
 
-  async function mountReviewOffer(listingId: string | undefined) {
+  async function mountReviewOffer(listingId: string | undefined, options?: { boostJustPaid?: boolean }) {
     const mount = byId('done-review-offer')
     mount.classList.add('hidden')
     mount.innerHTML = ''
@@ -968,8 +968,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       })
       const data = (await response.json().catch(() => ({}))) as { offer?: string }
       if (data.offer !== 'review_bundle' && data.offer !== 'review_page') return
+      const offer = reviewOfferAfterBoostPayment(data.offer, Boolean(options?.boostJustPaid))
+      if (offer !== 'review_bundle' && offer !== 'review_page') return
       mount.classList.remove('hidden')
-      renderReviewOfferCard(mount, data.offer, listingId)
+      renderReviewOfferCard(mount, offer, listingId)
     } catch {
       /* Offer is optional on the confirmation screen. */
     }
@@ -1068,7 +1070,9 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       consoleLink.className = primaryButton
     }
     showView('done')
-    if (options.mode !== 'review_paid') void mountReviewOffer(options.listingId)
+    if (options.mode !== 'review_paid') {
+      void mountReviewOffer(options.listingId, { boostJustPaid: options.mode === 'paid' })
+    }
   }
 
   async function sendLink(email: string) {
