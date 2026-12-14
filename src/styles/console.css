@@ -18,6 +18,8 @@
   min-height: 100vh;
 }
 .console-sidebar {
+  display: flex;
+  flex-direction: column;
   background: #f5f5f4;
   border-right: 1px solid #e7e5e4;
   padding: 24px 16px;
@@ -28,9 +30,11 @@
   text-decoration: none;
 }
 .console-brand img {
-  width: 150px;
-  height: 32px;
+  display: block;
+  width: auto;
+  height: 30px;
   object-fit: contain;
+  object-position: left center;
   filter: none;
 }
 .console-brand span {
@@ -42,8 +46,11 @@
   letter-spacing: 0.01em;
 }
 .console-sidebar nav {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   gap: 2px;
+  min-height: 0;
 }
 .console-sidebar nav a {
   padding: 8px 10px;
@@ -65,8 +72,14 @@
   color: #fafafa;
   font-weight: 600;
 }
+.console-sidebar nav .console-nav-support {
+  margin-top: auto;
+  border-top: 1px solid #e7e5e4;
+  border-radius: 0 0 6px 6px;
+  padding-top: 16px;
+}
 .console-sidebar .signout {
-  margin-top: 32px;
+  margin-top: 16px;
 }
 .console-main {
   min-width: 0;
@@ -557,14 +570,26 @@
   .console-brand {
     margin-bottom: 16px;
   }
+  .console-brand img {
+    height: 28px;
+  }
   .console-sidebar nav {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
+    flex: none;
     gap: 4px;
   }
   .console-sidebar nav a {
     padding: 7px 10px;
     font-size: 13px;
+  }
+  .console-sidebar nav .console-nav-support {
+    margin-top: 0;
+    border-top: 0;
+    border-radius: 6px;
+    padding-top: 7px;
+    order: 99;
   }
   .console-sidebar .signout {
     margin-top: 16px;

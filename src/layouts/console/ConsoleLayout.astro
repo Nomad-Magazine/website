@@ -39,7 +39,7 @@ const nav = isAdmin
     <a href="#main-content" class="sr-only focus:not-sr-only">Skip to main content</a>
     <div class="console-shell">
       <aside class="console-sidebar" aria-label="Owner workspace">
-        <a href="/console/" class="console-brand"><img loading="lazy" decoding="async" src="/logo.svg" alt="Nomad Magazine" width="150" height="32" /><span>Directory owner workspace</span></a>
+        <a href="/console/" class="console-brand"><img loading="lazy" decoding="async" src="/logo.svg" alt="Nomad Magazine" width="110" height="30" /><span>Directory owner workspace</span></a>
         <nav aria-label="Console navigation">
           {
             nav.map((item) => (
@@ -54,6 +54,11 @@ const nav = isAdmin
               </a><a href="/console/admin/awards/" aria-current={currentPage === 'award-review' ? 'page' : undefined}>Award review</a><a href="/console/admin/sponsorships/" aria-current={currentPage === 'sponsorships' ? 'page' : undefined}>Sponsorships</a></>
             )
           }
+          <a
+            class="console-nav-support"
+            href="mailto:hey@nomad-magazine.com?subject=Nomad%20Directory%20support"
+            >Support</a
+          >
         </nav>
         <form class="signout" method="POST" action="/console/logout/" aria-label="Sign out"><button class="button secondary" type="submit">Sign out</button></form>
       </aside>
