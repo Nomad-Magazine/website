@@ -18,8 +18,8 @@ interface Props {
    */
   scrollStrip?: boolean
   /**
-   * When false, unpaid cards never show a FEATURED badge (only SPONSORED / NEW).
-   * Defaults to true so the homepage keeps its current labels.
+   * When true, unpaid non-NEW cards show a yellow FEATURED badge.
+   * Defaults to false so unpaid fillers never look like paid “Featured spots”.
    */
   organicFeaturedBadge?: boolean
 }
@@ -30,7 +30,7 @@ const {
   filterValue = '',
   embedded = false,
   scrollStrip = embedded,
-  organicFeaturedBadge = true,
+  organicFeaturedBadge = false,
 } = Astro.props
 
 const json = JSON.stringify({
@@ -70,7 +70,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       <>
         <button
           type="button"
-          class="directory-spotlight-nav directory-spotlight-prev absolute top-[38%] left-0 z-20 hidden h-10 w-10 -translate-y-1/2 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
+          class="directory-spotlight-nav directory-spotlight-prev absolute top-[38%] left-0 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
           aria-label="Scroll directory spotlight left"
           data-spotlight-prev>
           <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -79,7 +79,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
         </button>
         <button
           type="button"
-          class="directory-spotlight-nav directory-spotlight-next absolute top-[38%] right-0 z-20 hidden h-10 w-10 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
+          class="directory-spotlight-nav directory-spotlight-next absolute top-[38%] right-0 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-neutral-900/95 text-white shadow-lg transition-opacity hover:border-yellow-400/50 hover:text-yellow-400 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-0 lg:flex"
           aria-label="Scroll directory spotlight right"
           data-spotlight-next>
           <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -192,9 +192,8 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     const badgeHtml = label
       ? `<span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase ${labelClass}">${label}</span>`
       : ''
-    // Paid Boost disclosure: rel=sponsored only when this card is a paid sponsor.
-    // Directory scroll strip opts in; homepage still omits it (unchanged).
-    const relAttr = sponsored && !organicFeaturedBadge ? ' rel="sponsored"' : ''
+    // Paid Boost disclosure on the card link (homepage + directory).
+    const relAttr = sponsored ? ' rel="sponsored"' : ''
     const href = listingHref(item.id)
     return `
       <a
@@ -280,7 +279,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       return
     }
 
-    const organicFeaturedBadge = payload.organicFeaturedBadge !== false
+    const organicFeaturedBadge = payload.organicFeaturedBadge === true
 
     void loadSponsoredIds().then((sponsoredIds) => {
       const chosen = payload.scrollStrip
