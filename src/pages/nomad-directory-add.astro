@@ -21,7 +21,6 @@ import SponsoredHighlightPlacementPreviews from '~/components/SponsoredHighlight
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
 
-// Test page for the step-by-step add-listing flow. Not linked anywhere yet; the public "Join the Database" buttons still open SmartSuite.
 Astro.response.headers.set('Cache-Control', 'private, no-store')
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
@@ -30,7 +29,6 @@ const {
 const signedInEmail = user?.email_confirmed_at ? user.email || '' : ''
 
 const seo: SEOProps = {
-  noIndex: true,
   title: 'Add Your Business to the Nomad Directory | Nomad Magazine',
   description: 'List your business in the Nomad Directory in a few short steps. Add your details and logo, preview your card, verify your email and send it for review.',
   image: 'https://nomad-magazine.com/images/Nomad-directory.webp',

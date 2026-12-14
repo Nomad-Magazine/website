@@ -19,7 +19,7 @@ const {
 const href = hrefOverride ?? directoryJoinFormUrl(Astro.site)
 ---
 
-<a href={href} target="_blank" rel="noopener noreferrer" class={className}>
+<a href={href} class={className}>
   {showIcon && <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />}
   <slot>{label}</slot>
 </a>

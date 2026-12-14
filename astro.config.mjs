@@ -121,7 +121,7 @@ export default defineConfig({
     injectContentStaticRoutes(),
     pagefind(),
     sitemap({
-      customPages: [`${site}/nomad_directory/`, `${site}/nomad_directory/updates/`, `${site}/nomad_directory/awards/`, ...directoryRoutes(JSON.parse(readFileSync('src/utils/nomad_cache_table_6857167d82358a0f5e038c3f.json','utf8')).records).map(route => `${site}/nomad_directory/${route.slug}/`)],
+      customPages: [`${site}/nomad_directory/`, `${site}/nomad_directory/updates/`, `${site}/nomad_directory/awards/`, `${site}/nomad-directory-add/`, ...directoryRoutes(JSON.parse(readFileSync('src/utils/nomad_cache_table_6857167d82358a0f5e038c3f.json','utf8')).records).map(route => `${site}/nomad_directory/${route.slug}/`)],
       customSitemaps: [`${site}/nomad_directory/awards/sitemap/`],
       filter: url => {
         const pathname = new URL(url).pathname
