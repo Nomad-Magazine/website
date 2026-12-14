@@ -113,7 +113,23 @@ try {
 } catch (err) {
   error = workspaceError(err)
 }
-const queue = [...listings.filter((l) => l.status === 'pending').map((l) => ({ ...l, kind: 'listing' as const })), ...posts.filter((p) => p.status === 'pending')]
+const submittedAt = (item: { updated_at?: string; created_at?: string }) => item.updated_at || item.created_at || ''
+const formatSubmittedAt = (value: string) =>
+  value
+    ? `Submitted ${new Date(value).toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZone: 'Europe/Lisbon',
+      })}`
+    : ''
+const queue = [
+  ...listings.filter((l) => l.status === 'pending').map((l) => ({ ...l, kind: 'listing' as const })),
+  ...posts.filter((p) => p.status === 'pending'),
+].sort((a, b) => new Date(submittedAt(a)).getTime() - new Date(submittedAt(b)).getTime())
 
 const fieldOrder = ['title', 'category', 'website', 'location', 'description', 'special_offer', 'image', 'body', 'url']
 const fieldLabels: Record<string, string> = {
@@ -174,9 +190,11 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
       const lastName = 'contact_last_name' in item ? String(item.contact_last_name || '').trim() : ''
       const contactName = firstName || lastName ? `${firstName} ${lastName}`.trim() : ''
       const boostPlan = item.kind === 'listing' && 'boost_plan' in item ? String(item.boost_plan || 'free') : ''
+      const submittedLabel = formatSubmittedAt(submittedAt(item))
       return (
       <section class="panel">
         <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
+        {submittedLabel && <p class="muted" style="margin-top: 0.5rem;">{submittedLabel}</p>}
         {contactName && <p class="muted" style="margin-top: 0.5rem;">Contact: <strong>{contactName}</strong></p>}
         {boostPlan && (
           <p class="muted" style="margin-top: 0.35rem;" data-boost-plan={boostPlan}>

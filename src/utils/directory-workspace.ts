@@ -11,6 +11,7 @@ export type WorkspaceListing = {
   review_notes: string
   version: number
   updated_at: string
+  created_at?: string
   contact_first_name?: string | null
   contact_last_name?: string | null
   newsletter_opt_in?: boolean | null
@@ -26,6 +27,7 @@ export type WorkspacePost = {
   review_notes: string
   version: number
   updated_at: string
+  created_at?: string
 }
 export type ListingStatusChip = { label: string; tone: 'live' | 'pending' | 'draft' | 'changes' }
 /** Owner-facing status for a listing: never show the raw database status. */
