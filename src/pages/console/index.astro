@@ -2,6 +2,7 @@
 import { directoryImageUrl } from '~/utils/directory-public'
 import BusinessPicker from '~/components/console/BusinessPicker.astro'
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
+import DirectoryReviewOffer from '~/components/DirectoryReviewOffer.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { listingStatusChip, loadWorkspace, workspaceError, type WorkspaceListing, type WorkspacePost } from '~/utils/directory-workspace'
 import {
@@ -11,17 +12,28 @@ import {
 } from '~/utils/directory-listing-visibility'
 import { isSponsorshipActive, type DirectorySponsorship } from '~/utils/directory-sponsorship'
 import { isOverCapCanceledStatus } from '~/utils/directory-boost-cap'
-import { sponsoredSalesCapReached } from '~/utils/directory-boost-checkout'
 import { ADD_LISTING_BOOST_PLANS } from '~/utils/directory-add-listing'
-import { serviceClient } from '~/utils/directory-vote-cast'
 import { getDirectoryEntries } from '~/utils/directory'
+import {
+  listingHasActiveBoostForReviewOffer,
+  listingHasReviewPage,
+  selectReviewOfferVariant,
+  type DirectoryReviewOrder,
+  type ReviewOffer,
+} from '~/utils/directory-review-offer'
+import { countSponsoredSalesOccupied } from '~/utils/directory-review-store'
+import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 let listings: WorkspaceListing[] = [],
   posts: WorkspacePost[] = [],
   autoLinked: { listing_id: string; title: string }[] = [],
   error = ''
 const sponsorships = new Map<string, DirectorySponsorship>()
+const reviewOrders = new Map<string, DirectoryReviewOrder>()
+const reviewOffers = new Map<string, ReviewOffer>()
 let sponsoredSoldOut = false
+const reviewFlash = Astro.url.searchParams.get('review')
+const reviewFlashListing = Astro.url.searchParams.get('listing_id') || ''
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const result = await supabase.rpc('directory_claim_listing', { p_legacy_id: String(form.get('legacy_id') || '') })
@@ -43,8 +55,22 @@ try {
   for (const row of (sponsorshipRows ?? []) as DirectorySponsorship[]) {
     sponsorships.set(row.listing_id, row)
   }
-  const { data: capRows } = await serviceClient().from('directory_sponsorships').select('status').in('status', ['active', 'trialing'])
-  sponsoredSoldOut = sponsoredSalesCapReached(capRows ?? [])
+  const { data: reviewRows } = await supabase.from('directory_review_orders').select('*').neq('status', 'refunded')
+  for (const row of (reviewRows ?? []) as DirectoryReviewOrder[]) {
+    reviewOrders.set(row.listing_id, row)
+  }
+  const occupied = await countSponsoredSalesOccupied()
+  sponsoredSoldOut = occupied >= SPOTLIGHT_MAX_SPONSORED
+  for (const listing of listings) {
+    const order = reviewOrders.get(listing.id)
+    const sponsorship = sponsorships.get(listing.id)
+    const variant = selectReviewOfferVariant({
+      hasReviewPage: listingHasReviewPage(order ? [order] : []),
+      hasActiveBoost: listingHasActiveBoostForReviewOffer(sponsorship),
+      sponsoredSpotAvailable: occupied < SPOTLIGHT_MAX_SPONSORED,
+    })
+    if (variant !== 'hidden') reviewOffers.set(listing.id, variant)
+  }
 } catch (err) {
   error = workspaceError(err)
 }
@@ -81,6 +107,20 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
     error && (
       <p role="alert" class="notice error">
         {error}
+      </p>
+    )
+  }
+  {
+    reviewFlash === 'paid' && (
+      <p role="status" class="notice">
+        Thanks — your review page order is confirmed. We'll email you shortly to gather details.
+      </p>
+    )
+  }
+  {
+    reviewFlash === 'canceled' && (
+      <p role="status" class="notice">
+        Review page checkout was canceled. You can try again any time from your listing below.
       </p>
     )
   }
@@ -212,6 +252,17 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
             <p class="notice" data-boost-sold-out="1" style="margin-top: 0.75rem;">
               Sponsored spots are full.
             </p>
+          )}
+          {reviewOffers.get(listing.id) && reviewFlash !== 'paid' && (
+            <div style="margin-top: 0.75rem;" id={`review-offer-${listing.id}`}>
+              <DirectoryReviewOffer
+                offer={reviewOffers.get(listing.id)!}
+                listingId={listing.id}
+                returnTo="console"
+                theme="console"
+                id={reviewFlashListing === listing.id ? 'review-offer-focus' : undefined}
+              />
+            </div>
           )}
           <div class="listing-actions actions">
             <a href={`/console/directory-submission/?id=${listing.id}`} class="button">

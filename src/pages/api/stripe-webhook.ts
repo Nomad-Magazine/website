@@ -5,8 +5,11 @@ import {
   syncDirectorySponsorshipCheckout,
   syncDirectorySponsorshipSubscription,
 } from '~/utils/directory-sponsorship-stripe-sync'
+import { syncDirectoryReviewCheckout } from '~/utils/directory-review-stripe-sync'
 import { isDirectorySponsorshipMetadata } from '~/utils/directory-sponsorship'
+import { isDirectoryReviewMetadata } from '~/utils/directory-review-offer'
 import { requireWorkerSecret } from '~/utils/directory-vote-secrets'
+import { activateNextPendingReviewFeatured } from '~/utils/directory-review-store'
 
 export const prerender = false
 
@@ -87,6 +90,9 @@ export const POST: APIRoute = async ({ request }) => {
         if (isDirectorySponsorshipMetadata(session.metadata)) {
           requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
           await syncDirectorySponsorshipCheckout(stripe, session)
+        } else if (isDirectoryReviewMetadata(session.metadata)) {
+          requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
+          await syncDirectoryReviewCheckout(stripe, session)
         } else {
           await handleCheckoutSessionCompleted(session, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         }
@@ -126,6 +132,11 @@ export const POST: APIRoute = async ({ request }) => {
         if (isDirectorySponsorshipMetadata(subscription.metadata)) {
           requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
           await syncDirectorySponsorshipSubscription(null, subscription)
+          try {
+            await activateNextPendingReviewFeatured()
+          } catch (err) {
+            console.error('[directory-review] pending featured activation after Boost end failed', err)
+          }
         } else {
           await handleSubscriptionDeleted(subscription, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         }

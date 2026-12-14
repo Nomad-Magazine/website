@@ -17,6 +17,20 @@ import { boostAdminBadge, isSponsorshipActive, shouldRefundBoostOnReject, type D
 import { refundAndCancelDirectorySponsorship } from '~/utils/directory-sponsorship-refund'
 import { approvingWouldExceedLiveSponsoredCap } from '~/utils/directory-boost-checkout'
 import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
+import {
+  listingHasActiveBoostForReviewOffer,
+  listingHasReviewPage,
+  selectReviewOfferVariant,
+  shouldRefundReviewOrderOnReject,
+  type DirectoryReviewOrder,
+} from '~/utils/directory-review-offer'
+import {
+  activateNextPendingReviewFeatured,
+  activateReviewFeaturedOnListingApproval,
+  countSponsoredSalesOccupied,
+  findActiveReviewOrderForListing,
+} from '~/utils/directory-review-store'
+import { refundDirectoryReviewOrderWithStripe } from '~/utils/directory-review-refund'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
@@ -27,19 +41,31 @@ let refundNotice = ''
 
 async function countLiveSponsoredListings(excludeListingId?: string): Promise<number> {
   try {
+    const occupied = new Set<string>()
     const { data: rows } = await serviceClient()
       .from('directory_sponsorships')
       .select('listing_id, status, current_period_end')
       .in('status', ['active', 'trialing'])
-    const activeIds = (rows ?? [])
-      .filter((row) => isSponsorshipActive(row as Pick<DirectorySponsorship, 'status' | 'current_period_end'>))
-      .map((row) => String(row.listing_id))
-      .filter((id) => id && id !== excludeListingId)
-    if (!activeIds.length) return 0
+    for (const row of rows ?? []) {
+      if (!isSponsorshipActive(row as Pick<DirectorySponsorship, 'status' | 'current_period_end'>)) continue
+      const id = String(row.listing_id)
+      if (id && id !== excludeListingId) occupied.add(id)
+    }
+    const { data: reviewRows } = await serviceClient()
+      .from('directory_review_orders')
+      .select('listing_id, offer, status, featured_until')
+      .eq('offer', 'review_bundle')
+      .eq('status', 'paid')
+      .gt('featured_until', new Date().toISOString())
+    for (const row of reviewRows ?? []) {
+      const id = String(row.listing_id)
+      if (id && id !== excludeListingId) occupied.add(id)
+    }
+    if (!occupied.size) return 0
     const { data: live } = await serviceClient()
       .from('directory_managed_listings')
       .select('id')
-      .in('id', activeIds)
+      .in('id', [...occupied])
       .eq('status', 'approved')
       .not('published', 'is', null)
     return (live ?? []).length
@@ -151,6 +177,7 @@ if (Astro.request.method === 'POST') {
           console.error('[DIRECTORY] SmartSuite sync on approve failed', listingId, syncError)
         }
         let boostActive = false
+        let reviewOffer: 'review_bundle' | 'review_page' | null = null
         try {
           const { data: sponsorship } = await serviceClient()
             .from('directory_sponsorships')
@@ -159,6 +186,20 @@ if (Astro.request.method === 'POST') {
             .maybeSingle()
           const row = sponsorship as Pick<DirectorySponsorship, 'status' | 'current_period_end'> | null
           boostActive = Boolean(row && isSponsorshipActive(row))
+          try {
+            await activateReviewFeaturedOnListingApproval(listingId)
+          } catch (featuredError) {
+            console.error('[DIRECTORY] Review featured activation on approve failed', listingId, featuredError)
+          }
+          const reviewOrder = await findActiveReviewOrderForListing(listingId)
+          const hasReviewPage = listingHasReviewPage(reviewOrder ? [reviewOrder] : [])
+          const occupied = await countSponsoredSalesOccupied(listingId)
+          const variant = selectReviewOfferVariant({
+            hasReviewPage,
+            hasActiveBoost: listingHasActiveBoostForReviewOffer(row),
+            sponsoredSpotAvailable: occupied < SPOTLIGHT_MAX_SPONSORED,
+          })
+          reviewOffer = variant === 'hidden' ? null : variant
         } catch {
           /* Approval email still sends with the upsell line. */
         }
@@ -170,9 +211,10 @@ if (Astro.request.method === 'POST') {
           managedListingId: listingId,
           origin: Astro.url.origin,
           boostActive,
+          reviewOffer,
         })
       } else if (hardReject) {
-        // Explicit Reject only — cancel+refund paid Boost on brand-new listings.
+        // Explicit Reject only — cancel+refund paid Boost and any paid review order on brand-new listings.
         let boostRefunded = false
         try {
           const { data: sponsorship } = await serviceClient()
@@ -200,6 +242,11 @@ if (Astro.request.method === 'POST') {
                 } catch (clearError) {
                   console.error('[DIRECTORY] Failed to clear boost_plan after reject refund', listingId, clearError)
                 }
+                try {
+                  await activateNextPendingReviewFeatured()
+                } catch {
+                  /* best-effort */
+                }
               } else {
                 refundNotice = 'Paid Boost — automatic refund failed. Refund needed in Stripe.'
                 console.error('[DIRECTORY] Boost refund on reject failed', listingId, result.error)
@@ -211,6 +258,33 @@ if (Astro.request.method === 'POST') {
         } catch (refundError) {
           refundNotice = 'Paid Boost — automatic refund failed. Refund needed in Stripe.'
           console.error('[DIRECTORY] Boost refund on reject threw', listingId, refundError)
+        }
+        try {
+          const reviewOrder = await findActiveReviewOrderForListing(listingId)
+          if (shouldRefundReviewOrderOnReject(listingReview.hadPublished, reviewOrder as DirectoryReviewOrder | null)) {
+            const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
+            if (stripeSecretKey && reviewOrder) {
+              const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
+              const reviewResult = await refundDirectoryReviewOrderWithStripe(stripe, reviewOrder)
+              if (reviewResult.ok) {
+                const reviewMsg = reviewResult.refunded
+                  ? 'Review page order refunded.'
+                  : 'Review page order marked refunded (no charge found).'
+                refundNotice = refundNotice ? `${refundNotice} ${reviewMsg}` : reviewMsg
+              } else {
+                const fail = 'Review page order — automatic refund failed. Refund needed in Stripe.'
+                refundNotice = refundNotice ? `${refundNotice} ${fail}` : fail
+                console.error('[DIRECTORY] Review refund on reject failed', listingId, reviewResult.error)
+              }
+            } else if (reviewOrder) {
+              const fail = 'Review page order — refund needed (Stripe not configured).'
+              refundNotice = refundNotice ? `${refundNotice} ${fail}` : fail
+            }
+          }
+        } catch (reviewRefundError) {
+          const fail = 'Review page order — automatic refund failed. Refund needed in Stripe.'
+          refundNotice = refundNotice ? `${refundNotice} ${fail}` : fail
+          console.error('[DIRECTORY] Review refund on reject threw', listingId, reviewRefundError)
         }
         await notifyOwnerListingRejected({
           ownerId: listingReview.ownerId,

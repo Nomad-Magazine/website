@@ -1,4 +1,5 @@
 import { SPOTLIGHT_MAX_SPONSORED } from './directory-spotlight'
+import { REVIEW_OFFER_COPY, type ReviewOffer } from './directory-review-offer'
 
 export function escapeHtml(value: string): string {
   return value
@@ -15,6 +16,31 @@ export type ApprovalEmailContent = { subject: string; html: string; text: string
 export type ChangesRequestedEmailContent = ApprovalEmailContent
 export type AdminSubmissionEmailContent = ApprovalEmailContent
 
+function reviewOfferEmailBlock(options: {
+  offer: ReviewOffer
+  ctaUrl: string
+}): { html: string; text: string } {
+  const priceLine = options.offer === 'review_bundle' ? REVIEW_OFFER_COPY.bundleLine : REVIEW_OFFER_COPY.pageLine
+  const benefits: string[] = [...REVIEW_OFFER_COPY.benefits]
+  if (options.offer === 'review_bundle') benefits.push(REVIEW_OFFER_COPY.bundleBenefit)
+  const benefitHtml = benefits.map((line) => `<li>${escapeHtml(line)}</li>`).join('')
+  const benefitText = benefits.map((line) => `- ${line}`).join('\n')
+  const html = `<hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;" />
+<p><strong>${escapeHtml(REVIEW_OFFER_COPY.heading)}</strong></p>
+<p>${escapeHtml(priceLine)}</p>
+<ul>${benefitHtml}</ul>
+<p style="font-size:12px;color:#6b7280;">${escapeHtml(REVIEW_OFFER_COPY.finePrint)}</p>
+<p><a href="${escapeHtml(options.ctaUrl)}" style="display:inline-block;background:#facc15;color:#000;font-weight:600;text-decoration:none;padding:10px 16px;border-radius:8px;">${escapeHtml(REVIEW_OFFER_COPY.button)}</a></p>`
+  const text = `
+${REVIEW_OFFER_COPY.heading}
+${priceLine}
+${benefitText}
+${REVIEW_OFFER_COPY.finePrint}
+${REVIEW_OFFER_COPY.button}: ${options.ctaUrl}
+`
+  return { html, text }
+}
+
 export function buildOwnerApprovalEmail(options: {
   title: string
   firstPublish: boolean
@@ -22,6 +48,9 @@ export function buildOwnerApprovalEmail(options: {
   consoleUrl: string
   /** When the listing already has a paid/active Boost sponsorship. */
   boostActive?: boolean
+  /** One-time review page upsell (hidden when already purchased). */
+  reviewOffer?: ReviewOffer | null
+  reviewCtaUrl?: string
 }): ApprovalEmailContent {
   const title = options.title.trim() || 'Your listing'
   const safeTitle = escapeHtml(title)
@@ -37,10 +66,15 @@ export function buildOwnerApprovalEmail(options: {
   const boostText = options.boostActive
     ? `Your Boost is now active: ${title} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.`
     : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. Boost your listing: ${BOOST_URL}`
+  const review =
+    options.reviewOffer && options.reviewCtaUrl
+      ? reviewOfferEmailBlock({ offer: options.reviewOffer, ctaUrl: options.reviewCtaUrl })
+      : { html: '', text: '' }
   const html = `<p>${escapeHtml(opener)}</p>
 <p>View the directory: <a href="${escapeHtml(options.directoryUrl)}">${escapeHtml(options.directoryUrl)}</a><br />
 Manage your listing: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
 ${boostHtml}
+${review.html}
 <p>— Valeria</p>`
   const text = `${opener}
 
@@ -48,7 +82,7 @@ View the directory: ${options.directoryUrl}
 Manage your listing: ${options.consoleUrl}
 
 ${boostText}
-
+${review.text}
 — Valeria`
   return { subject, html, text }
 }
@@ -230,6 +264,60 @@ Console: ${options.consoleUrl}`
   return { subject, html, text }
 }
 
+export function buildAdminReviewOrderEmail(options: {
+  title: string
+  listingId: string
+  offer: ReviewOffer
+  amountCents: number
+  ownerEmail: string
+  featuredPending?: boolean
+  reviewQueueUrl: string
+}): AdminSubmissionEmailContent {
+  const title = options.title.trim() || 'Untitled listing'
+  const offerLabel = options.offer === 'review_bundle' ? 'Review page + Featured month' : 'Review page'
+  const amount = `€${(options.amountCents / 100).toFixed(0)}`
+  const subject = `Review page order: ${title}`
+  const pending = options.featuredPending
+    ? `<p><strong>Featured month pending:</strong> all ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots were taken at payment time. Activate automatically when a spot frees.</p>`
+    : ''
+  const pendingText = options.featuredPending
+    ? `\nFeatured month pending: all ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots were taken at payment time. Activate automatically when a spot frees.\n`
+    : ''
+  const html = `<p>A one-time review page order was paid.</p>
+<p><strong>${escapeHtml(title)}</strong></p>
+<p>Offer: ${escapeHtml(offerLabel)} · Amount: ${escapeHtml(amount)} · Owner: ${escapeHtml(options.ownerEmail || 'unknown')}</p>
+<p>Listing id: ${escapeHtml(options.listingId)}</p>
+${pending}<p><a href="${escapeHtml(options.reviewQueueUrl)}">Open the review queue</a></p>`
+  const text = `A one-time review page order was paid.
+
+${title}
+Offer: ${offerLabel}
+Amount: ${amount}
+Owner: ${options.ownerEmail || 'unknown'}
+Listing id: ${options.listingId}
+${pendingText}
+Review queue: ${options.reviewQueueUrl}`
+  return { subject, html, text }
+}
+
+export function buildOwnerReviewOrderConfirmationEmail(options: {
+  title: string
+  offer: ReviewOffer
+}): ApprovalEmailContent {
+  const title = options.title.trim() || 'Your listing'
+  const offerLabel = options.offer === 'review_bundle' ? 'review page + Featured month' : 'review page'
+  const subject = `Thanks — we received your ${offerLabel} order`
+  const html = `<p>Thank you for ordering a ${escapeHtml(offerLabel)} for ${escapeHtml(title)}.</p>
+<p>We'll email you shortly to gather the details we need for your review page.</p>
+<p>— Valeria</p>`
+  const text = `Thank you for ordering a ${offerLabel} for ${title}.
+
+We'll email you shortly to gather the details we need for your review page.
+
+— Valeria`
+  return { subject, html, text }
+}
+
 export function emailContentSanityCheck(
   content: { subject: string; html: string; text: string },
   options?: { boostActive?: boolean },
@@ -237,6 +325,9 @@ export function emailContentSanityCheck(
   const blob = `${content.subject}\n${content.html}\n${content.text}`
   if (/great news/i.test(blob)) throw new Error('Email copy must not include "Great news"')
   if (!/Valeria/.test(content.text)) throw new Error('Email must be signed as Valeria')
+  if (/dofollow|pagerank|guaranteed ranking|guaranteed ai citation/i.test(blob)) {
+    throw new Error('Email must not promise rankings, PageRank, or AI citations')
+  }
   if (options?.boostActive) {
     if (!/Your Boost is now active:/.test(content.text)) {
       throw new Error('Boost-active approval email must confirm Boost is active')
