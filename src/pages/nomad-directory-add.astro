@@ -13,6 +13,7 @@ import {
   ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
   ADD_LISTING_STEPS,
 } from '~/utils/directory-add-listing'
+import { DIRECTORY_ADD_CROSS_BROWSER_COPY } from '~/utils/directory-auth'
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 import SponsoredHighlightPlacementPreviews from '~/components/SponsoredHighlightPlacementPreviews.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
@@ -313,7 +314,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           <section data-step="verify" class="space-y-5" hidden>
             <div>
               <h2 class="text-2xl font-bold text-gray-900">Verify your email</h2>
-              <p id="verify-intro" class="text-gray-600 text-sm mt-1">Last step. We'll email you a link. Click it to confirm it's you and send your listing for review.</p>
+              <p id="verify-intro" class="text-gray-600 text-sm mt-1">Last step. We'll email you a link and a 6-digit code. Confirm it's you and send your listing for review.</p>
+              <p id="verify-paid-hint" class="hidden mt-2 text-sm font-semibold text-gray-900">Confirm your email, then pay securely with Stripe.</p>
             </div>
             <div id="verify-email-field">
               <label for="email" class={labelClass}>Your email</label>
@@ -353,18 +355,41 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
         <section id="state-check-email" class="hidden rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8 space-y-4" aria-live="polite">
           <h2 class="text-2xl font-bold text-gray-900">Check your inbox</h2>
-          <p class="text-gray-700">We sent a link to <strong class="text-gray-900" id="sent-to"></strong>. Open it <strong>in this browser</strong> to verify your email and send your listing for review.</p>
-          <p class="text-sm text-gray-600">The link expires in about an hour. Nothing is published until we review it. Can't find it? Check your spam folder.</p>
+          <p class="text-gray-700">We sent a 6-digit code (and a link) to <strong class="text-gray-900" id="sent-to"></strong>.</p>
+          <p id="check-email-paid-hint" class="hidden text-sm font-semibold text-gray-900">Confirm your email, then pay securely with Stripe.</p>
+          <div class="rounded-xl border-2 border-yellow-400 bg-yellow-50 px-4 py-4 space-y-3">
+            <label for="email-otp" class="block text-sm font-semibold text-gray-900">Enter the 6-digit code</label>
+            <input
+              id="email-otp"
+              name="email-otp"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]*"
+              maxlength="8"
+              placeholder="123456"
+              class={fieldClass + ' tracking-[0.35em] text-center text-xl font-semibold tabular-nums'}
+              aria-describedby="email-otp-hint email-otp-error"
+            />
+            <p id="email-otp-hint" class={hintClass}>Stay on this page and type the code from the email — you do not need to leave this browser.</p>
+            <p id="email-otp-error" class:list={[errorClass, 'hidden']} role="alert"></p>
+            <button type="button" id="verify-otp" class={primaryButton + ' w-full sm:w-auto'}>Verify code</button>
+          </div>
+          <div class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 space-y-1">
+            <p class="text-sm font-semibold text-gray-900">Prefer the link?</p>
+            <p class="text-sm text-gray-700">Open it in <strong class="text-gray-900">this same browser</strong> (the one where you filled the form). Opening it in your mail app or another device will not find your listing.</p>
+          </div>
+          <p class="text-sm text-gray-600">The code and link expire in about an hour. Nothing is published until we review it. Can't find the email? Check spam.</p>
           <div class="flex flex-col sm:flex-row gap-3 pt-2">
-            <button type="button" id="resend-link" class={secondaryButton}>Resend link</button>
+            <button type="button" id="resend-link" class={secondaryButton}>Resend code</button>
             <button type="button" id="change-email" class={secondaryButton}>Use a different email</button>
           </div>
           <p id="resend-status" class="hidden text-sm text-green-700" role="status"></p>
         </section>
 
         <section id="state-submitting" class="hidden rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8" role="status">
-          <h2 class="text-2xl font-bold text-gray-900">Sending your listing for review…</h2>
-          <p class="text-gray-600 mt-2">Your email is verified. One moment.</p>
+          <h2 id="submitting-heading" class="text-2xl font-bold text-gray-900">Sending your listing for review…</h2>
+          <p id="submitting-copy" class="text-gray-600 mt-2">Your email is verified. One moment.</p>
         </section>
 
         <section id="state-done" class="hidden rounded-2xl border border-yellow-300 bg-yellow-50 shadow-sm p-5 md:p-8 space-y-4" role="status">
@@ -390,6 +415,16 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
             <button type="button" id="start-over" class={secondaryButton}>Start a new listing</button>
           </div>
         </section>
+
+        <section id="state-cross-browser" class="hidden rounded-2xl border border-amber-200 bg-amber-50 shadow-sm p-5 md:p-8 space-y-4" role="status">
+          <h2 class="text-2xl font-bold text-gray-900">Almost there</h2>
+          <p class="text-gray-800 text-base font-medium">{DIRECTORY_ADD_CROSS_BROWSER_COPY}</p>
+          <p class="text-sm text-gray-700">Your listing draft stays in the browser where you started. Go back there to enter the code, or start again here.</p>
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <button type="button" id="cross-browser-start-over" class={primaryButton}>Start again</button>
+            <a href="/nomad_directory/" class={secondaryButton}>Back to the directory</a>
+          </div>
+        </section>
       </div>
     </section>
   </div>
@@ -400,11 +435,19 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     ADD_LISTING_BOOST_PLANS,
     ADD_LISTING_STEPS,
     emptyAddListing,
+    normalizeEmailOtp,
     validateAddListing,
     type AddListingErrors,
     type AddListingStepId,
     type AddListingValues,
   } from '~/utils/directory-add-listing'
+  import {
+    trackDirectoryAddBoostSelected,
+    trackDirectoryAddError,
+    trackDirectoryAddEvent,
+    trackDirectoryAddStepComplete,
+    trackDirectoryAddStepView,
+  } from '~/utils/directory-add-analytics'
   type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
   const STORAGE_KEY = 'nomad-directory-add-v1'
   const root = document.getElementById('add-listing') as HTMLElement
@@ -609,17 +652,46 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     renderLogo()
   }
 
+  function isPaidBoost() {
+    return state.values.boost === 'monthly' || state.values.boost === 'yearly'
+  }
+
+  function updatePaidHints() {
+    const paid = isPaidBoost()
+    byId('verify-paid-hint').classList.toggle('hidden', !paid || Boolean(signedInEmail))
+    byId('check-email-paid-hint').classList.toggle('hidden', !paid)
+  }
+
   function updateNextLabel() {
     const step = ADD_LISTING_STEPS[state.step].id
     if (step === 'boost') nextButton.textContent = state.values.boost === 'free' ? 'Continue with free listing' : 'Continue'
-    else if (step === 'verify') nextButton.textContent = signedInEmail ? 'Submit for review' : 'Send verification link'
-    else nextButton.textContent = 'Next'
+    else if (step === 'verify') {
+      if (signedInEmail) nextButton.textContent = isPaidBoost() ? 'Submit, then pay with Stripe' : 'Submit for review'
+      else nextButton.textContent = isPaidBoost() ? 'Send code — then pay with Stripe' : 'Send verification code'
+    } else nextButton.textContent = 'Next'
   }
 
-  function showView(view: 'wizard' | 'check-email' | 'submitting' | 'done' | 'missing') {
+  function showView(view: 'wizard' | 'check-email' | 'submitting' | 'done' | 'missing' | 'cross-browser') {
     form.classList.toggle('hidden', view !== 'wizard')
     byId('wizard-progress').classList.toggle('hidden', view !== 'wizard' && view !== 'check-email')
-    for (const id of ['check-email', 'submitting', 'done', 'missing']) byId(`state-${id}`).classList.toggle('hidden', view !== id)
+    for (const id of ['check-email', 'submitting', 'done', 'missing', 'cross-browser']) {
+      byId(`state-${id}`).classList.toggle('hidden', view !== id)
+    }
+  }
+
+  function setSubmittingCopy(mode: 'free' | 'paid' | 'checkout') {
+    const heading = byId('submitting-heading')
+    const copy = byId('submitting-copy')
+    if (mode === 'checkout') {
+      heading.textContent = 'Listing submitted — opening secure checkout…'
+      copy.textContent = 'Your listing is in review. Pay securely with Stripe to start Boost.'
+    } else if (mode === 'paid') {
+      heading.textContent = 'Sending your listing for review…'
+      copy.textContent = 'Your email is verified. Next: pay securely with Stripe.'
+    } else {
+      heading.textContent = 'Sending your listing for review…'
+      copy.textContent = 'Your email is verified. One moment.'
+    }
   }
 
   function renderStep(focus = false) {
@@ -645,11 +717,19 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       byId('verify-email-field').classList.toggle('hidden', Boolean(signedInEmail))
       byId('verify-signed-in').classList.toggle('hidden', !signedInEmail)
       byId('verify-signed-in-email').textContent = signedInEmail
-      byId('verify-intro').textContent = signedInEmail
-        ? 'Last step. Enter your name and send your listing for review.'
-        : "Last step. We'll email you a link. Click it to confirm it's you and send your listing for review."
+      if (signedInEmail) {
+        byId('verify-intro').textContent = isPaidBoost()
+          ? 'Last step. Enter your name, submit for review, then pay securely with Stripe.'
+          : 'Last step. Enter your name and send your listing for review.'
+      } else {
+        byId('verify-intro').textContent = isPaidBoost()
+          ? "Last step. We'll email a 6-digit code (and a link). Confirm your email, then pay securely with Stripe."
+          : "Last step. We'll email a 6-digit code (and a link). Enter the code here to confirm it's you and send your listing for review."
+      }
+      updatePaidHints()
     }
     updateNextLabel()
+    trackDirectoryAddStepView(current.id, state.step + 1)
     if (focus) {
       const heading = form.querySelector<HTMLElement>(`[data-step="${current.id}"] h2`)
       heading?.setAttribute('tabindex', '-1')
@@ -722,6 +802,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     if (!response.ok || !data.url) {
       throw new BoostCheckoutError(data.error || 'Could not start Boost checkout.', data.code || (response.status === 409 ? 'sold_out' : undefined))
     }
+    trackDirectoryAddEvent('directory_add_checkout_redirect', { boost_plan: plan })
     window.location.href = data.url
   }
 
@@ -832,7 +913,33 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     body.set('intent', 'send-link')
     body.set('email', email)
     const { response, data } = await postForm(body)
-    if (!response.ok) throw new Error(data.error || 'Could not send the link. Please try again.')
+    if (!response.ok) throw new Error(data.error || 'Could not send the code. Please try again.')
+    trackDirectoryAddEvent('directory_add_verification_email_sent')
+  }
+
+  async function verifyOtpCode(email: string, rawToken: string) {
+    const token = normalizeEmailOtp(rawToken)
+    const errorEl = byId('email-otp-error')
+    if (!token) {
+      errorEl.textContent = 'Enter the 6-digit code from your email.'
+      errorEl.classList.remove('hidden')
+      byId<HTMLInputElement>('email-otp').focus()
+      return false
+    }
+    errorEl.classList.add('hidden')
+    const body = new FormData()
+    body.set('intent', 'verify-otp')
+    body.set('email', email)
+    body.set('token', token)
+    const { response, data } = await postForm(body)
+    if (!response.ok) {
+      errorEl.textContent = data.error || 'That code is invalid or expired. Try again or resend.'
+      errorEl.classList.remove('hidden')
+      byId<HTMLInputElement>('email-otp').focus()
+      return false
+    }
+    trackDirectoryAddEvent('directory_add_email_verified', { method: 'otp' })
+    return true
   }
 
   async function submitListing() {
@@ -844,8 +951,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       showView('wizard')
       renderStep()
       showErrors(errors, stepFields(ADD_LISTING_STEPS[firstInvalid].id))
+      trackDirectoryAddError('validation_step', ADD_LISTING_STEPS[firstInvalid].id)
       return
     }
+    setSubmittingCopy(isPaidBoost() ? 'paid' : 'free')
     showView('submitting')
     const body = new FormData()
     body.set('intent', 'submit')
@@ -868,18 +977,18 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         save()
         showView('wizard')
         renderStep()
-        showAlert('Your sign-in link expired or was opened in another browser. Enter your email to get a new one.')
+        showAlert('Your sign-in expired or was opened in another browser. Enter your email to get a new code.')
         return
       }
       if (!response.ok || !data.ok || !data.id) throw new Error(data.error || 'Could not submit your listing. Please try again.')
+      trackDirectoryAddEvent('directory_add_submitted', { boost_plan: state.values.boost })
       const listingId = String(data.id)
       const title = state.values.title.trim()
       const boost = state.values.boost
       if (boost === 'monthly' || boost === 'yearly') {
         savePendingBoost({ listingId, plan: boost, title })
         clearSaved()
-        byId('state-submitting').querySelector('h2')!.textContent = 'Listing submitted — opening secure checkout…'
-        byId('state-submitting').querySelector('p')!.textContent = 'Your listing is in review. Complete Stripe Checkout to pay for Boost.'
+        setSubmittingCopy('checkout')
         try {
           await startBoostCheckout(listingId, boost)
         } catch (err) {
@@ -984,14 +1093,27 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     if ((event.target as HTMLElement).id === 'description') updateCount()
     const name = (event.target as HTMLInputElement).name
     if (name && document.getElementById(`${name}-error`)?.textContent) {
-      showErrors(validateAddListing(state.values, categories, ADD_LISTING_STEPS[state.step].id), [name])
+      const stepId = ADD_LISTING_STEPS[state.step].id
+      showErrors(
+        validateAddListing(state.values, categories, stepId, {
+          hasLogo: Boolean(state.logo),
+          requireEmail: stepId === 'verify' && !signedInEmail,
+        }),
+        [name],
+      )
     }
     updateNextLabel()
   })
-  form.addEventListener('change', () => {
+  form.addEventListener('change', (event) => {
+    const previousBoost = state.values.boost
     readForm()
     save()
     updateNextLabel()
+    updatePaidHints()
+    const target = event.target as HTMLInputElement
+    if (target?.name === 'boost' && state.values.boost !== previousBoost) {
+      trackDirectoryAddBoostSelected(state.values.boost)
+    }
   })
 
   backButton.addEventListener('click', () => {
@@ -1007,7 +1129,9 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
     if (free) free.checked = true
     state.values.boost = 'free'
+    trackDirectoryAddBoostSelected('free')
     readForm()
+    trackDirectoryAddStepComplete('boost', state.step + 1)
     state.step += 1
     save()
     renderStep(true)
@@ -1018,8 +1142,16 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     readForm()
     showAlert('')
     const current = ADD_LISTING_STEPS[state.step].id
-    const errors = validateAddListing(state.values, categories, current, { hasLogo: Boolean(state.logo) })
-    if (!showErrors(errors, stepFields(current))) return
+    const errors = validateAddListing(state.values, categories, current, {
+      hasLogo: Boolean(state.logo),
+      requireEmail: current === 'verify' && !signedInEmail,
+    })
+    if (!showErrors(errors, stepFields(current))) {
+      trackDirectoryAddError('validation_step', current)
+      return
+    }
+    trackDirectoryAddStepComplete(current, state.step + 1)
+    if (current === 'boost') trackDirectoryAddBoostSelected(state.values.boost)
     if (current === 'verify' && signedInEmail) {
       save()
       await submitListing()
@@ -1038,11 +1170,33 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       state.sentTo = state.values.email.trim()
       save()
       byId('sent-to').textContent = state.sentTo
+      updatePaidHints()
+      byId<HTMLInputElement>('email-otp').value = ''
+      byId('email-otp-error').classList.add('hidden')
       showView('check-email')
+      byId<HTMLInputElement>('email-otp').focus()
     } catch (err) {
-      showAlert(err instanceof Error ? err.message : 'Could not send the link. Please try again.')
+      showAlert(err instanceof Error ? err.message : 'Could not send the code. Please try again.')
     } finally {
       nextButton.disabled = false
+    }
+  })
+
+  byId('verify-otp').addEventListener('click', async () => {
+    const button = byId<HTMLButtonElement>('verify-otp')
+    button.disabled = true
+    try {
+      const ok = await verifyOtpCode(state.sentTo || state.values.email.trim(), byId<HTMLInputElement>('email-otp').value)
+      if (!ok) return
+      await submitListing()
+    } finally {
+      button.disabled = false
+    }
+  })
+  byId('email-otp').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      byId('verify-otp').click()
     }
   })
 
@@ -1050,10 +1204,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     const status = byId('resend-status')
     try {
       await sendLink(state.sentTo)
-      status.textContent = 'Sent again. Check your inbox.'
+      status.textContent = 'Sent again. Check your inbox for the new code.'
       status.classList.remove('hidden')
     } catch (err) {
-      showAlert(err instanceof Error ? err.message : 'Could not send the link. Please try again.')
+      showAlert(err instanceof Error ? err.message : 'Could not send the code. Please try again.')
     }
   })
   byId('change-email').addEventListener('click', () => {
@@ -1063,14 +1217,16 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     renderStep()
     field('email')?.focus()
   })
-  byId('start-over').addEventListener('click', () => {
+  function startOverListing() {
     clearSaved()
     Object.assign(state, { values: { ...emptyAddListing }, step: 0, logo: '', sentTo: '' })
     history.replaceState(null, '', '/nomad-directory-add/')
     fillForm()
     showView('wizard')
     renderStep()
-  })
+  }
+  byId('start-over').addEventListener('click', startOverListing)
+  byId('cross-browser-start-over').addEventListener('click', startOverListing)
 
   // Start: restore progress, then continue where the visitor left off.
   fillForm()
@@ -1082,6 +1238,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     const boostListingId = params.get('listing_id') || ''
     const boostPlanParam = params.get('plan') === 'yearly' ? 'yearly' : params.get('plan') === 'monthly' ? 'monthly' : null
     const pendingBoost = loadPendingBoost()
+
+    if (params.get('auth_notice') === 'cross_browser') {
+      trackDirectoryAddError('cross_browser_fallback')
+      showView('cross-browser')
+      history.replaceState(null, '', '/nomad-directory-add/?auth_notice=cross_browser')
+      return
+    }
 
     if (boostReturn === 'paid' && boostListingId) {
       const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
@@ -1121,11 +1284,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       )
     } else if (params.get('verified') === '1' && signedInEmail) {
       // Opened from the email link (or signed in via the account page): submit the form saved in this browser.
+      trackDirectoryAddEvent('directory_add_email_verified', { method: 'link' })
       if (hasDraft && state.step === ADD_LISTING_STEPS.length - 1) void submitListing()
       else if (hasDraft) showView('wizard')
       else showView('missing')
     } else if (state.sentTo && !signedInEmail && state.step === ADD_LISTING_STEPS.length - 1) {
       byId('sent-to').textContent = state.sentTo
+      updatePaidHints()
       showView('check-email')
     } else {
       showView('wizard')

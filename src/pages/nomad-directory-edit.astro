@@ -4,7 +4,7 @@ export const prerender = false
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { directoryReturnTo } from '~/utils/directory-votes'
-import { sendDirectoryLogin } from '~/utils/directory-auth'
+import { DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY, sendDirectoryLogin } from '~/utils/directory-auth'
 // Trimmed cache (published listings only, ~0.6 MB) imported statically; this page renders on demand
 import directoryCache from '~/utils/nomad_cache_table_6857167d82358a0f5e038c3f.json'
 import {
@@ -35,6 +35,12 @@ if (user) {
 
 let error = url.searchParams.get('error') ?? ''
 let successMessage = ''
+const authNotice = url.searchParams.get('auth_notice') ?? ''
+const isCrossBrowserNotice = authNotice === 'cross_browser' || /pkce|code verifier/i.test(error)
+if (isCrossBrowserNotice) {
+  // Never show raw Supabase PKCE developer errors on owner login.
+  error = ''
+}
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
@@ -46,7 +52,14 @@ if (Astro.request.method === 'POST') {
   } else {
     const { error: authError } = await sendDirectoryLogin(supabase, Astro.cookies, url, email)
     if (authError) {
-      error = /invalid format|unable to validate email/i.test(authError.message) ? 'Enter a valid email address.' : authError.message
+      error = /invalid format|unable to validate email/i.test(authError.message)
+        ? 'Enter a valid email address.'
+        : /pkce|code verifier/i.test(authError.message)
+          ? ''
+          : authError.message
+      if (!error && /pkce|code verifier/i.test(authError.message)) {
+        // Fall through to the friendly notice below after a failed send is unlikely; keep form usable.
+      }
     } else {
       successMessage = `Check ${email} for a login link. It expires in a few minutes.`
     }
@@ -138,6 +151,13 @@ const fieldClass =
         </div>
         <p class="text-gray-400 mb-8">{isVoting ? 'Support your favorite nomad businesses and tools. Sign in or create an account with an email link, then return to the listing to confirm your vote. One upvote per account, and you can remove it anytime.' : 'Sign in or create an account with an email link. Already listed? Use the email attached to your listing to manage it. New here? Create your account, then submit your business. Changes are reviewed before publication.'}</p>
 
+        {isCrossBrowserNotice && (
+          <div class="mb-6 px-4 py-4 rounded-lg bg-amber-400/10 border border-amber-400/30 text-amber-100 text-sm space-y-2" role="status">
+            <p class="font-semibold text-amber-50">Almost there</p>
+            <p>{DIRECTORY_OWNER_LOGIN_CROSS_BROWSER_COPY}</p>
+            <p class="text-amber-100/80">Enter your email below to resend a login link for this browser.</p>
+          </div>
+        )}
         {error && (
           <div class="mb-6 px-4 py-3 rounded-lg bg-red-400/10 border border-red-400/20 text-red-400 text-sm" role="alert">
             {error}
@@ -166,7 +186,7 @@ const fieldClass =
             type="submit"
             class="px-8 py-3 bg-yellow-400 hover:bg-yellow-300 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950"
           >
-            Send login link
+            {isCrossBrowserNotice ? 'Resend login link' : 'Send login link'}
           </button>
         </form>
 
