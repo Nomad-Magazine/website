@@ -7,9 +7,8 @@ import {
   listingEligibleForBoostCheckout,
   SPONSORSHIP_PRODUCT_TYPE,
 } from '~/utils/directory-sponsorship'
-import { sponsoredSalesCapReached } from '~/utils/directory-boost-checkout'
 import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
-import { serviceClient } from '~/utils/directory-vote-cast'
+import { countSponsoredSalesOccupied } from '~/utils/directory-review-store'
 
 export const prerender = false
 
@@ -65,9 +64,9 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     return json({ error: 'This listing already has an active sponsorship subscription.' }, 409)
   }
 
-  // Hard sales cap: active + trialing, including paid Boosts still awaiting listing approval.
-  const { data: capRows } = await serviceClient().from('directory_sponsorships').select('status').in('status', ['active', 'trialing'])
-  if (sponsoredSalesCapReached(capRows ?? [], SPOTLIGHT_MAX_SPONSORED)) {
+  // Hard sales cap: Boost active/trialing + review-bundle Featured (incl. awaiting approval).
+  const occupied = await countSponsoredSalesOccupied()
+  if (occupied >= SPOTLIGHT_MAX_SPONSORED) {
     return json(
       {
         error: `All ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots are taken. Submit free now.`,

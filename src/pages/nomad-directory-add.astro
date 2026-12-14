@@ -406,6 +406,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
             <button type="button" id="done-waitlist-join" class={secondaryButton}>Notify me when a spot opens</button>
             <p id="done-waitlist-join-status" class="hidden text-sm text-green-800" role="status"></p>
           </div>
+          <p id="done-review-paid" class="hidden text-gray-700 text-sm">Thanks — your review page order is confirmed. We'll email you shortly to gather details.</p>
+          <div id="done-review-offer" class="hidden pt-2" data-review-mount></div>
           <div id="done-actions" class="flex flex-col sm:flex-row sm:flex-nowrap sm:items-center gap-3 pt-2">
             <button type="button" id="done-complete-payment" hidden class={primaryButton}>Complete payment</button>
             <a href="/console/" class={secondaryButton} id="done-console-link">Go to my listings</a>
@@ -447,6 +449,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     type AddListingStepId,
     type AddListingValues,
   } from '~/utils/directory-add-listing'
+  import { REVIEW_OFFER_COPY, type ReviewOffer } from '~/utils/directory-review-offer'
   import {
     boostPlanAfterSoldOutClears,
     shouldRecordBoostWaitlistOnCheckoutSoldOut,
@@ -886,9 +889,82 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     }
   }
 
+  function renderReviewOfferCard(mount: HTMLElement, offer: ReviewOffer, listingId: string) {
+    const priceLine = offer === 'review_bundle' ? REVIEW_OFFER_COPY.bundleLine : REVIEW_OFFER_COPY.pageLine
+    const benefits: string[] = [...REVIEW_OFFER_COPY.benefits]
+    if (offer === 'review_bundle') benefits.push(REVIEW_OFFER_COPY.bundleBenefit)
+    mount.innerHTML = `<aside class="rounded-2xl border border-yellow-300 bg-white shadow-sm p-5 md:p-6 space-y-4" data-review-offer="${offer}" data-listing-id="${listingId}">
+      <div>
+        <h3 class="text-lg md:text-xl font-bold text-gray-900">${REVIEW_OFFER_COPY.heading}</h3>
+        <p class="mt-2 text-sm font-semibold text-gray-800">${priceLine}</p>
+      </div>
+      <ul class="space-y-2">${benefits
+        .map(
+          (line) =>
+            `<li class="flex items-start gap-2 text-sm text-gray-700"><span class="mt-0.5 text-yellow-500" aria-hidden="true">✓</span><span>${line}</span></li>`,
+        )
+        .join('')}</ul>
+      <p class="text-xs text-gray-500">${REVIEW_OFFER_COPY.finePrint}</p>
+      <div class="flex flex-col sm:flex-row gap-3 pt-1">
+        <button type="button" data-review-checkout class="${primaryButton}">${REVIEW_OFFER_COPY.button}</button>
+        <button type="button" data-review-dismiss class="${secondaryButton}">${REVIEW_OFFER_COPY.dismiss}</button>
+      </div>
+      <p class="hidden text-sm text-red-700" role="alert" data-review-error></p>
+    </aside>`
+    const checkoutBtn = mount.querySelector<HTMLButtonElement>('[data-review-checkout]')
+    const dismissBtn = mount.querySelector<HTMLButtonElement>('[data-review-dismiss]')
+    const errorEl = mount.querySelector<HTMLElement>('[data-review-error]')
+    dismissBtn?.addEventListener('click', () => {
+      mount.classList.add('hidden')
+      mount.innerHTML = ''
+    })
+    checkoutBtn?.addEventListener('click', async () => {
+      checkoutBtn.disabled = true
+      if (errorEl) {
+        errorEl.classList.add('hidden')
+        errorEl.textContent = ''
+      }
+      try {
+        const response = await fetch('/api/directory-review-checkout/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ listing_id: listingId, offer, return_to: 'add-listing' }),
+        })
+        const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
+        if (!response.ok || !data.url) throw new Error(data.error || 'Could not start checkout.')
+        window.location.href = data.url
+      } catch (err) {
+        if (errorEl) {
+          errorEl.textContent = err instanceof Error ? err.message : 'Could not start checkout.'
+          errorEl.classList.remove('hidden')
+        }
+        checkoutBtn.disabled = false
+      }
+    })
+  }
+
+  async function mountReviewOffer(listingId: string | undefined) {
+    const mount = byId('done-review-offer')
+    mount.classList.add('hidden')
+    mount.innerHTML = ''
+    byId('done-review-paid').classList.add('hidden')
+    if (!listingId) return
+    try {
+      const response = await fetch('/api/directory-review-checkout/?listing_id=' + encodeURIComponent(listingId), {
+        credentials: 'same-origin',
+      })
+      const data = (await response.json().catch(() => ({}))) as { offer?: string }
+      if (data.offer !== 'review_bundle' && data.offer !== 'review_page') return
+      mount.classList.remove('hidden')
+      renderReviewOfferCard(mount, data.offer, listingId)
+    } catch {
+      /* Offer is optional on the confirmation screen. */
+    }
+  }
+
   function showDoneScreen(options: {
     title: string
-    mode: 'free' | 'paid' | 'canceled' | 'sold_out'
+    mode: 'free' | 'paid' | 'canceled' | 'sold_out' | 'review_paid'
     plan?: 'monthly' | 'yearly'
     listingId?: string
     paymentConfirmed?: boolean
@@ -899,6 +975,9 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     byId('done-boost-canceled').classList.add('hidden')
     byId('done-boost-sold-out').classList.add('hidden')
     byId('done-boost-waitlist-confirmed').classList.add('hidden')
+    byId('done-review-paid').classList.add('hidden')
+    byId('done-review-offer').classList.add('hidden')
+    byId('done-review-offer').innerHTML = ''
     const waitlistOffer = byId('done-boost-waitlist-offer')
     waitlistOffer.classList.add('hidden')
     const payBtn = byId<HTMLButtonElement>('done-complete-payment')
@@ -908,7 +987,11 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     payBtn.onclick = null
     consoleLink.className = secondaryButton
     directoryLink.className = linkButton
-    if (options.mode === 'paid' && options.plan) {
+    if (options.mode === 'review_paid') {
+      byId('done-heading').textContent = 'Submitted — review page ordered'
+      byId('done-review-paid').classList.remove('hidden')
+      consoleLink.className = primaryButton
+    } else if (options.mode === 'paid' && options.plan) {
       const confirmed = Boolean(options.paymentConfirmed)
       byId('done-heading').textContent = confirmed ? 'Submitted — Boost paid' : 'Submitted for review'
       byId('done-boost-paid-lead').textContent = confirmed
@@ -972,6 +1055,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       consoleLink.className = primaryButton
     }
     showView('done')
+    if (options.mode !== 'review_paid') void mountReviewOffer(options.listingId)
   }
 
   async function sendLink(email: string) {
@@ -1080,6 +1164,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       showDoneScreen({
         title,
         mode: soldOutDone ? 'sold_out' : 'free',
+        listingId,
         waitlistConfirmed: soldOutDone && waitlistOptIn,
       })
       history.replaceState(null, '', '/nomad-directory-add/')
@@ -1315,6 +1400,21 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       return
     }
 
+    const reviewReturn = params.get('review')
+    if (reviewReturn === 'paid' && boostListingId) {
+      const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
+      clearSaved()
+      showDoneScreen({ title, mode: 'review_paid', listingId: boostListingId })
+      history.replaceState(null, '', '/nomad-directory-add/')
+      return
+    }
+    if (reviewReturn === 'canceled' && boostListingId) {
+      const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
+      showDoneScreen({ title, mode: 'free', listingId: boostListingId })
+      history.replaceState(null, '', '/nomad-directory-add/')
+      return
+    }
+
     if (boostReturn === 'paid' && boostListingId) {
       const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
       const plan =
@@ -1338,7 +1438,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           paymentConfirmed = false
         }
       }
-      showDoneScreen({ title, mode: 'paid', plan, paymentConfirmed })
+      showDoneScreen({ title, mode: 'paid', plan, paymentConfirmed, listingId: boostListingId })
       history.replaceState(null, '', '/nomad-directory-add/')
     } else if (boostReturn === 'canceled' && boostListingId) {
       const plan = boostPlanParam || pendingBoost?.plan || 'monthly'

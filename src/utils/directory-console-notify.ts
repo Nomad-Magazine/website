@@ -3,6 +3,7 @@ import { serviceClient } from './directory-vote-cast'
 import {
   buildAdminBoostOverCapRefundEmail,
   buildAdminBoostWaitlistEmail,
+  buildAdminReviewOrderEmail,
   buildAdminSubmissionEmail,
   buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
@@ -10,8 +11,10 @@ import {
   buildOwnerBoostWaitlistSpotOpenEmail,
   buildOwnerChangesRequestedEmail,
   buildOwnerListingRejectedEmail,
+  buildOwnerReviewOrderConfirmationEmail,
   type ApprovalEmailContent,
 } from './directory-console-email'
+import type { ReviewOffer } from './directory-review-offer'
 import { ADD_LISTING_BOOST_PLANS } from './directory-add-listing'
 import {
   applyDirectoryEmailSubject,
@@ -135,6 +138,7 @@ export function notifyOwnerListingApproved(options: {
   origin?: string
   /** Paid/active Boost already on this listing — skip the upsell line. */
   boostActive?: boolean
+  reviewOffer?: ReviewOffer | null
 }): Promise<boolean> {
   return safeNotify(async () => {
     await notifyOwnerInApp({
@@ -144,12 +148,17 @@ export function notifyOwnerListingApproved(options: {
       listingTitle: options.title,
     })
     const base = siteOrigin(options.origin)
+    const consoleUrl = `${base}/console/`
     const content = buildOwnerApprovalEmail({
       title: options.title,
       firstPublish: options.firstPublish,
       boostActive: options.boostActive,
+      reviewOffer: options.reviewOffer ?? null,
+      reviewCtaUrl: options.reviewOffer
+        ? `${consoleUrl}?review_listing=${encodeURIComponent(options.managedListingId || '')}`
+        : undefined,
       directoryUrl: options.listingId ? `${base}/nomad_directory/#listing-${encodeURIComponent(options.listingId)}` : `${base}/nomad_directory/`,
-      consoleUrl: `${base}/console/`,
+      consoleUrl,
     })
     return deliverOwnerEmail(options.ownerId, content)
   })
@@ -336,6 +345,44 @@ export function notifyOwnerBoostWaitlistSpotOpen(options: {
       title: options.title,
       preferredPlan: `${plan.label} (${plan.price})`,
       boostUrl: `${base}/console/boost/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
+  })
+}
+
+export function notifyAdminReviewOrderPaid(options: {
+  title: string
+  listingId: string
+  offer: ReviewOffer
+  amount: number
+  ownerEmail: string
+  featuredPending?: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildAdminReviewOrderEmail({
+      title: options.title,
+      listingId: options.listingId,
+      offer: options.offer,
+      amountCents: options.amount,
+      ownerEmail: options.ownerEmail,
+      featuredPending: options.featuredPending,
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    return deliverAdminEmail(content, options.origin)
+  })
+}
+
+export function notifyOwnerReviewOrderPaid(options: {
+  ownerId: string
+  title: string
+  offer: ReviewOffer
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const content = buildOwnerReviewOrderConfirmationEmail({
+      title: options.title,
+      offer: options.offer,
     })
     return deliverOwnerEmail(options.ownerId, content)
   })
