@@ -11,7 +11,9 @@ let error = ''
 
 try {
   const workspace = await loadWorkspace(supabase)
-  listings = workspace.listings.filter((listing) => listing.published && listing.status === 'approved')
+  listings = workspace.listings.filter(
+    (listing) => listing.published && listing.status === 'approved' && !listing.owner_hidden,
+  )
   const { data, error: sponsorshipError } = await supabase.from('directory_sponsorships').select('*')
   if (sponsorshipError) throw sponsorshipError
   for (const row of (data ?? []) as DirectorySponsorship[]) {

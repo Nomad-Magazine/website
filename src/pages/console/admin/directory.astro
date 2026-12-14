@@ -31,12 +31,13 @@ if (Astro.request.method === 'POST') {
         contactLastName: string
         boostPlan: string | null
         newsletterOptIn: boolean
+        ownerHidden: boolean
       }
     | undefined
   if (kind === 'listing') {
     const { data: row } = await client
       .from('directory_managed_listings')
-      .select('id,legacy_id,owner_id,draft,published,contact_first_name,contact_last_name,boost_plan,newsletter_opt_in')
+      .select('id,legacy_id,owner_id,draft,published,contact_first_name,contact_last_name,boost_plan,newsletter_opt_in,owner_hidden')
       .eq('id', listingId)
       .single()
     if (row) {
@@ -52,6 +53,7 @@ if (Astro.request.method === 'POST') {
         contactLastName: String(row.contact_last_name || ''),
         boostPlan: row.boost_plan ? String(row.boost_plan) : 'free',
         newsletterOptIn: Boolean(row.newsletter_opt_in),
+        ownerHidden: Boolean(row.owner_hidden),
       }
     }
   }
@@ -80,6 +82,7 @@ if (Astro.request.method === 'POST') {
               email: ownerData.user.email,
               boostPlan: listingReview.boostPlan,
               newsletterOptIn: listingReview.newsletterOptIn,
+              ownerHidden: listingReview.ownerHidden,
             })
             if (synced.ok && synced.legacyId) {
               listingReview.publicId = synced.legacyId

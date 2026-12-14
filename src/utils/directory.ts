@@ -1,5 +1,6 @@
 import { readPublicDirectory, directoryImageUrl } from './directory-public'
 import type { ListingPayload } from './directory-workspace'
+import { excludeHiddenDirectoryRecords } from './directory-listing-visibility'
 import { fetchReportRecords } from './smartsuite'
 import { directoryLogoUrlOverrides } from '../const/nomadDirectoryWhiteLogos'
 import { extractCountry } from './directory-routes.mjs'
@@ -7,6 +8,17 @@ import { extractCountry } from './directory-routes.mjs'
 import logoFiles from './directory-logo-files.json'
 
 const localLogos = new Set(logoFiles)
+
+/** Public ids (legacy_id or managed uuid) for owner-hidden listings. Empty on RPC failure. */
+export async function getOwnerHiddenListingIds(): Promise<Set<string>> {
+  try {
+    const rows = await readPublicDirectory<{ listing_id: string }>('directory_owner_hidden_listing_ids')
+    return new Set(rows.map((row) => String(row.listing_id || '')).filter(Boolean))
+  } catch (error) {
+    console.error('[DIRECTORY] owner-hidden ids unavailable', error)
+    return new Set()
+  }
+}
 
 export interface DirectoryEntry {
   id: string
@@ -30,12 +42,15 @@ function websiteUrl(value: string): string {
 }
 
 export async function getPublishedDirectoryRecords() {
-  const { records } = await fetchReportRecords('6857167d82358a0f5e038c3f')
+  const [{ records }, published, hiddenIds] = await Promise.all([
+    fetchReportRecords('6857167d82358a0f5e038c3f'),
+    readPublicDirectory<{ id: string; payload: ListingPayload }>('directory_public_listings'),
+    getOwnerHiddenListingIds(),
+  ])
   const merged: Array<Record<string, any>> = records.map((record) => ({
     ...record,
     image: directoryLogoUrlOverrides[record.title] || (localLogos.has(`${record.id}.webp`) ? `/images/directory-logos/${record.id}.webp` : ''),
   }))
-  const published = await readPublicDirectory<{ id: string; payload: ListingPayload }>('directory_public_listings')
   for (const { id, payload } of published) {
     const index = merged.findIndex((item) => item.id === id)
     const record = {
@@ -58,12 +73,17 @@ export async function getPublishedDirectoryRecords() {
     if (index >= 0) merged[index] = record
     else merged.unshift(record)
   }
-  return merged
+  // Homepage, directory, and category pages are SSR (prerender=false); this drops hidden rows immediately.
+  return excludeHiddenDirectoryRecords(merged, hiddenIds)
 }
 
 export async function getDirectoryEntries(includeManaged = false): Promise<DirectoryEntry[]> {
-  const records = includeManaged ? await getPublishedDirectoryRecords() : (await fetchReportRecords('6857167d82358a0f5e038c3f')).records
-  return getDirectoryEntriesFromRecords(records)
+  if (includeManaged) return getDirectoryEntriesFromRecords(await getPublishedDirectoryRecords())
+  const [{ records }, hiddenIds] = await Promise.all([
+    fetchReportRecords('6857167d82358a0f5e038c3f'),
+    getOwnerHiddenListingIds(),
+  ])
+  return getDirectoryEntriesFromRecords(excludeHiddenDirectoryRecords(records, hiddenIds))
 }
 export function getDirectoryEntriesFromRecords(records: any[]): DirectoryEntry[] {
   return records

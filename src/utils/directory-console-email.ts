@@ -92,6 +92,30 @@ Review queue: ${options.reviewQueueUrl}`
   return { subject, html, text }
 }
 
+export function buildAdminVisibilityEmail(options: {
+  title: string
+  action: 'hide' | 'show'
+  consoleUrl: string
+  ownerEmail?: string
+  note?: string
+}): ApprovalEmailContent {
+  const title = options.title.trim() || 'Untitled listing'
+  const safeTitle = escapeHtml(title)
+  const hidden = options.action === 'hide'
+  const subject = hidden
+    ? `Directory listing hidden: ${title}`
+    : `Directory listing shown again: ${title}`
+  const verb = hidden ? 'hid' : 'showed again'
+  const owner = options.ownerEmail?.trim()
+  const note = options.note?.trim() || ''
+  const html = `<p>An owner ${escapeHtml(verb)} <strong>${safeTitle}</strong> in the Nomad Directory.</p>
+${owner ? `<p>Owner: ${escapeHtml(owner)}</p>\n` : ''}${note ? `<p>${escapeHtml(note)}</p>\n` : ''}<p><a href="${escapeHtml(options.consoleUrl)}">Open the owner console</a></p>`
+  const text = `An owner ${verb} ${title} in the Nomad Directory.
+${owner ? `\nOwner: ${owner}\n` : ''}${note ? `\n${note}\n` : ''}
+Console: ${options.consoleUrl}`
+  return { subject, html, text }
+}
+
 export function emailContentSanityCheck(content: { subject: string; html: string; text: string }): void {
   const blob = `${content.subject}\n${content.html}\n${content.text}`
   if (/great news/i.test(blob)) throw new Error('Email copy must not include "Great news"')

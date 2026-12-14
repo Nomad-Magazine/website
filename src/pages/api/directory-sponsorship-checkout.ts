@@ -40,11 +40,13 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const { data: listing, error: listingError } = await supabase
     .from('directory_managed_listings')
-    .select('id, owner_id, published, status')
+    .select('id, owner_id, published, status, owner_hidden')
     .eq('id', listingId)
     .maybeSingle()
   if (listingError || !listing || listing.owner_id !== user.id) return json({ error: 'Listing unavailable.' }, 403)
-  if (!listing.published || listing.status !== 'approved') return json({ error: 'Only published listings can be sponsored.' }, 400)
+  if (!listing.published || listing.status !== 'approved' || listing.owner_hidden) {
+    return json({ error: 'Only published listings can be sponsored.' }, 400)
+  }
 
   const { data: existingSponsorship } = await supabase
     .from('directory_sponsorships')
