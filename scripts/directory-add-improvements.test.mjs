@@ -68,8 +68,8 @@ describe('boost plan persistence helpers', () => {
 
   test('admin email note always includes the chosen plan', () => {
     expect(addListingBoostNote('free')).toContain('Free listing')
-    expect(addListingBoostNote('monthly')).toContain('Boost monthly')
-    expect(addListingBoostNote('yearly')).toContain('Boost yearly')
+    expect(addListingBoostNote('monthly')).toContain('Monthly Spotlight')
+    expect(addListingBoostNote('yearly')).toContain('Annual Spotlight')
     expect(addListingBoostNote('monthly')).toContain('payment pending')
     expect(addListingBoostNote('monthly', 'paid')).toMatch(/\bpaid\b/)
   })
@@ -135,7 +135,7 @@ describe('SmartSuite payload mapping', () => {
     expect(fields.specialOffer).toBe('10% off')
     expect(fields.contactName).toBe('Ada Lovelace')
     expect(fields.email).toBe('ada@example.test')
-    expect(fields.notes).toContain('Boost yearly')
+    expect(fields.notes).toContain('Annual Spotlight')
     expect(fields.notes).toContain('Newsletter opt-in: yes')
   })
 

@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { sendDirectoryLogin } from '~/utils/directory-auth'
 import { notifyAdminBoostWaitlist, notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
+import { upsertBoostWaitlistEntry } from '~/utils/directory-boost-waitlist-store'
 import { createListing, DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { textField, uploadListingLogo, workspaceError } from '~/utils/directory-workspace'
 import {
@@ -250,10 +251,21 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         soldOut = false
       }
       const waitlistOptIn = textField(form, 'boost_waitlist_opt_in') === 'true'
-      if (values.boost === 'free' && waitlistOptIn && (waitlistPlan || soldOut)) {
+      if (values.boost === 'free' && waitlistOptIn && (waitlistPlan || soldOut) && listingId) {
         const preferred = waitlistPlan || 'yearly'
         const waitlistLine = addListingBoostWaitlistNote(preferred)
         adminNote = `${adminNote} ${waitlistLine}`
+        try {
+          await upsertBoostWaitlistEntry({
+            listingId,
+            ownerId: user.id,
+            preferredPlan: preferred,
+          })
+        } catch (err) {
+          console.error('[directory-waitlist] upsert on submit failed', {
+            message: err instanceof Error ? err.message : 'unknown',
+          })
+        }
         if (user.email) {
           await notifyAdminBoostWaitlist({
             title: payload.title,

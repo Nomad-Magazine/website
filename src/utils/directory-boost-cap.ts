@@ -8,6 +8,10 @@ export type CapRankRow = {
   stripe_subscription_id: string
   /** Stripe Subscription.created (unix seconds). Falls back to DB created_at when missing. */
   subscription_created: number
+  /** Owner id for over-cap emails when canceling excess rows (optional in pure rank tests). */
+  user_id?: string
+  /** Listing title for over-cap emails (optional). */
+  title?: string
 }
 
 /**
