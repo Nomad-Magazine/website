@@ -5,6 +5,7 @@ import {
   buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
   buildOwnerChangesRequestedEmail,
+  buildOwnerListingRejectedEmail,
   type ApprovalEmailContent,
 } from './directory-console-email'
 import {
@@ -167,6 +168,25 @@ export function notifyOwnerListingChangesRequested(options: {
       title: options.title,
       feedback: options.feedback,
       isLive: options.isLive,
+      consoleUrl: `${base}/console/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
+  })
+}
+
+export function notifyOwnerListingRejected(options: {
+  ownerId: string
+  title: string
+  feedback: string
+  boostRefunded?: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildOwnerListingRejectedEmail({
+      title: options.title,
+      feedback: options.feedback,
+      boostRefunded: options.boostRefunded,
       consoleUrl: `${base}/console/`,
     })
     return deliverOwnerEmail(options.ownerId, content)

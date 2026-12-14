@@ -57,12 +57,12 @@ export function listingEligibleForBoostCheckout(
   return { ok: true }
 }
 
-/** Soft sold-out: 4 visible Sponsored slots are filled; extras still rotate into the pool after approval. */
+/** Hard sold-out for sales: 4 paid slots already taken (incl. pending-approval). */
 export function sponsoredSpotsSoldOut(activeCount: number, maxSpots = 4): boolean {
   return activeCount >= maxSpots
 }
 
-/** True when a paid Boost should be refunded on reject of a brand-new listing. */
+/** True when an explicit admin Reject should cancel+refund a brand-new listing's paid Boost. */
 export function shouldRefundBoostOnReject(
   hadPublished: boolean,
   sponsorship: Pick<DirectorySponsorship, 'status' | 'current_period_end'> | null | undefined,
@@ -70,6 +70,23 @@ export function shouldRefundBoostOnReject(
   if (hadPublished) return false
   if (!sponsorship) return false
   return isSponsorshipActive(sponsorship) || sponsorship.status === 'incomplete' || sponsorship.status === 'past_due'
+}
+
+export type BoostAdminBadge = 'paid' | 'unpaid' | 'refunded' | null
+
+export function boostAdminBadge(
+  boostPlan: string | null | undefined,
+  sponsorship: Pick<DirectorySponsorship, 'status' | 'current_period_end'> | null | undefined,
+): BoostAdminBadge {
+  const plan = (boostPlan || 'free').toLowerCase()
+  if (plan !== 'monthly' && plan !== 'yearly') return null
+  if (!sponsorship) return 'unpaid'
+  if (sponsorship.status === 'canceled') return 'refunded'
+  if (isSponsorshipActive(sponsorship) || sponsorship.status === 'incomplete' || sponsorship.status === 'past_due') {
+    return 'paid'
+  }
+  if (sponsorship.status === 'unpaid') return 'unpaid'
+  return 'unpaid'
 }
 
 export function isSponsorshipActive(row: Pick<DirectorySponsorship, 'status' | 'current_period_end'>, nowMs = Date.now()): boolean {

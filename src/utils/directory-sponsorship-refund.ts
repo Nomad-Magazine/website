@@ -3,31 +3,42 @@ import type { DirectorySponsorship } from './directory-sponsorship'
 import { serviceClient } from './directory-vote-cast'
 
 export type RefundCancelResult =
-  | { ok: true; refunded: boolean; canceled: boolean; subscriptionId: string }
-  | { ok: false; error: string; subscriptionId?: string }
+  | { ok: true; refunded: boolean; canceled: boolean; subscriptionId: string; refundError?: string }
+  | { ok: false; error: string; subscriptionId?: string; canceled?: boolean }
 
 type InvoiceLike = {
   payment_intent?: string | { id?: string } | null
   charge?: string | { id?: string } | null
+  status?: string | null
+  amount_paid?: number | null
 }
 
-function paymentIntentIdFromInvoice(invoice: InvoiceLike): string | null {
-  if (typeof invoice.payment_intent === 'string') return invoice.payment_intent
+export type RefundTarget = { kind: 'payment_intent'; id: string } | { kind: 'charge'; id: string }
+
+/** Pure helper: only refund when there is a paid invoice/charge to reverse. */
+export function resolveRefundTarget(invoice: InvoiceLike | null | undefined): RefundTarget | null {
+  if (!invoice) return null
+  const paid =
+    invoice.status === 'paid' || (typeof invoice.amount_paid === 'number' && invoice.amount_paid > 0)
+  if (!paid) return null
+  if (typeof invoice.payment_intent === 'string' && invoice.payment_intent) {
+    return { kind: 'payment_intent', id: invoice.payment_intent }
+  }
   if (invoice.payment_intent && typeof invoice.payment_intent === 'object' && invoice.payment_intent.id) {
-    return invoice.payment_intent.id
+    return { kind: 'payment_intent', id: invoice.payment_intent.id }
+  }
+  if (typeof invoice.charge === 'string' && invoice.charge) {
+    return { kind: 'charge', id: invoice.charge }
+  }
+  if (invoice.charge && typeof invoice.charge === 'object' && invoice.charge.id) {
+    return { kind: 'charge', id: invoice.charge.id }
   }
   return null
 }
 
-function chargeIdFromInvoice(invoice: InvoiceLike): string | null {
-  if (typeof invoice.charge === 'string') return invoice.charge
-  if (invoice.charge && typeof invoice.charge === 'object' && invoice.charge.id) return invoice.charge.id
-  return null
-}
-
 /**
- * Cancel a directory Boost subscription and refund the latest paid invoice when possible.
- * Used when an admin rejects a new (not-yet-live) listing that already paid for Boost.
+ * Cancel first, then refund only if a paid invoice/charge exists.
+ * A refund failure never undoes a successful cancel.
  */
 export async function refundAndCancelDirectorySponsorship(
   stripe: Stripe,
@@ -36,32 +47,50 @@ export async function refundAndCancelDirectorySponsorship(
   const subscriptionId = sponsorship.stripe_subscription_id
   if (!subscriptionId) return { ok: false, error: 'Missing Stripe subscription id.' }
 
+  let canceled = false
+  let refunded = false
+  let refundError: string | undefined
+  let latestInvoice: InvoiceLike | null = null
+
   try {
     const subscription = await stripe.subscriptions.retrieve(subscriptionId, {
       expand: ['latest_invoice.payment_intent'],
     })
-
-    let refunded = false
     const latest = subscription.latest_invoice
     if (latest && typeof latest !== 'string') {
-      const invoice = latest as unknown as InvoiceLike
-      const paymentIntent = paymentIntentIdFromInvoice(invoice)
-      const chargeId = chargeIdFromInvoice(invoice)
-      if (paymentIntent) {
-        await stripe.refunds.create({ payment_intent: paymentIntent })
-        refunded = true
-      } else if (chargeId) {
-        await stripe.refunds.create({ charge: chargeId })
-        refunded = true
-      }
+      latestInvoice = latest as unknown as InvoiceLike
     }
 
-    let canceled = false
     if (subscription.status !== 'canceled') {
       await stripe.subscriptions.cancel(subscriptionId)
       canceled = true
+    } else {
+      canceled = true
     }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Stripe cancel failed.',
+      subscriptionId,
+      canceled: false,
+    }
+  }
 
+  const target = resolveRefundTarget(latestInvoice)
+  if (target) {
+    try {
+      if (target.kind === 'payment_intent') {
+        await stripe.refunds.create({ payment_intent: target.id })
+      } else {
+        await stripe.refunds.create({ charge: target.id })
+      }
+      refunded = true
+    } catch (error) {
+      refundError = error instanceof Error ? error.message : 'Stripe refund failed.'
+    }
+  }
+
+  try {
     await serviceClient()
       .from('directory_sponsorships')
       .update({
@@ -70,13 +99,9 @@ export async function refundAndCancelDirectorySponsorship(
       })
       .eq('listing_id', sponsorship.listing_id)
       .eq('stripe_subscription_id', subscriptionId)
-
-    return { ok: true, refunded, canceled, subscriptionId }
-  } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : 'Stripe refund/cancel failed.',
-      subscriptionId,
-    }
+  } catch {
+    /* DB update is best-effort; Stripe cancel already happened. */
   }
+
+  return { ok: true, refunded, canceled, subscriptionId, refundError }
 }

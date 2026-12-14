@@ -64,9 +64,8 @@ export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, A
 
 /** Benefit bullets for the Boost upsell step (shared with the page for a single source of copy). */
 export const ADD_LISTING_BOOST_BENEFITS = [
-  'Top spot in the directory Spotlight row (clearly labelled SPONSORED)',
+  'One of 4 Sponsored cards at the top of the directory and on the homepage (labelled SPONSORED)',
   'Also shown on matching category and country pages',
-  'More clicks through to your website from nomads browsing the directory',
 ] as const
 
 /** Honest scarcity line — matches SPOTLIGHT_MAX_SPONSORED in directory-spotlight. */
@@ -76,7 +75,7 @@ export const ADD_LISTING_BOOST_PAY_COPY =
   "You'll pay securely with Stripe after confirming your email. Your Boost starts the moment your listing is approved — if it isn't approved, you get a full refund."
 
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
-  'All 4 Sponsored spots are currently filled. You can still Boost — after approval your listing joins the Sponsored pool and appears when a spot opens (sponsors rotate).'
+  "All 4 Sponsored spots are taken right now. Submit for free and we'll email you when one opens."
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -165,17 +164,8 @@ export function addListingBoostNote(
   boost: AddListingBoost,
   payment: AddListingBoostPaymentState = 'unpaid',
 ): string {
-  if (boost === 'free') return 'Boost plan chosen: Free listing.'
+  if (boost === 'free') return 'Boost: Free listing.'
   const plan = ADD_LISTING_BOOST_PLANS[boost]
-  const base = 'Boost plan chosen: ' + plan.label + ' (' + plan.price + ').'
-  if (payment === 'paid') {
-    return (
-      base +
-      ' PAID via Stripe. Boost goes live only when this listing is approved. If you reject it, refund and cancel the subscription.'
-    )
-  }
-  return (
-    base +
-    ' Payment via Stripe Checkout after email verification (may still be unpaid if they abandoned checkout). Boost goes live only on approval; reject must refund if paid.'
-  )
+  const status = payment === 'paid' ? 'paid' : 'payment pending'
+  return `${plan.label}, ${status} (${plan.price}). Boost goes live only on approval.`
 }

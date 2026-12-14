@@ -72,6 +72,40 @@ Edit and resubmit: ${options.consoleUrl}
   return { subject, html, text }
 }
 
+export type RejectedEmailContent = { subject: string; html: string; text: string }
+
+/** Explicit admin Reject (not Request changes). Mentions Boost refund when it happened. */
+export function buildOwnerListingRejectedEmail(options: {
+  title: string
+  feedback: string
+  consoleUrl: string
+  boostRefunded?: boolean
+}): RejectedEmailContent {
+  const title = options.title.trim() || 'Your listing'
+  const subject = `${title} was not approved for the Nomad Directory`
+  const feedback = options.feedback.trim() || 'Please review the notes in the console if you want to submit again later.'
+  const refundHtml = options.boostRefunded
+    ? '<p>Your Boost payment was fully refunded. The Sponsored subscription has been canceled.</p>\n'
+    : ''
+  const refundText = options.boostRefunded
+    ? '\nYour Boost payment was fully refunded. The Sponsored subscription has been canceled.\n'
+    : ''
+  const html = `<p>We reviewed ${escapeHtml(title)} and cannot approve this submission.</p>
+<p><strong>Reviewer notes</strong></p>
+<p>${escapeHtml(feedback).replace(/\n/g, '<br />')}</p>
+${refundHtml}<p>Console: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
+<p>— Valeria</p>`
+  const text = `We reviewed ${title} and cannot approve this submission.
+
+Reviewer notes:
+${feedback}
+${refundText}
+Console: ${options.consoleUrl}
+
+— Valeria`
+  return { subject, html, text }
+}
+
 export function buildAdminSubmissionEmail(options: {
   title: string
   submissionType: 'New listing' | 'Listing edit'
