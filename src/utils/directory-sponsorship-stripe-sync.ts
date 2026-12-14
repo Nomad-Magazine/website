@@ -17,7 +17,22 @@ import {
   type CapEnforceStore,
 } from './directory-boost-cap-enforce'
 import type { StripeCancelRefundClient } from './directory-sponsorship-refund-core'
-import { notifyAdminBoostOverCapRefund, notifyOwnerBoostOverCapRefund } from './directory-console-notify'
+import {
+  notifyAdminBoostOverCapRefund,
+  notifyOwnerBoostOverCapRefund,
+  notifyOwnerBoostWaitlistSpotOpen,
+} from './directory-console-notify'
+import {
+  resolveSponsorshipSyncStatus,
+  shouldBlockActiveOverwrite,
+  shouldSkipSponsorshipUpsert,
+} from './directory-sponsorship-sync-guard'
+import {
+  shouldNotifyBoostWaitlistOnSpotOpen,
+  waitlistEntriesPendingNotify,
+} from './directory-boost-waitlist'
+import { SPOTLIGHT_MAX_SPONSORED } from './directory-spotlight'
+import { countsTowardSponsoredSalesCap } from './directory-boost-checkout'
 
 function priceIds() {
   return { monthly: getSecret('STRIPE_PRICE_MONTHLY'), yearly: getSecret('STRIPE_PRICE_YEARLY') }
@@ -82,6 +97,60 @@ async function notifyBoostTransition(options: {
   }
 }
 
+async function countActiveSponsorships(): Promise<number> {
+  const { count, error } = await serviceClient()
+    .from('directory_sponsorships')
+    .select('listing_id', { count: 'exact', head: true })
+    .in('status', ['active', 'trialing'])
+  if (error) throw error
+  return count ?? 0
+}
+
+/** When a sponsorship ends and active count drops below the cap, email waitlisted owners once. */
+export async function notifyWaitlistIfSpotOpened(options?: { origin?: string }): Promise<number> {
+  try {
+    const activeCount = await countActiveSponsorships()
+    if (!shouldNotifyBoostWaitlistOnSpotOpen(activeCount, SPOTLIGHT_MAX_SPONSORED)) return 0
+
+    const { data, error } = await serviceClient()
+      .from('directory_boost_waitlist')
+      .select('id, listing_id, owner_id, preferred_plan, notified_at')
+      .is('notified_at', null)
+      .order('created_at', { ascending: true })
+    if (error) throw error
+
+    const pending = waitlistEntriesPendingNotify(data ?? [])
+    let sent = 0
+    for (const entry of pending) {
+      const { title } = await listingNotifyContext(entry.listing_id)
+      const plan = entry.preferred_plan === 'monthly' ? 'monthly' : 'yearly'
+      const ok = await notifyOwnerBoostWaitlistSpotOpen({
+        ownerId: String(entry.owner_id),
+        title,
+        preferredPlan: plan,
+        origin: options?.origin,
+      })
+      if (!ok) continue
+      const { error: markError } = await serviceClient()
+        .from('directory_boost_waitlist')
+        .update({ notified_at: new Date().toISOString() })
+        .eq('id', entry.id)
+        .is('notified_at', null)
+      if (markError) {
+        console.error('[directory-waitlist] mark notified failed', { message: markError.message })
+        continue
+      }
+      sent += 1
+    }
+    return sent
+  } catch (err) {
+    console.error('[directory-waitlist] spot-open notify failed', {
+      message: err instanceof Error ? err.message : 'unknown',
+    })
+    return 0
+  }
+}
+
 function createdUnixFromIso(value: string | null | undefined): number {
   const ms = value ? Date.parse(value) : NaN
   if (Number.isNaN(ms)) return 0
@@ -102,7 +171,7 @@ export function createDefaultCapEnforceStore(stripe: CapStripeClient): CapEnforc
     async loadCapRows() {
       const { data, error } = await serviceClient()
         .from('directory_sponsorships')
-        .select('listing_id, stripe_subscription_id, created_at, status')
+        .select('listing_id, user_id, stripe_subscription_id, created_at, status')
         .in('status', ['active', 'trialing'])
       if (error) throw error
       const rows: CapRankRow[] = []
@@ -116,10 +185,24 @@ export function createDefaultCapEnforceStore(stripe: CapStripeClient): CapEnforc
         } catch {
           /* Keep DB created_at fallback. */
         }
+        let title: string | undefined
+        try {
+          const { data: listing } = await serviceClient()
+            .from('directory_managed_listings')
+            .select('draft')
+            .eq('id', String(row.listing_id))
+            .maybeSingle()
+          const draft = listing?.draft as { title?: string } | null
+          title = String(draft?.title || '').trim() || undefined
+        } catch {
+          /* optional */
+        }
         rows.push({
           listing_id: String(row.listing_id),
           stripe_subscription_id: subscriptionId,
           subscription_created: created,
+          user_id: row.user_id ? String(row.user_id) : undefined,
+          title,
         })
       }
       return rows
@@ -193,10 +276,6 @@ async function listingTitle(listingId: string): Promise<string> {
   }
 }
 
-function countsTowardCap(status: string): boolean {
-  return status === 'active' || status === 'trialing'
-}
-
 export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: Stripe.Checkout.Session): Promise<boolean> {
   if (session.mode !== 'subscription' || !isDirectorySponsorshipMetadata(session.metadata)) return false
   const listingId = session.metadata?.listing_id
@@ -210,24 +289,33 @@ export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: 
   const plan = planFromSubscription(subscription, monthly, yearly) ?? (session.metadata?.plan === 'yearly' ? 'yearly' : 'monthly')
   const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
   const lookup = await previousSponsorship(listingId)
-  if (lookup.ok && isOverCapCanceledStatus(lookup.status) && countsTowardCap(subscription.status)) {
-    await enforceSponsoredSalesCapAfterUpsert(stripe, {
-      listingId,
-      userId,
-      subscriptionId,
-      title: await listingTitle(listingId),
-    })
+  if (lookup.ok && shouldSkipSponsorshipUpsert(lookup.status)) {
+    if (countsTowardSponsoredSalesCap(subscription.status)) {
+      await enforceSponsoredSalesCapAfterUpsert(stripe, {
+        listingId,
+        userId,
+        subscriptionId,
+        title: await listingTitle(listingId),
+      })
+    }
+    return true
+  }
+  if (
+    lookup.ok &&
+    shouldBlockActiveOverwrite({ dbStatus: lookup.status, liveStatus: subscription.status })
+  ) {
     return true
   }
   await upsertDirectorySponsorship({ listingId, userId, customerId, subscription, plan })
-  if (countsTowardCap(subscription.status)) {
+  if (countsTowardSponsoredSalesCap(subscription.status)) {
     const title = await listingTitle(listingId)
     await enforceSponsoredSalesCapAfterUpsert(stripe, { listingId, userId, subscriptionId, title })
   }
   const postLookup = await previousSponsorship(listingId)
-  const nextStatus = isOverCapCanceledStatus(postLookup.ok ? postLookup.status : null)
-    ? OVER_CAP_CANCELED_STATUS
-    : subscription.status
+  const nextStatus = resolveSponsorshipSyncStatus({
+    dbStatus: postLookup.ok ? postLookup.status : null,
+    liveStatus: subscription.status,
+  })
   await notifyBoostTransition({
     listingId,
     userId,
@@ -252,35 +340,56 @@ export async function syncDirectorySponsorshipSubscription(
   if (!listingId || !userId) {
     throw new Error('Directory sponsorship subscription missing required metadata')
   }
+
+  // Stripe Subscription retrieve is the source of truth — do not trust the event payload alone.
+  let live: Stripe.Subscription = subscription
+  if (stripe) {
+    live = await stripe.subscriptions.retrieve(subscription.id)
+  }
+
   const { monthly, yearly } = priceIds()
-  const plan = planFromSubscription(subscription, monthly, yearly) ?? 'monthly'
-  const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
+  const plan = planFromSubscription(live, monthly, yearly) ?? 'monthly'
+  const customerId = typeof live.customer === 'string' ? live.customer : live.customer.id
   const lookup = await previousSponsorship(listingId)
-  if (lookup.ok && isOverCapCanceledStatus(lookup.status) && countsTowardCap(subscription.status)) {
-    if (stripe) {
+
+  if (lookup.ok && shouldSkipSponsorshipUpsert(lookup.status)) {
+    // Preserve canceled_over_cap; retry cancel if Stripe still shows a billable status. Never resend email.
+    if (stripe && countsTowardSponsoredSalesCap(live.status)) {
       await enforceSponsoredSalesCapAfterUpsert(stripe, {
         listingId,
         userId,
-        subscriptionId: subscription.id,
+        subscriptionId: live.id,
         title: await listingTitle(listingId),
       })
     }
     return true
   }
-  await upsertDirectorySponsorship({ listingId, userId, customerId, subscription, plan })
-  if (stripe && countsTowardCap(subscription.status)) {
+
+  if (
+    lookup.ok &&
+    shouldBlockActiveOverwrite({ dbStatus: lookup.status, liveStatus: live.status })
+  ) {
+    return true
+  }
+
+  const previousWasCapActive =
+    Boolean(lookup.ok && lookup.previous && countsTowardSponsoredSalesCap(lookup.previous.status))
+
+  await upsertDirectorySponsorship({ listingId, userId, customerId, subscription: live, plan })
+  if (stripe && countsTowardSponsoredSalesCap(live.status)) {
     const title = await listingTitle(listingId)
     await enforceSponsoredSalesCapAfterUpsert(stripe, {
       listingId,
       userId,
-      subscriptionId: subscription.id,
+      subscriptionId: live.id,
       title,
     })
   }
   const postLookup = await previousSponsorship(listingId)
-  const nextStatus = isOverCapCanceledStatus(postLookup.ok ? postLookup.status : null)
-    ? OVER_CAP_CANCELED_STATUS
-    : subscription.status
+  const nextStatus = resolveSponsorshipSyncStatus({
+    dbStatus: postLookup.ok ? postLookup.status : null,
+    liveStatus: live.status,
+  })
   await notifyBoostTransition({
     listingId,
     userId,
@@ -289,8 +398,18 @@ export async function syncDirectorySponsorshipSubscription(
     next: {
       status: nextStatus,
       plan,
-      cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
+      cancel_at_period_end: Boolean(live.cancel_at_period_end),
     },
   })
+
+  // Spot freed for waitlist when a previously active sale ends (not over-cap cancel).
+  if (
+    previousWasCapActive &&
+    !countsTowardSponsoredSalesCap(nextStatus) &&
+    !isOverCapCanceledStatus(nextStatus)
+  ) {
+    await notifyWaitlistIfSpotOpened()
+  }
+
   return true
 }

@@ -7,10 +7,12 @@ import {
   buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
   buildOwnerBoostOverCapRefundEmail,
+  buildOwnerBoostWaitlistSpotOpenEmail,
   buildOwnerChangesRequestedEmail,
   buildOwnerListingRejectedEmail,
   type ApprovalEmailContent,
 } from './directory-console-email'
+import { ADD_LISTING_BOOST_PLANS } from './directory-add-listing'
 import {
   applyDirectoryEmailSubject,
   isDirectoryEmailLive,
@@ -318,5 +320,23 @@ export function notifyAdminBoostWaitlist(options: {
       reviewQueueUrl: `${base}/console/admin/directory/`,
     })
     return deliverAdminEmail(content, options.origin)
+  })
+}
+
+export function notifyOwnerBoostWaitlistSpotOpen(options: {
+  ownerId: string
+  title: string
+  preferredPlan: 'monthly' | 'yearly'
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const plan = ADD_LISTING_BOOST_PLANS[options.preferredPlan]
+    const content = buildOwnerBoostWaitlistSpotOpenEmail({
+      title: options.title,
+      preferredPlan: `${plan.label} (${plan.price})`,
+      boostUrl: `${base}/console/boost/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
   })
 }

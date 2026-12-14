@@ -6,10 +6,12 @@ import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import {
   ADD_LISTING_BOOST_BENEFITS,
+  ADD_LISTING_BOOST_HEADING,
   ADD_LISTING_BOOST_PAY_COPY,
   ADD_LISTING_BOOST_PLANS,
   ADD_LISTING_BOOST_SCARCITY,
   ADD_LISTING_BOOST_SOLD_OUT_COPY,
+  ADD_LISTING_BOOST_SUBLINE,
   ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
   ADD_LISTING_STEPS,
 } from '~/utils/directory-add-listing'
@@ -176,12 +178,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
           <section data-step="boost" class="space-y-4" hidden>
             <div>
-              <h2 class="text-xl md:text-2xl font-bold text-gray-900">Boost your listing to a Sponsored spot</h2>
-              <p class="text-sm font-semibold text-amber-800 mt-1">{ADD_LISTING_BOOST_SCARCITY}</p>
+              <h2 class="text-xl md:text-2xl font-bold text-gray-900">{ADD_LISTING_BOOST_HEADING}</h2>
+              <p class="text-sm font-semibold text-amber-800 mt-1">{ADD_LISTING_BOOST_SUBLINE}</p>
+              <p class="sr-only">{ADD_LISTING_BOOST_SCARCITY}</p>
             </div>
 
             <div id="boost-sold-out" class="hidden rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950" role="status">
-              <p class="font-semibold">Sponsored spots are full</p>
+              <p class="font-semibold">Featured spots are full</p>
               <p class="text-orange-900/80 mt-0.5">{ADD_LISTING_BOOST_SOLD_OUT_COPY}</p>
               <label class="mt-3 flex items-start gap-2 cursor-pointer">
                 <input type="checkbox" id="boost-waitlist-opt-in" class="mt-1" />
@@ -200,13 +203,27 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
                 <p class="text-xs text-gray-600">{ADD_LISTING_BOOST_PAY_COPY}</p>
 
                 <label class="boost-option relative flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                  <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4 mt-1" checked />
+                  <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4 mt-1" checked />
+                  <span class="flex-1 min-w-0">
+                    <span class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
+                      {monthlyPlan.recommended && (
+                        <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
+                      )}
+                    </span>
+                    <span class="block text-xs text-gray-600 mt-0.5">{monthlyPlan.blurb}</span>
+                  </span>
+                  <span class="text-right shrink-0">
+                    <span class="block text-lg font-bold text-gray-900 tabular-nums">{monthlyPlan.priceMain}</span>
+                    <span class="block text-xs text-gray-600">{monthlyPlan.period}</span>
+                  </span>
+                </label>
+
+                <label class="boost-option flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
+                  <input type="radio" name="boost" value="yearly" class="accent-yellow-500 w-4 h-4 mt-1" />
                   <span class="flex-1 min-w-0">
                     <span class="flex flex-wrap items-center gap-2">
                       <span class="font-semibold text-gray-900">{yearlyPlan.label}</span>
-                      {yearlyPlan.recommended && (
-                        <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
-                      )}
                       {yearlyPlan.savingsBadge && (
                         <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{yearlyPlan.savingsBadge}</span>
                       )}
@@ -219,21 +236,14 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
                     <span class="block text-xs text-gray-600">{yearlyPlan.period}</span>
                   </span>
                 </label>
-
-                <label class="boost-option flex items-start gap-3 rounded-xl border-2 border-gray-200 bg-white px-3.5 py-3 cursor-pointer has-[:checked]:border-yellow-400 has-[:checked]:bg-yellow-50 has-[:checked]:ring-2 has-[:checked]:ring-yellow-400/20">
-                  <input type="radio" name="boost" value="monthly" class="accent-yellow-500 w-4 h-4 mt-1" />
-                  <span class="flex-1 min-w-0">
-                    <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
-                    <span class="block text-xs text-gray-600 mt-0.5">{monthlyPlan.blurb}</span>
-                  </span>
-                  <span class="text-right shrink-0">
-                    <span class="block text-lg font-bold text-gray-900 tabular-nums">{monthlyPlan.priceMain}</span>
-                    <span class="block text-xs text-gray-600">{monthlyPlan.period}</span>
-                  </span>
-                </label>
                 <input type="radio" name="boost" value="free" class="sr-only" tabindex="-1" aria-hidden="true" />
               </fieldset>
               <button type="button" id="skip-boost" class="text-sm text-gray-600 underline hover:text-gray-900">Continue with a free listing instead</button>
+            </div>
+            <!-- Mobile: CTA sits under plans (or sold-out banner) so preview/placement don't push it ~2 screens down. -->
+            <div id="boost-inline-cta" class="flex items-center gap-3 pt-1 sm:hidden">
+              <button type="button" id="boost-mobile-back" class={secondaryButton}>Back</button>
+              <button type="submit" id="boost-mobile-next" class={`${primaryButton} flex-1`}>Continue to secure payment</button>
             </div>
 
             <div id="boost-preview-block">
@@ -371,10 +381,18 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           <span class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-400 text-black" aria-hidden="true"><MaterialSymbolsCheck width="24" height="24" /></span>
           <h2 id="done-heading" class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
-          <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Sponsored spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
-          <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Sponsored spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
+          <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Featured spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
+          <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Featured spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
           <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review as a free listing.</p>
-          <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Sponsored spot opens.</p>
+          <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Featured spot opens.</p>
+          <div id="done-boost-waitlist-offer" class="hidden space-y-2 rounded-xl border border-orange-200 bg-white/70 px-4 py-3 text-sm text-orange-950">
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" id="done-waitlist-opt-in" class="mt-1" />
+              <span>{ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL}</span>
+            </label>
+            <button type="button" id="done-waitlist-join" class={secondaryButton}>Notify me when a spot opens</button>
+            <p id="done-waitlist-join-status" class="hidden text-sm text-green-800" role="status"></p>
+          </div>
           <div id="done-actions" class="flex flex-col sm:flex-row sm:flex-nowrap sm:items-center gap-3 pt-2">
             <button type="button" id="done-complete-payment" hidden class={primaryButton}>Complete payment</button>
             <a href="/console/" class={secondaryButton} id="done-console-link">Go to my listings</a>
@@ -405,6 +423,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     type AddListingStepId,
     type AddListingValues,
   } from '~/utils/directory-add-listing'
+  import {
+    boostPlanAfterSoldOutClears,
+    shouldRecordBoostWaitlistOnCheckoutSoldOut,
+  } from '~/utils/directory-boost-waitlist'
   type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
   const STORAGE_KEY = 'nomad-directory-add-v1'
   const root = document.getElementById('add-listing') as HTMLElement
@@ -609,17 +631,36 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     renderLogo()
   }
 
+  function boostContinueLabel() {
+    return state.values.boost === 'monthly' || state.values.boost === 'yearly'
+      ? 'Continue to secure payment'
+      : 'Continue'
+  }
+
   function updateNextLabel() {
     const step = ADD_LISTING_STEPS[state.step].id
-    if (step === 'boost') nextButton.textContent = state.values.boost === 'free' ? 'Continue with free listing' : 'Continue'
-    else if (step === 'verify') nextButton.textContent = signedInEmail ? 'Submit for review' : 'Send verification link'
+    if (step === 'boost') {
+      const label = boostContinueLabel()
+      nextButton.textContent = label
+      const mobileNext = byId<HTMLButtonElement>('boost-mobile-next')
+      if (mobileNext) mobileNext.textContent = label
+    } else if (step === 'verify') nextButton.textContent = signedInEmail ? 'Submit for review' : 'Send verification link'
     else nextButton.textContent = 'Next'
+  }
+
+  function updateBoostMobileCta() {
+    const onBoost = ADD_LISTING_STEPS[state.step].id === 'boost'
+    const nav = byId('wizard-nav')
+    // On small screens the Boost CTA lives under the plan cards; hide the bottom nav there.
+    nav.classList.toggle('max-sm:hidden', onBoost)
   }
 
   function showView(view: 'wizard' | 'check-email' | 'submitting' | 'done' | 'missing') {
     form.classList.toggle('hidden', view !== 'wizard')
     byId('wizard-progress').classList.toggle('hidden', view !== 'wizard' && view !== 'check-email')
     for (const id of ['check-email', 'submitting', 'done', 'missing']) byId(`state-${id}`).classList.toggle('hidden', view !== id)
+    if (view === 'wizard') updateBoostMobileCta()
+    else byId('wizard-nav').classList.remove('max-sm:hidden')
   }
 
   function renderStep(focus = false) {
@@ -650,6 +691,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         : "Last step. We'll email you a link. Click it to confirm it's you and send your listing for review."
     }
     updateNextLabel()
+    updateBoostMobileCta()
     if (focus) {
       const heading = form.querySelector<HTMLElement>(`[data-step="${current.id}"] h2`)
       heading?.setAttribute('tabindex', '-1')
@@ -725,7 +767,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     window.location.href = data.url
   }
 
-  let waitlistPreferredPlan: 'monthly' | 'yearly' = 'yearly'
+  let waitlistPreferredPlan: 'monthly' | 'yearly' = 'monthly'
 
   async function recordBoostWaitlist(listingId: string, plan: 'monthly' | 'yearly') {
     try {
@@ -761,6 +803,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       } else {
         const optIn = byId<HTMLInputElement>('boost-waitlist-opt-in')
         if (optIn) optIn.checked = false
+        const restored = boostPlanAfterSoldOutClears(state.values.boost)
+        if (restored !== state.values.boost) {
+          state.values.boost = restored
+          const monthly = form.querySelector<HTMLInputElement>('input[name="boost"][value="monthly"]')
+          if (monthly) monthly.checked = true
+          save()
+        }
       }
     } catch {
       banner.classList.add('hidden')
@@ -781,6 +830,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     byId('done-boost-canceled').classList.add('hidden')
     byId('done-boost-sold-out').classList.add('hidden')
     byId('done-boost-waitlist-confirmed').classList.add('hidden')
+    const waitlistOffer = byId('done-boost-waitlist-offer')
+    waitlistOffer.classList.add('hidden')
     const payBtn = byId<HTMLButtonElement>('done-complete-payment')
     const consoleLink = byId<HTMLAnchorElement>('done-console-link')
     const directoryLink = byId<HTMLAnchorElement>('done-directory-link')
@@ -797,9 +848,31 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       byId('done-boost-plan-paid').textContent = `${ADD_LISTING_BOOST_PLANS[options.plan].label} (${ADD_LISTING_BOOST_PLANS[options.plan].price})`
       byId('done-boost-paid').classList.remove('hidden')
     } else if (options.mode === 'sold_out') {
-      byId('done-heading').textContent = 'Submitted — Sponsored spots are full'
+      byId('done-heading').textContent = 'Submitted — Featured spots are full'
       byId('done-boost-sold-out').classList.remove('hidden')
-      if (options.waitlistConfirmed) byId('done-boost-waitlist-confirmed').classList.remove('hidden')
+      if (options.waitlistConfirmed) {
+        byId('done-boost-waitlist-confirmed').classList.remove('hidden')
+      } else if (options.listingId && options.plan) {
+        waitlistOffer.classList.remove('hidden')
+        const optIn = byId<HTMLInputElement>('done-waitlist-opt-in')
+        const joinBtn = byId<HTMLButtonElement>('done-waitlist-join')
+        const status = byId('done-waitlist-join-status')
+        optIn.checked = false
+        status.classList.add('hidden')
+        status.textContent = ''
+        joinBtn.disabled = false
+        joinBtn.onclick = async () => {
+          if (!shouldRecordBoostWaitlistOnCheckoutSoldOut(optIn.checked)) {
+            status.textContent = 'Tick the box above to get an email when a spot opens.'
+            status.classList.remove('hidden')
+            return
+          }
+          joinBtn.disabled = true
+          await recordBoostWaitlist(options.listingId!, options.plan!)
+          waitlistOffer.classList.add('hidden')
+          byId('done-boost-waitlist-confirmed').classList.remove('hidden')
+        }
+      }
       consoleLink.className = primaryButton
     } else if (options.mode === 'canceled' && options.plan && options.listingId) {
       byId('done-heading').textContent = 'Submitted — complete Boost payment'
@@ -813,7 +886,12 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           await startBoostCheckout(options.listingId!, options.plan!)
         } catch (err) {
           if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
-            showDoneScreen({ title: options.title, mode: 'sold_out' })
+            showDoneScreen({
+              title: options.title,
+              mode: 'sold_out',
+              listingId: options.listingId,
+              plan: options.plan,
+            })
             return
           }
           showAlert(err instanceof Error ? err.message : 'Could not start Boost checkout.')
@@ -885,9 +963,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         } catch (err) {
           // Listing already submitted — never return to the wizard (avoids duplicate submit).
           if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
-            // They chose Boost; record waitlist automatically when checkout is sold out.
-            await recordBoostWaitlist(listingId, boost)
-            showDoneScreen({ title, mode: 'sold_out', waitlistConfirmed: true })
+            // Never auto-join waitlist — show the same opt-in as the sold-out Boost step.
+            showDoneScreen({ title, mode: 'sold_out', listingId, plan: boost, waitlistConfirmed: false })
             history.replaceState(null, '', '/nomad-directory-add/')
             return
           }
@@ -1003,6 +1080,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     renderStep(true)
   })
 
+  byId('boost-mobile-back').addEventListener('click', () => {
+    byId<HTMLButtonElement>('wizard-back').click()
+  })
+
   byId('skip-boost').addEventListener('click', () => {
     const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
     if (free) free.checked = true
@@ -1109,7 +1190,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       showDoneScreen({ title, mode: 'paid', plan, paymentConfirmed })
       history.replaceState(null, '', '/nomad-directory-add/')
     } else if (boostReturn === 'canceled' && boostListingId) {
-      const plan = boostPlanParam || pendingBoost?.plan || 'yearly'
+      const plan = boostPlanParam || pendingBoost?.plan || 'monthly'
       const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
       savePendingBoost({ listingId: boostListingId, plan, title })
       clearSaved()

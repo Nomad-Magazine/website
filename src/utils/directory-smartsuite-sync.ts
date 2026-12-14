@@ -42,8 +42,8 @@ function nullif(value: string): string | null {
 export function boostPlanAdminLabel(plan: string): string {
   const normalized = normalizeBoostPlan(plan)
   if (normalized === 'free') return 'Free'
-  if (normalized === 'monthly') return 'Boost monthly (€19 / month)'
-  return 'Boost yearly (€190 / year)'
+  if (normalized === 'monthly') return 'Monthly Spotlight (€19 / month)'
+  return 'Annual Spotlight (€190 / year)'
 }
 
 /** Notes stored on the SmartSuite record for staff context (create only). */

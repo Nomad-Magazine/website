@@ -7,11 +7,13 @@ import {
 } from '../src/utils/directory-boost-cap.ts'
 import { enforceSponsoredSalesCapAfterUpsert } from '../src/utils/directory-boost-cap-enforce.ts'
 
-function row(id, created, listing = `l-${id}`) {
+function row(id, created, listing = `l-${id}`, userId = `user-${id}`) {
   return {
     listing_id: listing,
     stripe_subscription_id: id,
     subscription_created: created,
+    user_id: userId,
+    title: `Listing ${id}`,
   }
 }
 
@@ -80,7 +82,7 @@ describe('enforceSponsoredSalesCapAfterUpsert', () => {
     const marked = []
     const cleared = []
     const mails = []
-    let status = 'active'
+    const statuses = { 'listing-5:sub_5': 'active' }
     const store = {
       loadCapRows: async () => [
         row('sub_1', 1),
@@ -89,10 +91,10 @@ describe('enforceSponsoredSalesCapAfterUpsert', () => {
         row('sub_4', 4),
         row('sub_5', 5, 'listing-5'),
       ],
-      loadRowStatus: async () => status,
+      loadRowStatus: async (listingId, subscriptionId) => statuses[`${listingId}:${subscriptionId}`] || 'active',
       markOverCapCanceled: async (listingId, subscriptionId) => {
         marked.push([listingId, subscriptionId])
-        status = OVER_CAP_CANCELED_STATUS
+        statuses[`${listingId}:${subscriptionId}`] = OVER_CAP_CANCELED_STATUS
       },
       clearBoostPlan: async (listingId) => {
         cleared.push(listingId)
@@ -112,16 +114,19 @@ describe('enforceSponsoredSalesCapAfterUpsert', () => {
       mailer,
       maxSpots: 4,
     })
-    expect(result).toEqual({ overCap: true, refunded: true })
+    expect(result.overCap).toBe(true)
+    expect(result.refunded).toBe(true)
     expect(calls.map((c) => c[0])).toEqual(['retrieve', 'cancel', 'refund'])
     expect(marked).toEqual([['listing-5', 'sub_5']])
     expect(cleared).toEqual(['listing-5'])
     expect(mails.map((m) => m[0])).toEqual(['owner', 'admin'])
   })
 
-  test('renewal of a top-4 subscription with 5 active rows is untouched', async () => {
+  test('webhook for a kept top-4 still cancels every excess row (race reconcile)', async () => {
     const { client, calls } = mockStripe()
+    const marked = []
     const mails = []
+    const statuses = {}
     const result = await enforceSponsoredSalesCapAfterUpsert(client, {
       listingId: 'listing-1',
       userId: 'user-1',
@@ -132,25 +137,32 @@ describe('enforceSponsoredSalesCapAfterUpsert', () => {
           row('sub_2', 2),
           row('sub_3', 3),
           row('sub_4', 4),
-          row('sub_5', 5),
+          row('sub_5', 5, 'listing-5'),
+          row('sub_6', 6, 'listing-6'),
         ],
-        loadRowStatus: async () => 'active',
-        markOverCapCanceled: async () => {
-          throw new Error('should not mark')
+        loadRowStatus: async (listingId, subscriptionId) =>
+          statuses[`${listingId}:${subscriptionId}`] || 'active',
+        markOverCapCanceled: async (listingId, subscriptionId) => {
+          marked.push([listingId, subscriptionId])
+          statuses[`${listingId}:${subscriptionId}`] = OVER_CAP_CANCELED_STATUS
         },
-        clearBoostPlan: async () => {
-          throw new Error('should not clear')
-        },
+        clearBoostPlan: async () => {},
       },
       mailer: {
-        notifyOwner: async () => mails.push('owner'),
-        notifyAdmin: async () => mails.push('admin'),
+        notifyOwner: async (opts) => mails.push(['owner', opts.ownerId]),
+        notifyAdmin: async (opts) => mails.push(['admin', opts.listingId]),
       },
       maxSpots: 4,
     })
-    expect(result).toEqual({ overCap: false })
-    expect(calls).toEqual([])
-    expect(mails).toEqual([])
+    expect(result.overCap).toBe(false)
+    expect(marked).toEqual([
+      ['listing-5', 'sub_5'],
+      ['listing-6', 'sub_6'],
+    ])
+    expect(mails.filter((m) => m[0] === 'owner').length).toBe(2)
+    expect(calls.filter((c) => c[0] === 'cancel').map((c) => c[1])).toEqual(['sub_5', 'sub_6'])
+    // Never cancel a kept top-4 subscription.
+    expect(calls.filter((c) => c[0] === 'cancel' && ['sub_1', 'sub_2', 'sub_3', 'sub_4'].includes(c[1]))).toEqual([])
   })
 
   test('retry when already over-cap canceled is a no-op for emails', async () => {
@@ -162,9 +174,12 @@ describe('enforceSponsoredSalesCapAfterUpsert', () => {
       userId: 'user-5',
       subscriptionId: 'sub_5',
       store: {
-        loadCapRows: async () => {
-          throw new Error('should not load cap rows on idempotent skip')
-        },
+        loadCapRows: async () => [
+          row('sub_1', 1),
+          row('sub_2', 2),
+          row('sub_3', 3),
+          row('sub_4', 4),
+        ],
         loadRowStatus: async () => OVER_CAP_CANCELED_STATUS,
         markOverCapCanceled: async (...args) => marked.push(args),
         clearBoostPlan: async () => marked.push('clear'),

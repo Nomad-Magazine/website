@@ -33,8 +33,8 @@ export const emptyAddListing: AddListingValues = {
   description: '',
   location: '',
   special_offer: '',
-  // Yearly is the conversion default (recommended); free stays available via the secondary path.
-  boost: 'yearly',
+  // Monthly is the conversion default; free stays available via the secondary path.
+  boost: 'monthly',
   email: '',
   contact_first_name: '',
   contact_last_name: '',
@@ -44,45 +44,54 @@ export const emptyAddListing: AddListingValues = {
 /** Paid options shown on the upsell step; prices match the existing Stripe Boost prices (console /console/boost/). */
 export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, AddListingBoostPlan> = {
   monthly: {
-    label: 'Boost monthly',
+    label: 'Monthly Spotlight',
     price: '€19 / month',
     priceMain: '€19',
     period: '/ month',
-    blurb: 'Sponsored spotlight · cancel any time',
+    blurb: 'Low-risk way to test visibility · Cancel anytime',
+    recommended: true,
   },
   yearly: {
-    label: 'Boost yearly',
+    label: 'Annual Spotlight',
     price: '€190 / year',
     priceMain: '€15.83',
     period: '/ month',
     billedAs: '€190 billed yearly',
     savingsBadge: 'Save 2 months',
-    blurb: 'Best value — same spotlight, 2 months free',
-    recommended: true,
+    blurb: 'Lock in your spot for a full year and get 2 months free',
   },
 }
 
+export const ADD_LISTING_BOOST_HEADING = 'Get discovered first by nomads planning their next move'
+
+/**
+ * Live directory `numberOfItems` was 267 (2026-12-14). Round down to nearest 10 for honest scarcity copy.
+ * Public card still shows the SPONSORED disclosure label; marketing uses “Featured”.
+ */
+export const ADD_LISTING_BOOST_SUBLINE = 'Stand out from 260+ listings. Only 4 Featured spots available.'
+
 /** Benefit bullets for the Boost upsell step (shared with the page for a single source of copy). */
 export const ADD_LISTING_BOOST_BENEFITS = [
-  'One of 4 Sponsored cards at the top of the directory and on the homepage (labelled SPONSORED)',
-  'Also shown on matching category and country pages',
+  'Prime homepage & directory placement: appear first on the Nomad Magazine homepage and at the top of the directory, above the regular listings.',
+  'Targeted category & country visibility: reach readers browsing your category or country.',
+  'A highlighted card that draws the eye and signals an active, trusted brand.',
 ] as const
 
 /** Honest scarcity line — matches SPOTLIGHT_MAX_SPONSORED in directory-spotlight. */
-export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Sponsored spots'
+export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Featured spots'
 
 export const ADD_LISTING_BOOST_PAY_COPY =
-  "You'll pay securely with Stripe after confirming your email. Your Boost starts the moment your listing is approved — if it isn't approved, you get a full refund."
+  "You'll pay securely with Stripe after confirming your email. If your listing isn't approved, you get a full refund."
 
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
-  'All 4 Sponsored spots are taken. Submit free now.'
+  'All 4 Featured spots are taken. Submit free now.'
 
-export const ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL = 'Email me when a Sponsored spot opens'
+export const ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL = 'Email me when a Featured spot opens'
 
-/** Admin / review note when a free submit happens while Sponsored spots are full. */
+/** Admin / review note when a free submit happens while Featured spots are full. */
 export function addListingBoostWaitlistNote(preferredPlan: 'monthly' | 'yearly'): string {
   const plan = ADD_LISTING_BOOST_PLANS[preferredPlan]
-  return `Boost waitlist: owner wants ${plan.label} (${plan.price}) when a Sponsored spot opens.`
+  return `Boost waitlist: owner wants ${plan.label} (${plan.price}) when a Featured spot opens.`
 }
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
