@@ -15,25 +15,49 @@ function priceIds() {
   return { monthly: getSecret('STRIPE_PRICE_MONTHLY'), yearly: getSecret('STRIPE_PRICE_YEARLY') }
 }
 
-async function previousSponsorship(listingId: string): Promise<SponsorshipNotifyState | null> {
-  const { data } = await serviceClient()
-    .from('directory_sponsorships')
-    .select('status, plan')
-    .eq('listing_id', listingId)
-    .maybeSingle()
-  if (!data) return null
-  return { status: String(data.status), plan: data.plan ? String(data.plan) : null }
+type PreviousLookup =
+  | { ok: true; previous: SponsorshipNotifyState | null }
+  | { ok: false }
+
+async function previousSponsorship(listingId: string): Promise<PreviousLookup> {
+  try {
+    const { data, error } = await serviceClient()
+      .from('directory_sponsorships')
+      .select('status, plan')
+      .eq('listing_id', listingId)
+      .maybeSingle()
+    if (error) {
+      console.error('[directory-notifications] previous sponsorship lookup failed', {
+        message: error.message,
+      })
+      return { ok: false }
+    }
+    if (!data) return { ok: true, previous: null }
+    return {
+      ok: true,
+      previous: { status: String(data.status), plan: data.plan ? String(data.plan) : null },
+    }
+  } catch (err) {
+    console.error('[directory-notifications] previous sponsorship lookup failed', {
+      message: err instanceof Error ? err.message : 'unknown',
+    })
+    return { ok: false }
+  }
 }
 
 async function notifyBoostTransition(options: {
   listingId: string
   userId: string
   previous: SponsorshipNotifyState | null
+  /** False when the previous-state lookup errored — do not guess an activation. */
+  previousKnown: boolean
   next: SponsorshipNotifyState
 }) {
   try {
-    const activated = sponsorshipBecameActive(options.previous, options.next)
-    const ended = sponsorshipBecameInactive(options.previous, options.next)
+    const activated =
+      options.previousKnown && sponsorshipBecameActive(options.previous, options.next)
+    const ended =
+      options.previousKnown && sponsorshipBecameInactive(options.previous, options.next)
     if (!activated && !ended) return
     const { title, isLive } = await listingNotifyContext(options.listingId)
     await notifyOwnerInApp({
@@ -62,19 +86,13 @@ export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: 
   const { monthly, yearly } = priceIds()
   const plan = planFromSubscription(subscription, monthly, yearly) ?? (session.metadata?.plan === 'yearly' ? 'yearly' : 'monthly')
   const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
-  let previous: SponsorshipNotifyState | null = null
-  try {
-    previous = await previousSponsorship(listingId)
-  } catch (err) {
-    console.error('[directory-notifications] previous sponsorship lookup failed', {
-      message: err instanceof Error ? err.message : 'unknown',
-    })
-  }
+  const lookup = await previousSponsorship(listingId)
   await upsertDirectorySponsorship({ listingId, userId, customerId, subscription, plan })
   await notifyBoostTransition({
     listingId,
     userId,
-    previous,
+    previous: lookup.ok ? lookup.previous : null,
+    previousKnown: lookup.ok,
     next: {
       status: subscription.status,
       plan,
@@ -94,19 +112,13 @@ export async function syncDirectorySponsorshipSubscription(subscription: Stripe.
   const { monthly, yearly } = priceIds()
   const plan = planFromSubscription(subscription, monthly, yearly) ?? 'monthly'
   const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
-  let previous: SponsorshipNotifyState | null = null
-  try {
-    previous = await previousSponsorship(listingId)
-  } catch (err) {
-    console.error('[directory-notifications] previous sponsorship lookup failed', {
-      message: err instanceof Error ? err.message : 'unknown',
-    })
-  }
+  const lookup = await previousSponsorship(listingId)
   await upsertDirectorySponsorship({ listingId, userId, customerId, subscription, plan })
   await notifyBoostTransition({
     listingId,
     userId,
-    previous,
+    previous: lookup.ok ? lookup.previous : null,
+    previousKnown: lookup.ok,
     next: {
       status: subscription.status,
       plan,

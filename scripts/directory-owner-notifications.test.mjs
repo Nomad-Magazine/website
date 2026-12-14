@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import {
   formatOwnerNotification,
   formatRelativeTime,
+  isEndedSponsorshipStatus,
+  isNotificationActiveSponsorshipStatus,
   isPaidSponsorshipStatus,
   listingDisplayTitle,
   notificationTone,
@@ -109,11 +111,16 @@ describe('formatRelativeTime', () => {
 })
 
 describe('sponsorship transitions (status-based)', () => {
-  test('paid status helper', () => {
+  test('status helpers', () => {
     expect(isPaidSponsorshipStatus('active')).toBe(true)
     expect(isPaidSponsorshipStatus('trialing')).toBe(true)
-    expect(isPaidSponsorshipStatus('canceled')).toBe(false)
     expect(isPaidSponsorshipStatus('past_due')).toBe(false)
+    expect(isPaidSponsorshipStatus('canceled')).toBe(false)
+    expect(isNotificationActiveSponsorshipStatus('past_due')).toBe(true)
+    expect(isNotificationActiveSponsorshipStatus('incomplete')).toBe(false)
+    expect(isEndedSponsorshipStatus('canceled')).toBe(true)
+    expect(isEndedSponsorshipStatus('unpaid')).toBe(true)
+    expect(isEndedSponsorshipStatus('past_due')).toBe(false)
   })
 
   test('became active from none or canceled', () => {
@@ -127,7 +134,6 @@ describe('sponsorship transitions (status-based)', () => {
   })
 
   test('renewal does not re-fire active even if stored period end would already be past', () => {
-    // Stored row may have an expired current_period_end at webhook time; status stays active.
     const previous = { status: 'active', plan: 'monthly' }
     const next = { status: 'active', plan: 'monthly', cancel_at_period_end: false }
     expect(sponsorshipBecameActive(previous, next)).toBe(false)
@@ -145,7 +151,25 @@ describe('sponsorship transitions (status-based)', () => {
     expect(sponsorshipBecameActive(cancelScheduled, deleted)).toBe(false)
   })
 
-  test('transition to canceled ends Boost regardless of period end', () => {
+  test('incomplete checkout expiry does not say Boost ended', () => {
+    const incomplete = { status: 'incomplete', plan: 'monthly' }
+    expect(sponsorshipBecameInactive(incomplete, { status: 'incomplete_expired', plan: 'monthly' })).toBe(false)
+    expect(sponsorshipBecameInactive(incomplete, { status: 'canceled', plan: 'monthly' })).toBe(false)
+    expect(sponsorshipBecameActive(null, { status: 'incomplete', plan: 'monthly' })).toBe(false)
+  })
+
+  test('past_due then back to active does not end or re-activate', () => {
+    const active = { status: 'active', plan: 'monthly' }
+    const pastDue = { status: 'past_due', plan: 'monthly' }
+    expect(sponsorshipBecameInactive(active, pastDue)).toBe(false)
+    expect(sponsorshipBecameActive(active, pastDue)).toBe(false)
+    expect(sponsorshipBecameInactive(pastDue, active)).toBe(false)
+    expect(sponsorshipBecameActive(pastDue, active)).toBe(false)
+    expect(sponsorshipBecameInactive(pastDue, { status: 'canceled', plan: 'monthly' })).toBe(true)
+    expect(sponsorshipBecameInactive(active, { status: 'unpaid', plan: 'monthly' })).toBe(true)
+  })
+
+  test('transition to canceled ends Boost only after a paid/notification-active status', () => {
     expect(
       sponsorshipBecameInactive({ status: 'active', plan: 'yearly' }, { status: 'canceled', plan: 'yearly' }),
     ).toBe(true)

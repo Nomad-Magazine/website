@@ -37,7 +37,12 @@ export type SponsorshipNotifyState = {
 const CONSOLE_HOME = '/console/'
 const CONSOLE_BOOST = '/console/boost/'
 
+/** Stripe statuses that mean Boost is/was successfully paid. */
 const PAID_STATUSES = new Set(['active', 'trialing'])
+/** Statuses that still count as an ongoing Boost for notification transitions (includes past_due). */
+const NOTIFICATION_ACTIVE_STATUSES = new Set(['active', 'trialing', 'past_due'])
+/** Statuses that mean Boost has ended for notification purposes. */
+const ENDED_STATUSES = new Set(['canceled', 'unpaid'])
 
 export function listingDisplayTitle(title: string | null | undefined): string {
   const trimmed = title?.trim()
@@ -46,6 +51,14 @@ export function listingDisplayTitle(title: string | null | undefined): string {
 
 export function isPaidSponsorshipStatus(status: string | null | undefined): boolean {
   return PAID_STATUSES.has(String(status || ''))
+}
+
+export function isNotificationActiveSponsorshipStatus(status: string | null | undefined): boolean {
+  return NOTIFICATION_ACTIVE_STATUSES.has(String(status || ''))
+}
+
+export function isEndedSponsorshipStatus(status: string | null | undefined): boolean {
+  return ENDED_STATUSES.has(String(status || ''))
 }
 
 export function formatOwnerNotification(options: {
@@ -211,7 +224,7 @@ export async function listingNotifyContext(listingId: string): Promise<{ title: 
     if (error || !data) return { title: 'Your listing', isLive: false }
     const published = data.published as { title?: string } | null
     const draft = data.draft as { title?: string } | null
-    const isLive = published != null && data.status === 'approved'
+    const isLive = published != null
     return {
       title: listingDisplayTitle(published?.title || draft?.title),
       isLive,
@@ -226,34 +239,32 @@ export async function listingTitleForId(listingId: string): Promise<string> {
   return title
 }
 
-/** True when sponsorship newly enters a paid Stripe status (active/trialing). Status-only — ignore period end. */
+/**
+ * True when sponsorship newly enters a paid Stripe status (active/trialing).
+ * past_due counts as already active so recovery does not re-fire activation.
+ * Pass previous=null only when there is genuinely no prior row (not on lookup failure).
+ */
 export function sponsorshipBecameActive(
   previous: SponsorshipNotifyState | null | undefined,
   next: SponsorshipNotifyState,
 ): boolean {
-  const wasPaid = previous ? isPaidSponsorshipStatus(previous.status) : false
+  const wasActive = previous ? isNotificationActiveSponsorshipStatus(previous.status) : false
   const isPaid = isPaidSponsorshipStatus(next.status)
-  return !wasPaid && isPaid
+  return !wasActive && isPaid
 }
 
 /**
  * True when Boost should notify as ended.
- * Status-only: a transition to `canceled` always ends, even if the stored period end already passed
- * (renewal / cancel-at-period-end deletion). Plan changes and cancel_at_period_end while still
- * active/trialing do not end Boost.
+ * Requires a prior paid/notification-active status (active, trialing, or past_due) and a next
+ * status of canceled or unpaid. Incomplete checkout expiry and past_due payment retries do not end.
  */
 export function sponsorshipBecameInactive(
   previous: SponsorshipNotifyState | null | undefined,
   next: SponsorshipNotifyState,
 ): boolean {
   if (!previous) return false
-  if (previous.status === 'canceled' && next.status === 'canceled') return false
-  if (next.status === 'canceled') {
-    return isPaidSponsorshipStatus(previous.status) || previous.status !== 'canceled'
-  }
-  const wasPaid = isPaidSponsorshipStatus(previous.status)
-  const isPaid = isPaidSponsorshipStatus(next.status)
-  return wasPaid && !isPaid
+  if (!isNotificationActiveSponsorshipStatus(previous.status)) return false
+  return isEndedSponsorshipStatus(next.status)
 }
 
 /** True when a paid sponsorship changed plan without leaving paid status. */
