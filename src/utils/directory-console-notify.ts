@@ -1,9 +1,12 @@
 import { env } from 'cloudflare:workers'
 import { serviceClient } from './directory-vote-cast'
 import {
+  buildAdminBoostOverCapRefundEmail,
+  buildAdminBoostWaitlistEmail,
   buildAdminSubmissionEmail,
   buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
+  buildOwnerBoostOverCapRefundEmail,
   buildOwnerChangesRequestedEmail,
   buildOwnerListingRejectedEmail,
   type ApprovalEmailContent,
@@ -251,5 +254,69 @@ export function notifyAdminListingVisibility(options: {
     })
     const result = await sendResend(to, content, { testMode })
     return result.ok
+  })
+}
+
+async function deliverAdminEmail(content: ApprovalEmailContent, origin?: string): Promise<boolean> {
+  const routing = emailEnv()
+  const adminLive = optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
+  const { to, testMode } = resolveConsoleNotificationRecipient(routing, adminLive)
+  void origin
+  const result = await sendResend(to, content, { testMode })
+  return result.ok
+}
+
+export function notifyOwnerBoostOverCapRefund(options: {
+  ownerId: string
+  title: string
+  refunded: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildOwnerBoostOverCapRefundEmail({
+      title: options.title,
+      refunded: options.refunded,
+      consoleUrl: `${base}/console/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
+  })
+}
+
+export function notifyAdminBoostOverCapRefund(options: {
+  title: string
+  listingId: string
+  refunded: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildAdminBoostOverCapRefundEmail({
+      title: options.title,
+      listingId: options.listingId,
+      refunded: options.refunded,
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    return deliverAdminEmail(content, options.origin)
+  })
+}
+
+export function notifyAdminBoostWaitlist(options: {
+  title: string
+  ownerEmail: string
+  preferredPlan: string
+  note?: string
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildAdminBoostWaitlistEmail({
+      title: options.title,
+      ownerEmail: options.ownerEmail,
+      preferredPlan: options.preferredPlan,
+      note: options.note,
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    return deliverAdminEmail(content, options.origin)
   })
 }

@@ -3,6 +3,7 @@ import {
   buildAdminSubmissionEmail,
   buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
+  buildOwnerBoostOverCapRefundEmail,
   buildOwnerChangesRequestedEmail,
   emailContentSanityCheck,
   escapeHtml,
@@ -66,6 +67,18 @@ describe('directory console email templates', () => {
     expect(content.text).not.toContain('https://nomad-magazine.com/console/boost/')
     expect(content.text).not.toContain('€19/month')
     emailContentSanityCheck(content, { boostActive: true })
+  })
+
+  test('over-cap Boost refund email is honest about spots and refund', () => {
+    const content = buildOwnerBoostOverCapRefundEmail({
+      title: 'Cafe Nomad',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+      refunded: true,
+    })
+    expect(content.text).toContain('filled up just before your payment')
+    expect(content.text).toContain('full refund')
+    expect(content.text).toContain('free listing')
+    expect(content.text).toContain('— Valeria')
   })
 
   test('changes requested email escapes feedback', () => {

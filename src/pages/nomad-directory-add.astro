@@ -369,6 +369,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
           <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Sponsored spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
           <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Sponsored spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
+          <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review as a free listing.</p>
           <div id="done-actions" class="flex flex-col sm:flex-row sm:flex-nowrap sm:items-center gap-3 pt-2">
             <button type="button" id="done-complete-payment" hidden class={primaryButton}>Complete payment</button>
             <a href="/console/" class={secondaryButton} id="done-console-link">Go to my listings</a>
@@ -698,16 +699,28 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     return { response, data }
   }
 
+  class BoostCheckoutError extends Error {
+    code?: string
+    constructor(message: string, code?: string) {
+      super(message)
+      this.code = code
+    }
+  }
+
   async function startBoostCheckout(listingId: string, plan: 'monthly' | 'yearly') {
     const response = await fetch('/api/directory-sponsorship-checkout/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ listing_id: listingId, plan, return_to: 'add-listing' }),
     })
-    const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
-    if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Boost checkout.')
+    const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string; code?: string }
+    if (!response.ok || !data.url) {
+      throw new BoostCheckoutError(data.error || 'Could not start Boost checkout.', data.code || (response.status === 409 ? 'sold_out' : undefined))
+    }
     window.location.href = data.url
   }
+
+  let waitlistPreferredPlan: 'monthly' | 'yearly' = 'yearly'
 
   async function refreshSoldOutBanner() {
     const banner = byId('boost-sold-out')
@@ -720,6 +733,9 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       banner.classList.toggle('hidden', !soldOut)
       if (plans) plans.classList.toggle('hidden', soldOut)
       if (soldOut) {
+        if (state.values.boost === 'monthly' || state.values.boost === 'yearly') {
+          waitlistPreferredPlan = state.values.boost
+        }
         state.values.boost = 'free'
         const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
         if (free) free.checked = true
@@ -733,7 +749,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
   function showDoneScreen(options: {
     title: string
-    mode: 'free' | 'paid' | 'canceled'
+    mode: 'free' | 'paid' | 'canceled' | 'sold_out'
     plan?: 'monthly' | 'yearly'
     listingId?: string
     paymentConfirmed?: boolean
@@ -741,6 +757,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     byId('done-title').textContent = options.title
     byId('done-boost-paid').classList.add('hidden')
     byId('done-boost-canceled').classList.add('hidden')
+    byId('done-boost-sold-out').classList.add('hidden')
     const payBtn = byId<HTMLButtonElement>('done-complete-payment')
     const consoleLink = byId<HTMLAnchorElement>('done-console-link')
     const directoryLink = byId<HTMLAnchorElement>('done-directory-link')
@@ -756,6 +773,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         : "Payment submitted. We'll confirm by email."
       byId('done-boost-plan-paid').textContent = `${ADD_LISTING_BOOST_PLANS[options.plan].label} (${ADD_LISTING_BOOST_PLANS[options.plan].price})`
       byId('done-boost-paid').classList.remove('hidden')
+    } else if (options.mode === 'sold_out') {
+      byId('done-heading').textContent = 'Submitted — Sponsored spots are full'
+      byId('done-boost-sold-out').classList.remove('hidden')
+      consoleLink.className = primaryButton
     } else if (options.mode === 'canceled' && options.plan && options.listingId) {
       byId('done-heading').textContent = 'Submitted — complete Boost payment'
       byId('done-boost-canceled').classList.remove('hidden')
@@ -767,6 +788,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         try {
           await startBoostCheckout(options.listingId!, options.plan!)
         } catch (err) {
+          if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
+            showDoneScreen({ title: options.title, mode: 'sold_out' })
+            return
+          }
           showAlert(err instanceof Error ? err.message : 'Could not start Boost checkout.')
           payBtn.disabled = false
         }
@@ -802,6 +827,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     body.set('intent', 'submit')
     for (const name of ['title', 'category', 'website', 'description', 'location', 'special_offer', 'boost', 'contact_first_name', 'contact_last_name'] as const) body.set(name, state.values[name])
     body.set('newsletter_opt_in', state.values.newsletter_opt_in ? 'true' : 'false')
+    const soldOutBanner = byId('boost-sold-out')
+    if (soldOutBanner && !soldOutBanner.classList.contains('hidden')) {
+      body.set('boost_waitlist_plan', waitlistPreferredPlan)
+    }
     if (state.logo) {
       const blob = await (await fetch(state.logo)).blob()
       body.set('logo', new File([blob], 'logo.webp', { type: 'image/webp' }))
@@ -827,8 +856,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         byId('state-submitting').querySelector('p')!.textContent = 'Your listing is in review. Complete Stripe Checkout to pay for Boost.'
         try {
           await startBoostCheckout(listingId, boost)
-        } catch {
+        } catch (err) {
           // Listing already submitted — never return to the wizard (avoids duplicate submit).
+          if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
+            showDoneScreen({ title, mode: 'sold_out' })
+            history.replaceState(null, '', '/nomad-directory-add/')
+            return
+          }
           showDoneScreen({ title, mode: 'canceled', plan: boost, listingId })
           history.replaceState(
             null,
@@ -840,7 +874,8 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       }
       clearSaved()
       clearPendingBoost()
-      showDoneScreen({ title, mode: 'free' })
+      const soldOutDone = soldOutBanner && !soldOutBanner.classList.contains('hidden')
+      showDoneScreen({ title, mode: soldOutDone ? 'sold_out' : 'free' })
       history.replaceState(null, '', '/nomad-directory-add/')
     } catch (err) {
       showView('wizard')
@@ -1026,9 +1061,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       let paymentConfirmed = false
       if (sessionId) {
         try {
-          const response = await fetch('/api/directory-boost-payment-status/?session_id=' + encodeURIComponent(sessionId), {
-            credentials: 'same-origin',
-          })
+          const response = await fetch(
+            '/api/directory-boost-payment-status/?session_id=' +
+              encodeURIComponent(sessionId) +
+              '&listing_id=' +
+              encodeURIComponent(boostListingId),
+            { credentials: 'same-origin' },
+          )
           const data = (await response.json().catch(() => ({}))) as { confirmed?: boolean }
           paymentConfirmed = Boolean(data.confirmed)
         } catch {

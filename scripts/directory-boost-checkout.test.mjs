@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  approvingWouldExceedLiveSponsoredCap,
+  checkoutSessionMatchesOwner,
   checkoutSessionPaymentConfirmed,
   countsTowardSponsoredSalesCap,
+  sponsorshipCountOverSalesCap,
   sponsoredSalesCapReached,
 } from '../src/utils/directory-boost-checkout.ts'
 import { cancelThenMaybeRefund, resolveRefundTarget } from '../src/utils/directory-sponsorship-refund-core.ts'
+import { SPONSORSHIP_PRODUCT_TYPE } from '../src/utils/directory-sponsorship.ts'
 
 describe('sponsored sales cap', () => {
   test('only active and trialing count', () => {
@@ -20,6 +24,17 @@ describe('sponsored sales cap', () => {
     expect(sponsoredSalesCapReached(rows)).toBe(true)
     expect(sponsoredSalesCapReached([...rows, { status: 'incomplete' }])).toBe(true)
   })
+
+  test('over-cap after insert when total exceeds 4', () => {
+    expect(sponsorshipCountOverSalesCap(4)).toBe(false)
+    expect(sponsorshipCountOverSalesCap(5)).toBe(true)
+  })
+
+  test('approve blocked when live sponsored slots are full', () => {
+    expect(approvingWouldExceedLiveSponsoredCap(4, true)).toBe(true)
+    expect(approvingWouldExceedLiveSponsoredCap(3, true)).toBe(false)
+    expect(approvingWouldExceedLiveSponsoredCap(4, false)).toBe(false)
+  })
 })
 
 describe('checkoutSessionPaymentConfirmed', () => {
@@ -28,6 +43,21 @@ describe('checkoutSessionPaymentConfirmed', () => {
     expect(checkoutSessionPaymentConfirmed({ payment_status: 'unpaid', status: 'open' })).toBe(false)
     expect(checkoutSessionPaymentConfirmed({ payment_status: 'no_payment_required', status: 'complete' })).toBe(true)
     expect(checkoutSessionPaymentConfirmed(null)).toBe(false)
+  })
+})
+
+describe('checkoutSessionMatchesOwner', () => {
+  test('requires sponsorship metadata, user_id and listing_id', () => {
+    const meta = {
+      product_type: SPONSORSHIP_PRODUCT_TYPE,
+      user_id: 'u1',
+      listing_id: '11111111-1111-4111-8111-111111111111',
+    }
+    expect(checkoutSessionMatchesOwner({ metadata: meta }, 'u1', '11111111-1111-4111-8111-111111111111')).toBe(true)
+    expect(checkoutSessionMatchesOwner({ metadata: meta }, 'u2', '11111111-1111-4111-8111-111111111111')).toBe(false)
+    expect(checkoutSessionMatchesOwner({ metadata: meta }, 'u1', '22222222-2222-4222-8222-222222222222')).toBe(false)
+    expect(checkoutSessionMatchesOwner({ metadata: { user_id: 'u1', listing_id: meta.listing_id } }, 'u1', meta.listing_id)).toBe(false)
+    expect(checkoutSessionMatchesOwner(null, 'u1', meta.listing_id)).toBe(false)
   })
 })
 

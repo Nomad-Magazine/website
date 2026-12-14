@@ -1,17 +1,21 @@
 import type { APIRoute } from 'astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { sendDirectoryLogin } from '~/utils/directory-auth'
-import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
+import { notifyAdminBoostWaitlist, notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
 import { createListing, DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { textField, uploadListingLogo, workspaceError } from '~/utils/directory-workspace'
 import {
+  ADD_LISTING_BOOST_PLANS,
   addListingBoostNote,
+  addListingBoostWaitlistNote,
   addListingPayload,
   emptyAddListing,
   validateAddListing,
   type AddListingBoost,
   type AddListingValues,
 } from '~/utils/directory-add-listing'
+import { sponsoredSalesCapReached } from '~/utils/directory-boost-checkout'
+import { serviceClient } from '~/utils/directory-vote-cast'
 import {
   isValidBoostPlan,
   mapListingToSmartSuiteFields,
@@ -213,11 +217,40 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         }
       }
 
+      let adminNote = addListingBoostNote(values.boost)
+      const waitlistPlanRaw = textField(form, 'boost_waitlist_plan')
+      const waitlistPlan =
+        waitlistPlanRaw === 'yearly' || waitlistPlanRaw === 'monthly' ? waitlistPlanRaw : null
+      let soldOut = false
+      try {
+        const { data: capRows } = await serviceClient()
+          .from('directory_sponsorships')
+          .select('status')
+          .in('status', ['active', 'trialing'])
+        soldOut = sponsoredSalesCapReached(capRows ?? [])
+      } catch {
+        soldOut = false
+      }
+      const waitlistOptIn = textField(form, 'boost_waitlist_opt_in') === 'true'
+      if (values.boost === 'free' && waitlistOptIn && (waitlistPlan || soldOut)) {
+        const preferred = waitlistPlan || 'yearly'
+        const waitlistLine = addListingBoostWaitlistNote(preferred)
+        adminNote = `${adminNote} ${waitlistLine}`
+        if (user.email) {
+          await notifyAdminBoostWaitlist({
+            title: payload.title,
+            ownerEmail: user.email,
+            preferredPlan: `${ADD_LISTING_BOOST_PLANS[preferred].label} (${ADD_LISTING_BOOST_PLANS[preferred].price})`,
+            note: waitlistLine,
+            origin: url.origin,
+          })
+        }
+      }
       await notifyAdminListingSubmitted({
         title: payload.title,
         isNewListing: true,
         origin: url.origin,
-        note: addListingBoostNote(values.boost),
+        note: adminNote,
         ownerId: user.id,
         managedListingId: listingId ?? undefined,
       })

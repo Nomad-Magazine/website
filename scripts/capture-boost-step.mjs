@@ -152,10 +152,16 @@ try {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sold_out: false, max: 4 }) })
     })
     await page.route('**/api/directory-boost-payment-status/**', async (route) => {
+      const u = new URL(route.request().url())
+      const ok = Boolean(u.searchParams.get('session_id') && u.searchParams.get('listing_id'))
       await route.fulfill({
-        status: 200,
+        status: ok ? 200 : 400,
         contentType: 'application/json',
-        body: JSON.stringify({ confirmed: true, payment_status: 'paid', status: 'complete' }),
+        body: JSON.stringify(
+          ok
+            ? { confirmed: true, payment_status: 'paid', status: 'complete' }
+            : { confirmed: false, error: 'Missing listing.' },
+        ),
       })
     })
 
@@ -216,6 +222,21 @@ try {
     await page.waitForFunction(() => document.getElementById('done-boost-paid-lead')?.textContent?.includes('Payment received'))
     files.push(await shot(page, 'done-paid', width))
 
+    // Done: sold out after submit (no Complete payment)
+    await page.evaluate(() => {
+      document.getElementById('wizard')?.classList.add('hidden')
+      const el = document.getElementById('state-done')
+      el?.classList.remove('hidden')
+      document.getElementById('done-title').textContent = 'Harbor Desk Coliving'
+      document.getElementById('done-heading').textContent = 'Submitted — Sponsored spots are full'
+      document.getElementById('done-boost-paid')?.classList.add('hidden')
+      document.getElementById('done-boost-canceled')?.classList.add('hidden')
+      document.getElementById('done-boost-sold-out')?.classList.remove('hidden')
+      const pay = document.getElementById('done-complete-payment')
+      if (pay) pay.hidden = true
+    })
+    files.push(await shot(page, 'done-sold-out', width))
+
     // Done: canceled + Complete payment
     await page.evaluate(() => {
       sessionStorage.setItem(
@@ -231,6 +252,41 @@ try {
     await page.waitForSelector('#done-complete-payment:not([hidden])')
     files.push(await shot(page, 'done-canceled', width))
 
+    await context.close()
+  }
+
+  // Console Complete Boost payment card (fixture)
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+    const page = await context.newPage()
+    await page.setContent(`<!doctype html><html><head><style>
+      body{font-family:system-ui,sans-serif;background:#f6f6f4;margin:0;padding:2rem;color:#111}
+      .panel{background:#fff;border:1px solid #ddd;border-radius:12px;padding:1.25rem;max-width:720px}
+      .tag{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:12px;font-weight:600;background:#fff8e1;color:#8d6e00}
+      .muted{color:#555;font-size:14px}
+      .notice{background:#fff8e1;border:1px solid #f0d78c;border-radius:10px;padding:1rem;margin-top:.75rem}
+      .button{background:#f5c518;border:0;border-radius:8px;padding:.65rem 1rem;font-weight:600;cursor:pointer}
+      .listing-preview{display:flex;gap:1rem;margin-top:.75rem}
+      .listing-preview img{width:64px;height:64px;border-radius:8px;background:#222}
+    </style></head><body>
+      <section class="panel listing-card">
+        <span class="tag">Awaiting review</span>
+        <div class="listing-preview">
+          <div style="width:64px;height:64px;border-radius:8px;background:#222"></div>
+          <div>
+            <h3 style="margin:0">Harbor Desk Coliving</h3>
+            <p class="muted">Coliving · Lisbon, Portugal</p>
+          </div>
+        </div>
+        <div class="notice" data-complete-boost="1">
+          <p style="margin:0 0 .5rem"><strong>Complete your Boost payment</strong> — Boost yearly (€190 / year).</p>
+          <button class="button">Complete Boost payment</button>
+        </div>
+      </section>
+    </body></html>`)
+    const out = path.join(outDir, `${prefix}-console-complete-boost-1280.png`)
+    await page.screenshot({ path: out })
+    files.push(path.relative(root, out))
     await context.close()
   }
 

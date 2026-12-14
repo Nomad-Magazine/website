@@ -75,7 +75,13 @@ export const ADD_LISTING_BOOST_PAY_COPY =
   "You'll pay securely with Stripe after confirming your email. Your Boost starts the moment your listing is approved — if it isn't approved, you get a full refund."
 
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
-  "All 4 Sponsored spots are taken right now. Submit for free and we'll email you when one opens."
+  "All 4 Sponsored spots are taken. Submit free now and we'll email you when one opens."
+
+/** Admin / review note when a free submit happens while Sponsored spots are full. */
+export function addListingBoostWaitlistNote(preferredPlan: 'monthly' | 'yearly'): string {
+  const plan = ADD_LISTING_BOOST_PLANS[preferredPlan]
+  return `Boost waitlist: owner wants ${plan.label} (${plan.price}) when a Sponsored spot opens.`
+}
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

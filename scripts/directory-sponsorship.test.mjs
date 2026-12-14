@@ -151,10 +151,12 @@ describe('shouldRefundBoostOnReject', () => {
 })
 
 describe('boostAdminBadge', () => {
-  test('shows Paid / Unpaid / Refunded for Boost plans', () => {
+  test('shows Paid only for active/trialing; incomplete is Unpaid', () => {
     expect(boostAdminBadge('yearly', { status: 'active', current_period_end: '2099-01-01T00:00:00Z' })).toBe('paid')
     expect(boostAdminBadge('monthly', null)).toBe('unpaid')
     expect(boostAdminBadge('yearly', { status: 'canceled', current_period_end: '2099-01-01T00:00:00Z' })).toBe('refunded')
+    expect(boostAdminBadge('yearly', { status: 'incomplete', current_period_end: '2099-01-01T00:00:00Z' })).toBe('unpaid')
+    expect(boostAdminBadge('yearly', { status: 'past_due', current_period_end: '2099-01-01T00:00:00Z' })).toBe('unpaid')
     expect(boostAdminBadge('free', null)).toBe(null)
   })
 })

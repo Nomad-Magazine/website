@@ -15,6 +15,8 @@ import { syncApprovedListingToSmartSuite } from '~/utils/directory-smartsuite-pu
 import { serviceClient } from '~/utils/directory-vote-cast'
 import { boostAdminBadge, isSponsorshipActive, shouldRefundBoostOnReject, type DirectorySponsorship } from '~/utils/directory-sponsorship'
 import { refundAndCancelDirectorySponsorship } from '~/utils/directory-sponsorship-refund'
+import { approvingWouldExceedLiveSponsoredCap } from '~/utils/directory-boost-checkout'
+import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
@@ -22,6 +24,30 @@ let error = '',
   listings: WorkspaceListing[] = [],
   posts: WorkspacePost[] = []
 let refundNotice = ''
+
+async function countLiveSponsoredListings(excludeListingId?: string): Promise<number> {
+  try {
+    const { data: rows } = await serviceClient()
+      .from('directory_sponsorships')
+      .select('listing_id, status, current_period_end')
+      .in('status', ['active', 'trialing'])
+    const activeIds = (rows ?? [])
+      .filter((row) => isSponsorshipActive(row as Pick<DirectorySponsorship, 'status' | 'current_period_end'>))
+      .map((row) => String(row.listing_id))
+      .filter((id) => id && id !== excludeListingId)
+    if (!activeIds.length) return 0
+    const { data: live } = await serviceClient()
+      .from('directory_managed_listings')
+      .select('id')
+      .in('id', activeIds)
+      .eq('status', 'approved')
+      .not('published', 'is', null)
+    return (live ?? []).length
+  } catch {
+    return 0
+  }
+}
+
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const kind = String(form.get('kind'))
@@ -68,6 +94,28 @@ if (Astro.request.method === 'POST') {
       }
     }
   }
+  let skipReview = false
+  if (approve && kind === 'listing' && listingReview) {
+    try {
+      const { data: sponsorship } = await serviceClient()
+        .from('directory_sponsorships')
+        .select('status, current_period_end')
+        .eq('listing_id', listingId)
+        .maybeSingle()
+      const row = sponsorship as Pick<DirectorySponsorship, 'status' | 'current_period_end'> | null
+      const hasActiveBoost = Boolean(row && isSponsorshipActive(row))
+      if (hasActiveBoost) {
+        const liveCount = await countLiveSponsoredListings(listingId)
+        if (approvingWouldExceedLiveSponsoredCap(liveCount, true, SPOTLIGHT_MAX_SPONSORED)) {
+          error = `Cannot approve: all ${SPOTLIGHT_MAX_SPONSORED} live Sponsored spots are taken. Request changes, or Reject and refund the Boost, until a spot opens.`
+          skipReview = true
+        }
+      }
+    } catch (capError) {
+      console.error('[DIRECTORY] Sponsored cap check on approve failed', listingId, capError)
+    }
+  }
+  if (!skipReview) {
   const { error: reviewError } = await client.rpc('directory_review', {
     p_kind: kind,
     p_id: listingId,
@@ -110,9 +158,7 @@ if (Astro.request.method === 'POST') {
             .eq('listing_id', listingId)
             .maybeSingle()
           const row = sponsorship as Pick<DirectorySponsorship, 'status' | 'current_period_end'> | null
-          boostActive = Boolean(
-            row && (isSponsorshipActive(row) || row.status === 'incomplete' || row.status === 'past_due'),
-          )
+          boostActive = Boolean(row && isSponsorshipActive(row))
         } catch {
           /* Approval email still sends with the upsell line. */
         }
@@ -180,12 +226,14 @@ if (Astro.request.method === 'POST') {
     if (refundNotice) params.set('refund', refundNotice)
     return Astro.redirect('/console/admin/directory/?' + params.toString(), 303)
   }
+  } // !skipReview
 }
 try {
   ;({ listings, posts } = await loadWorkspace(client, true))
 } catch (err) {
   error = workspaceError(err)
 }
+const liveSponsoredCount = await countLiveSponsoredListings()
 const submittedAt = (item: { updated_at?: string; created_at?: string }) => item.updated_at || item.created_at || ''
 const formatSubmittedAt = (value: string) =>
   value
@@ -280,6 +328,10 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
       const sponsorship = item.kind === 'listing' ? sponsorshipByListing.get(item.id) : undefined
       const badge = item.kind === 'listing' ? boostAdminBadge(boostPlan, sponsorship) : null
       const rejectLabel = badge === 'paid' ? 'Reject and refund' : 'Reject'
+      const approveBlocked =
+        item.kind === 'listing' &&
+        badge === 'paid' &&
+        approvingWouldExceedLiveSponsoredCap(liveSponsoredCount, true, SPOTLIGHT_MAX_SPONSORED)
       return (
       <section class="panel">
         <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
@@ -302,6 +354,11 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
         {badge === 'paid' && sponsorship && (
           <p class="muted" style="margin-top: 0.25rem;" data-paid-boost="1">
             Stripe {sponsorship.plan} · status {sponsorship.status}. Use Reject and refund to cancel and refund; Request changes keeps the paid Boost.
+          </p>
+        )}
+        {approveBlocked && (
+          <p class="notice error" role="alert" data-sponsored-cap-block="1" style="margin-top: 0.5rem;">
+            All {SPOTLIGHT_MAX_SPONSORED} live Sponsored spots are taken. Approving would activate a 5th paid spot — Request changes, or Reject and refund, until one opens.
           </p>
         )}
         {summary.isNew ? (
@@ -375,7 +432,7 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
             </div>
             <div class="actions">
               <>
-                <button name="decision" value="approve" class="button">
+                <button name="decision" value="approve" class="button" disabled={approveBlocked} title={approveBlocked ? `All ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots are taken` : undefined}>
                   {item.kind === 'affiliate' ? 'Accept programme' : 'Approve and publish'}
                 </button>
                 <button name="decision" value="changes" class="button secondary">

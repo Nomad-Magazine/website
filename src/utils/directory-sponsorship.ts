@@ -82,10 +82,7 @@ export function boostAdminBadge(
   if (plan !== 'monthly' && plan !== 'yearly') return null
   if (!sponsorship) return 'unpaid'
   if (sponsorship.status === 'canceled') return 'refunded'
-  if (isSponsorshipActive(sponsorship) || sponsorship.status === 'incomplete' || sponsorship.status === 'past_due') {
-    return 'paid'
-  }
-  if (sponsorship.status === 'unpaid') return 'unpaid'
+  if (isSponsorshipActive(sponsorship)) return 'paid'
   return 'unpaid'
 }
 

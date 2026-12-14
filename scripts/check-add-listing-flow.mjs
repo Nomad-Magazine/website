@@ -209,10 +209,16 @@ async function walk(browser, { width, height, label, boost, mobile }) {
     })
   })
   await page.route('**/api/directory-boost-payment-status/**', async (route) => {
+    const u = new URL(route.request().url())
+    const ok = Boolean(u.searchParams.get('session_id') && u.searchParams.get('listing_id'))
     await route.fulfill({
-      status: 200,
+      status: ok ? 200 : 400,
       contentType: 'application/json',
-      body: JSON.stringify({ confirmed: true, payment_status: 'paid', status: 'complete' }),
+      body: JSON.stringify(
+        ok
+          ? { confirmed: true, payment_status: 'paid', status: 'complete' }
+          : { confirmed: false, error: 'Missing listing.' },
+      ),
     })
   })
   await page.route('**/api/directory-boost-availability/', async (route) => {

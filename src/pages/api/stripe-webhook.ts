@@ -103,7 +103,7 @@ export const POST: APIRoute = async ({ request }) => {
         const subscription = event.data.object as Stripe.Subscription
         if (isDirectorySponsorshipMetadata(subscription.metadata)) {
           requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
-          await syncDirectorySponsorshipSubscription(subscription)
+          await syncDirectorySponsorshipSubscription(stripe, subscription)
         } else {
           await handleSubscriptionCreated(subscription, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         }
@@ -114,7 +114,7 @@ export const POST: APIRoute = async ({ request }) => {
         const subscription = event.data.object as Stripe.Subscription
         if (isDirectorySponsorshipMetadata(subscription.metadata)) {
           requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
-          await syncDirectorySponsorshipSubscription(subscription)
+          await syncDirectorySponsorshipSubscription(stripe, subscription)
         } else {
           await handleSubscriptionUpdated(subscription, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         }
@@ -125,7 +125,7 @@ export const POST: APIRoute = async ({ request }) => {
         const subscription = event.data.object as Stripe.Subscription
         if (isDirectorySponsorshipMetadata(subscription.metadata)) {
           requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
-          await syncDirectorySponsorshipSubscription(subscription)
+          await syncDirectorySponsorshipSubscription(null, subscription)
         } else {
           await handleSubscriptionDeleted(subscription, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         }

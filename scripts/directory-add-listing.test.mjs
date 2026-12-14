@@ -3,6 +3,8 @@ import {
   ADD_LISTING_BOOST_BENEFITS,
   ADD_LISTING_BOOST_PLANS,
   ADD_LISTING_BOOST_SCARCITY,
+  ADD_LISTING_BOOST_SOLD_OUT_COPY,
+  addListingBoostWaitlistNote,
   ADD_LISTING_STEPS,
   addListingBoostNote,
   addListingPayload,
@@ -37,6 +39,11 @@ describe('add-listing wizard', () => {
     expect(ADD_LISTING_BOOST_PLANS.yearly.recommended).toBe(true)
     expect(ADD_LISTING_BOOST_PLANS.yearly.savingsBadge).toContain('2 months')
     expect(ADD_LISTING_BOOST_SCARCITY).toBe('Only 4 Sponsored spots')
+    expect(ADD_LISTING_BOOST_SOLD_OUT_COPY).toBe(
+      "All 4 Sponsored spots are taken. Submit free now and we'll email you when one opens.",
+    )
+    expect(addListingBoostWaitlistNote('yearly')).toContain('Boost waitlist')
+    expect(addListingBoostWaitlistNote('yearly')).toContain('Boost yearly')
     expect(ADD_LISTING_BOOST_BENEFITS.length).toBeGreaterThanOrEqual(2)
     expect(ADD_LISTING_BOOST_BENEFITS.some((line) => /one of 4 Sponsored cards/i.test(line))).toBe(true)
     expect(ADD_LISTING_BOOST_BENEFITS.every((line) => !/thousands|more clicks|top spot/i.test(line))).toBe(true)

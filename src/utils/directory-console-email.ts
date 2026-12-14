@@ -112,6 +112,78 @@ Console: ${options.consoleUrl}
   return { subject, html, text }
 }
 
+/** Owner email when a race put this Boost over the 4-spot sales cap — payment refunded. */
+export function buildOwnerBoostOverCapRefundEmail(options: {
+  title: string
+  consoleUrl: string
+  refunded: boolean
+}): ApprovalEmailContent {
+  const title = options.title.trim() || 'Your listing'
+  const subject = `Your Boost payment was refunded — ${title}`
+  const refundLine = options.refunded
+    ? 'A full refund has been issued to your original payment method.'
+    : 'We canceled the Boost subscription. If a charge appears, contact us for a full refund.'
+  const html = `<p>The Sponsored spots filled up just before your payment for ${escapeHtml(title)} went through.</p>
+<p>${escapeHtml(refundLine)}</p>
+<p>Your listing still goes ahead as a free listing and will be reviewed as usual.</p>
+<p>Manage your listing: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
+<p>— Valeria</p>`
+  const text = `The Sponsored spots filled up just before your payment for ${title} went through.
+
+${refundLine}
+
+Your listing still goes ahead as a free listing and will be reviewed as usual.
+
+Manage your listing: ${options.consoleUrl}
+
+— Valeria`
+  return { subject, html, text }
+}
+
+export function buildAdminBoostOverCapRefundEmail(options: {
+  title: string
+  listingId: string
+  reviewQueueUrl: string
+  refunded: boolean
+}): AdminSubmissionEmailContent {
+  const title = options.title.trim() || 'Untitled listing'
+  const subject = `Boost over-cap refund: ${title}`
+  const refundLine = options.refunded ? 'Full refund issued and subscription canceled.' : 'Subscription canceled; confirm refund in Stripe.'
+  const html = `<p>A Boost payment for <strong>${escapeHtml(title)}</strong> landed after all ${4} Sponsored spots were taken.</p>
+<p>${escapeHtml(refundLine)}</p>
+<p>Listing id: ${escapeHtml(options.listingId)}</p>
+<p><a href="${escapeHtml(options.reviewQueueUrl)}">Open the review queue</a></p>`
+  const text = `A Boost payment for ${title} landed after all 4 Sponsored spots were taken.
+
+${refundLine}
+
+Listing id: ${options.listingId}
+Review queue: ${options.reviewQueueUrl}`
+  return { subject, html, text }
+}
+
+export function buildAdminBoostWaitlistEmail(options: {
+  title: string
+  ownerEmail: string
+  preferredPlan: string
+  reviewQueueUrl: string
+  note?: string
+}): AdminSubmissionEmailContent {
+  const title = options.title.trim() || 'Untitled listing'
+  const subject = `Boost waitlist: ${title}`
+  const note = options.note?.trim() || ''
+  const html = `<p><strong>${escapeHtml(title)}</strong> submitted free while Sponsored spots are full.</p>
+<p>Owner: ${escapeHtml(options.ownerEmail)} · Preferred plan: ${escapeHtml(options.preferredPlan)}</p>
+${note ? `<p>${escapeHtml(note)}</p>\n` : ''}<p><a href="${escapeHtml(options.reviewQueueUrl)}">Open the review queue</a></p>`
+  const text = `${title} submitted free while Sponsored spots are full.
+
+Owner: ${options.ownerEmail}
+Preferred plan: ${options.preferredPlan}
+${note ? `\n${note}\n` : ''}
+Review queue: ${options.reviewQueueUrl}`
+  return { subject, html, text }
+}
+
 export function buildAdminSubmissionEmail(options: {
   title: string
   submissionType: 'New listing' | 'Listing edit'
