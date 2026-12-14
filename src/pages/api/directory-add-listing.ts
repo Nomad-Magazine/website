@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
-import { sendDirectoryLogin } from '~/utils/directory-auth'
+import { DIRECTORY_EMAIL_OTP_FAILED_COPY, sendDirectoryLogin } from '~/utils/directory-auth'
 import { notifyAdminBoostWaitlist, notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
 import { upsertBoostWaitlistEntry } from '~/utils/directory-boost-waitlist-store'
 import { createListing, DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
@@ -78,11 +78,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     if (!token) return json({ error: 'Enter the 6-digit code from your email.' }, 400)
     const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
     if (error) {
-      const message = error.message || ''
-      if (/expired|otp_expired/i.test(message)) {
-        return json({ error: 'That code expired. Resend a new one and try again.' }, 400)
-      }
-      return json({ error: 'That code is invalid or expired. Check it and try again, or resend.' }, 400)
+      return json({ error: DIRECTORY_EMAIL_OTP_FAILED_COPY }, 400)
     }
     return json({ ok: true })
   }

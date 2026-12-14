@@ -41,8 +41,18 @@ export function trackDirectoryAddStepComplete(stepName: string, stepNumber: numb
   trackDirectoryAddEvent('directory_add_step_complete', { step_name: stepName, step_number: stepNumber })
 }
 
+let lastBoostSelected: DirectoryAddBoostPlan | null = null
+
+/** Fire once per chosen plan (change + Continue must not double-count the same choice). */
 export function trackDirectoryAddBoostSelected(plan: DirectoryAddBoostPlan): void {
+  if (lastBoostSelected === plan) return
+  lastBoostSelected = plan
   trackDirectoryAddEvent('directory_add_boost_selected', { boost_plan: plan })
+}
+
+/** Test helper — resets the boost-selected dedupe latch. */
+export function resetDirectoryAddBoostSelectedDedupe(): void {
+  lastBoostSelected = null
 }
 
 export function trackDirectoryAddError(errorType: DirectoryAddErrorType, stepName?: string): void {
