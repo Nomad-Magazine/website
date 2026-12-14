@@ -1,3 +1,5 @@
+import { SPOTLIGHT_MAX_SPONSORED } from './directory-spotlight'
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -30,11 +32,11 @@ export function buildOwnerApprovalEmail(options: {
     ? `${title} is now live in the Nomad Directory.`
     : `${title} is updated in the Nomad Directory.`
   const boostHtml = options.boostActive
-    ? `<p>Your Boost is now active: ${safeTitle} is one of the 4 Sponsored listings on the homepage and at the top of the directory.</p>`
-    : `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. <a href="${BOOST_URL}">Boost your listing</a>.</p>`
+    ? `<p>Your Boost is now active: ${safeTitle} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.</p>`
+    : `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. <a href="${BOOST_URL}">Boost your listing</a>.</p>`
   const boostText = options.boostActive
-    ? `Your Boost is now active: ${title} is one of the 4 Sponsored listings on the homepage and at the top of the directory.`
-    : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. Boost your listing: ${BOOST_URL}`
+    ? `Your Boost is now active: ${title} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.`
+    : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. Boost your listing: ${BOOST_URL}`
   const html = `<p>${escapeHtml(opener)}</p>
 <p>View the directory: <a href="${escapeHtml(options.directoryUrl)}">${escapeHtml(options.directoryUrl)}</a><br />
 Manage your listing: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
@@ -149,11 +151,11 @@ export function buildAdminBoostOverCapRefundEmail(options: {
   const title = options.title.trim() || 'Untitled listing'
   const subject = `Boost over-cap refund: ${title}`
   const refundLine = options.refunded ? 'Full refund issued and subscription canceled.' : 'Subscription canceled; confirm refund in Stripe.'
-  const html = `<p>A Boost payment for <strong>${escapeHtml(title)}</strong> landed after all ${4} Sponsored spots were taken.</p>
+  const html = `<p>A Boost payment for <strong>${escapeHtml(title)}</strong> landed after all ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots were taken.</p>
 <p>${escapeHtml(refundLine)}</p>
 <p>Listing id: ${escapeHtml(options.listingId)}</p>
 <p><a href="${escapeHtml(options.reviewQueueUrl)}">Open the review queue</a></p>`
-  const text = `A Boost payment for ${title} landed after all 4 Sponsored spots were taken.
+  const text = `A Boost payment for ${title} landed after all ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots were taken.
 
 ${refundLine}
 

@@ -191,6 +191,15 @@ if (Astro.request.method === 'POST') {
                 refundNotice = result.refunded
                   ? 'Paid Boost refunded and subscription canceled.'
                   : 'Boost subscription canceled (no charge found to refund).'
+                try {
+                  const { error: clearPlanError } = await serviceClient()
+                    .from('directory_managed_listings')
+                    .update({ boost_plan: 'free' })
+                    .eq('id', listingId)
+                  if (clearPlanError) throw clearPlanError
+                } catch (clearError) {
+                  console.error('[DIRECTORY] Failed to clear boost_plan after reject refund', listingId, clearError)
+                }
               } else {
                 refundNotice = 'Paid Boost — automatic refund failed. Refund needed in Stripe.'
                 console.error('[DIRECTORY] Boost refund on reject failed', listingId, result.error)

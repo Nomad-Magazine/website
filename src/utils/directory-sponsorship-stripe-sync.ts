@@ -10,14 +10,13 @@ import {
   sponsorshipBecameInactive,
   type SponsorshipNotifyState,
 } from './directory-owner-notifications'
+import { isOverCapCanceledStatus, OVER_CAP_CANCELED_STATUS, type CapRankRow } from './directory-boost-cap'
 import {
-  isOverCapCanceledStatus,
-  OVER_CAP_CANCELED_STATUS,
-  subscriptionExceedsSponsoredSalesCap,
-  type CapRankRow,
-} from './directory-boost-cap'
-import { SPOTLIGHT_MAX_SPONSORED } from './directory-spotlight'
-import { cancelThenMaybeRefund, type StripeCancelRefundClient } from './directory-sponsorship-refund-core'
+  enforceSponsoredSalesCapAfterUpsert as enforceCapCore,
+  type CapEnforceMailer,
+  type CapEnforceStore,
+} from './directory-boost-cap-enforce'
+import type { StripeCancelRefundClient } from './directory-sponsorship-refund-core'
 import { notifyAdminBoostOverCapRefund, notifyOwnerBoostOverCapRefund } from './directory-console-notify'
 
 function priceIds() {
@@ -59,7 +58,6 @@ async function notifyBoostTransition(options: {
   listingId: string
   userId: string
   previous: SponsorshipNotifyState | null
-  /** False when the previous-state lookup errored — do not guess an activation. */
   previousKnown: boolean
   next: SponsorshipNotifyState
 }) {
@@ -84,43 +82,22 @@ async function notifyBoostTransition(options: {
   }
 }
 
-export type CapEnforceStore = {
-  loadCapRows: () => Promise<CapRankRow[]>
-  loadRowStatus: (listingId: string, subscriptionId: string) => Promise<string | null>
-  markOverCapCanceled: (listingId: string, subscriptionId: string) => Promise<void>
-  clearBoostPlan: (listingId: string) => Promise<void>
-}
-
-export type CapEnforceMailer = {
-  notifyOwner: (options: {
-    ownerId: string
-    title: string
-    refunded: boolean
-    origin?: string
-  }) => Promise<unknown>
-  notifyAdmin: (options: {
-    title: string
-    listingId: string
-    refunded: boolean
-    origin?: string
-  }) => Promise<unknown>
-}
-
 function createdUnixFromIso(value: string | null | undefined): number {
   const ms = value ? Date.parse(value) : NaN
   if (Number.isNaN(ms)) return 0
   return Math.floor(ms / 1000)
 }
 
-export function createDefaultCapEnforceStore(stripe: StripeCancelRefundClient & {
-  subscriptions: StripeCancelRefundClient['subscriptions'] & {
-    retrieve: (id: string, params?: { expand?: string[] }) => Promise<{
-      status: string
-      created?: number
-      latest_invoice?: unknown
-    }>
+type CapStripeClient = {
+  subscriptions: {
+    retrieve: (
+      id: string,
+      params?: { expand?: string[] },
+    ) => Promise<{ status: string; created?: number; latest_invoice?: unknown }>
   }
-}): CapEnforceStore {
+}
+
+export function createDefaultCapEnforceStore(stripe: CapStripeClient): CapEnforceStore {
   return {
     async loadCapRows() {
       const { data, error } = await serviceClient()
@@ -185,12 +162,6 @@ function defaultMailer(): CapEnforceMailer {
   }
 }
 
-/**
- * Cancel Stripe first; only then mark `canceled_over_cap` and email once.
- * Visibility: over-cap rows never stay `active`/`trialing` after a successful cancel,
- * and we refuse to resurrect `canceled_over_cap` on later webhook upserts.
- * Ranking by Stripe Subscription.created ensures renewals of top-4 spots are never refunded.
- */
 export async function enforceSponsoredSalesCapAfterUpsert(
   stripe: StripeCancelRefundClient,
   options: {
@@ -199,51 +170,13 @@ export async function enforceSponsoredSalesCapAfterUpsert(
     subscriptionId: string
     title?: string
     origin?: string
-    maxSpots?: number
-    store?: CapEnforceStore
-    mailer?: CapEnforceMailer
   },
-): Promise<{ overCap: boolean; refunded?: boolean; skipped?: boolean }> {
-  const store = options.store ?? createDefaultCapEnforceStore(stripe as Parameters<typeof createDefaultCapEnforceStore>[0])
-  const mailer = options.mailer ?? defaultMailer()
-  const maxSpots = options.maxSpots ?? SPOTLIGHT_MAX_SPONSORED
-
-  const existingStatus = await store.loadRowStatus(options.listingId, options.subscriptionId)
-  if (isOverCapCanceledStatus(existingStatus)) {
-    // Idempotent retry: ensure Stripe is canceled; never re-email.
-    const retry = await cancelThenMaybeRefund(stripe, options.subscriptionId)
-    if (!retry.ok) throw new Error(retry.error || 'Stripe cancel failed on over-cap retry.')
-    return { overCap: true, refunded: retry.refunded, skipped: true }
-  }
-
-  const capRows = await store.loadCapRows()
-  if (!subscriptionExceedsSponsoredSalesCap(capRows, options.subscriptionId, maxSpots)) {
-    return { overCap: false }
-  }
-
-  const result = await cancelThenMaybeRefund(stripe, options.subscriptionId)
-  if (!result.ok) {
-    throw new Error(result.error || 'Stripe cancel failed for over-cap sponsorship.')
-  }
-
-  await store.markOverCapCanceled(options.listingId, options.subscriptionId)
-  await store.clearBoostPlan(options.listingId)
-
-  const title = options.title?.trim() || 'Your listing'
-  await mailer.notifyOwner({
-    ownerId: options.userId,
-    title,
-    refunded: result.refunded,
-    origin: options.origin,
+) {
+  return enforceCapCore(stripe, {
+    ...options,
+    store: createDefaultCapEnforceStore(stripe as CapStripeClient),
+    mailer: defaultMailer(),
   })
-  await mailer.notifyAdmin({
-    title,
-    listingId: options.listingId,
-    refunded: result.refunded,
-    origin: options.origin,
-  })
-
-  return { overCap: true, refunded: result.refunded }
 }
 
 async function listingTitle(listingId: string): Promise<string> {
@@ -278,7 +211,6 @@ export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: 
   const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
   const lookup = await previousSponsorship(listingId)
   if (lookup.ok && isOverCapCanceledStatus(lookup.status) && countsTowardCap(subscription.status)) {
-    // Do not resurrect an over-cap canceled row from a stale active payload.
     await enforceSponsoredSalesCapAfterUpsert(stripe, {
       listingId,
       userId,

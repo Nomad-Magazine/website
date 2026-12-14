@@ -81,7 +81,7 @@ export function boostAdminBadge(
   const plan = (boostPlan || 'free').toLowerCase()
   if (plan !== 'monthly' && plan !== 'yearly') return null
   if (!sponsorship) return 'unpaid'
-  if (sponsorship.status === 'canceled') return 'refunded'
+  if (sponsorship.status === 'canceled' || sponsorship.status === 'canceled_over_cap') return 'refunded'
   if (isSponsorshipActive(sponsorship)) return 'paid'
   return 'unpaid'
 }

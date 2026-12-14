@@ -10,6 +10,7 @@ import {
   ADD_LISTING_BOOST_PLANS,
   ADD_LISTING_BOOST_SCARCITY,
   ADD_LISTING_BOOST_SOLD_OUT_COPY,
+  ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
   ADD_LISTING_STEPS,
 } from '~/utils/directory-add-listing'
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
@@ -183,6 +184,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
             <div id="boost-sold-out" class="hidden rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950" role="status">
               <p class="font-semibold">Sponsored spots are full</p>
               <p class="text-orange-900/80 mt-0.5">{ADD_LISTING_BOOST_SOLD_OUT_COPY}</p>
+              <label class="mt-3 flex items-start gap-2 cursor-pointer">
+                <input type="checkbox" id="boost-waitlist-opt-in" class="mt-1" />
+                <span>{ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL}</span>
+              </label>
             </div>
 
             <div id="boost-plans" class="space-y-3">
@@ -370,6 +375,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
           <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Sponsored spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
           <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Sponsored spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
           <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review as a free listing.</p>
+          <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Sponsored spot opens.</p>
           <div id="done-actions" class="flex flex-col sm:flex-row sm:flex-nowrap sm:items-center gap-3 pt-2">
             <button type="button" id="done-complete-payment" hidden class={primaryButton}>Complete payment</button>
             <a href="/console/" class={secondaryButton} id="done-console-link">Go to my listings</a>
@@ -722,6 +728,19 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
   let waitlistPreferredPlan: 'monthly' | 'yearly' = 'yearly'
 
+  async function recordBoostWaitlist(listingId: string, plan: 'monthly' | 'yearly') {
+    try {
+      await fetch('/api/directory-boost-waitlist/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ listing_id: listingId, preferred_plan: plan }),
+      })
+    } catch {
+      /* Admin email is best-effort. */
+    }
+  }
+
   async function refreshSoldOutBanner() {
     const banner = byId('boost-sold-out')
     const plans = byId('boost-plans')
@@ -740,6 +759,9 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
         if (free) free.checked = true
         save()
+      } else {
+        const optIn = byId<HTMLInputElement>('boost-waitlist-opt-in')
+        if (optIn) optIn.checked = false
       }
     } catch {
       banner.classList.add('hidden')
@@ -753,11 +775,13 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     plan?: 'monthly' | 'yearly'
     listingId?: string
     paymentConfirmed?: boolean
+    waitlistConfirmed?: boolean
   }) {
     byId('done-title').textContent = options.title
     byId('done-boost-paid').classList.add('hidden')
     byId('done-boost-canceled').classList.add('hidden')
     byId('done-boost-sold-out').classList.add('hidden')
+    byId('done-boost-waitlist-confirmed').classList.add('hidden')
     const payBtn = byId<HTMLButtonElement>('done-complete-payment')
     const consoleLink = byId<HTMLAnchorElement>('done-console-link')
     const directoryLink = byId<HTMLAnchorElement>('done-directory-link')
@@ -776,6 +800,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     } else if (options.mode === 'sold_out') {
       byId('done-heading').textContent = 'Submitted — Sponsored spots are full'
       byId('done-boost-sold-out').classList.remove('hidden')
+      if (options.waitlistConfirmed) byId('done-boost-waitlist-confirmed').classList.remove('hidden')
       consoleLink.className = primaryButton
     } else if (options.mode === 'canceled' && options.plan && options.listingId) {
       byId('done-heading').textContent = 'Submitted — complete Boost payment'
@@ -828,8 +853,10 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     for (const name of ['title', 'category', 'website', 'description', 'location', 'special_offer', 'boost', 'contact_first_name', 'contact_last_name'] as const) body.set(name, state.values[name])
     body.set('newsletter_opt_in', state.values.newsletter_opt_in ? 'true' : 'false')
     const soldOutBanner = byId('boost-sold-out')
-    if (soldOutBanner && !soldOutBanner.classList.contains('hidden')) {
+    const waitlistOptIn = byId<HTMLInputElement>('boost-waitlist-opt-in')?.checked === true
+    if (soldOutBanner && !soldOutBanner.classList.contains('hidden') && waitlistOptIn) {
       body.set('boost_waitlist_plan', waitlistPreferredPlan)
+      body.set('boost_waitlist_opt_in', 'true')
     }
     if (state.logo) {
       const blob = await (await fetch(state.logo)).blob()
@@ -859,7 +886,9 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
         } catch (err) {
           // Listing already submitted — never return to the wizard (avoids duplicate submit).
           if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
-            showDoneScreen({ title, mode: 'sold_out' })
+            // They chose Boost; record waitlist automatically when checkout is sold out.
+            await recordBoostWaitlist(listingId, boost)
+            showDoneScreen({ title, mode: 'sold_out', waitlistConfirmed: true })
             history.replaceState(null, '', '/nomad-directory-add/')
             return
           }
@@ -875,7 +904,11 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
       clearSaved()
       clearPendingBoost()
       const soldOutDone = soldOutBanner && !soldOutBanner.classList.contains('hidden')
-      showDoneScreen({ title, mode: soldOutDone ? 'sold_out' : 'free' })
+      showDoneScreen({
+        title,
+        mode: soldOutDone ? 'sold_out' : 'free',
+        waitlistConfirmed: soldOutDone && waitlistOptIn,
+      })
       history.replaceState(null, '', '/nomad-directory-add/')
     } catch (err) {
       showView('wizard')

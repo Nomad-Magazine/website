@@ -70,7 +70,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   if (sponsoredSalesCapReached(capRows ?? [], SPOTLIGHT_MAX_SPONSORED)) {
     return json(
       {
-        error: `All ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots are taken. Submit free now and we'll email you when one opens.`,
+        error: `All ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots are taken. Submit free now.`,
         code: 'sold_out',
       },
       409,
