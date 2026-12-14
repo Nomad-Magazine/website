@@ -249,36 +249,24 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
 
             <div id="boost-preview-block">
               <h3 class="text-sm font-semibold text-gray-900 mb-2">Sponsored card preview</h3>
-              <div class="w-full rounded-2xl bg-neutral-900 p-3 md:p-4 border border-white/10">
-                <article
-                  id="boost-spotlight-preview"
-                  class="flex w-full max-w-xs flex-col overflow-hidden rounded-2xl border border-orange-400/40 bg-white/5 shadow-[0_0_0_1px_rgba(251,146,60,0.15)]"
-                  aria-label="Sponsored spotlight preview of your listing"
-                >
-                  <div class="relative aspect-8/5 w-full overflow-hidden bg-linear-to-br from-neutral-800 via-neutral-900 to-black">
-                    <span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full bg-orange-500/95 px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase text-white ring-1 ring-white/30">Sponsored</span>
-                    <div class="absolute inset-0 flex items-center justify-center p-6">
-                      <div class={`${directoryLogoBoxClass} h-16 w-16 rounded-xl`}>
-                        <img id="boost-spot-logo" alt="" class="hidden w-full h-full object-cover" width="64" height="64" />
-                        <span id="boost-spot-initial" class={directoryLogoInitialClass} aria-hidden="true"></span>
-                      </div>
-                    </div>
+              <article
+                id="boost-spotlight-preview"
+                class="relative w-full rounded-xl border border-orange-400/50 bg-neutral-900 p-3.5 shadow-[0_0_0_1px_rgba(251,146,60,0.12),0_8px_24px_-12px_rgba(251,146,60,0.45)]"
+                aria-label="Sponsored spotlight preview of your listing"
+              >
+                <span class="mb-2.5 inline-block whitespace-nowrap rounded-full bg-orange-500 px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase text-white">Sponsored</span>
+                <div class="flex min-w-0 items-start gap-3">
+                  <div class={`${directoryLogoBoxClass} h-12 w-12 shrink-0 rounded-lg`}>
+                    <img id="boost-spot-logo" alt="" class="hidden h-full w-full object-cover" width="48" height="48" />
+                    <span id="boost-spot-initial" class={directoryLogoInitialClass} aria-hidden="true"></span>
                   </div>
-                  <div class="flex min-h-[5.5rem] flex-1 flex-col gap-2 p-3">
-                    <div class="flex items-start gap-2">
-                      <div class={`${directoryLogoBoxClass} h-10 w-10 shrink-0 rounded-lg`}>
-                        <img id="boost-spot-logo-sm" alt="" class="hidden h-full w-full object-cover" width="40" height="40" />
-                        <span id="boost-spot-initial-sm" class="font-bold text-sm text-white" aria-hidden="true"></span>
-                      </div>
-                      <div class="min-w-0 flex-1">
-                        <h3 id="boost-spot-title" class="line-clamp-1 text-sm font-bold text-white"></h3>
-                        <span id="boost-spot-category" class="mt-1 inline-block rounded-full border border-yellow-400/30 bg-yellow-400/15 px-2 py-0.5 text-[10px] font-medium text-yellow-400"></span>
-                      </div>
-                    </div>
-                    <p id="boost-spot-description" class="line-clamp-2 text-xs leading-relaxed text-gray-300"></p>
+                  <div class="min-w-0 flex-1">
+                    <h3 id="boost-spot-title" class="truncate text-sm font-bold leading-tight text-white"></h3>
+                    <span id="boost-spot-category" class="mt-1.5 inline-block max-w-full truncate rounded-full border border-yellow-400/30 bg-yellow-400/15 px-2 py-0.5 text-[10px] font-medium text-yellow-400"></span>
+                    <p id="boost-spot-description" class="mt-2 line-clamp-2 text-xs leading-relaxed text-gray-300"></p>
                   </div>
-                </article>
-              </div>
+                </div>
+              </article>
             </div>
 
             <div class="hidden md:block">
@@ -621,8 +609,7 @@ const monthlyPlan = ADD_LISTING_BOOST_PLANS.monthly
     byId('logo-initial').classList.toggle('hidden', Boolean(state.logo))
     byId('logo-remove').classList.toggle('hidden', !state.logo)
     setPreviewLogo('card-logo', 'card-initial')
-    setPreviewLogo('boost-spot-logo', 'boost-spot-initial')
-    setPreviewLogo('boost-spot-logo-sm', 'boost-spot-initial-sm', 'h-full w-full object-cover')
+    setPreviewLogo('boost-spot-logo', 'boost-spot-initial', 'h-full w-full object-cover')
   }
 
   function oneLine(text: string, max = 120) {
