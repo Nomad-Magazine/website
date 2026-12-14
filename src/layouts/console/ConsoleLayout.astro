@@ -2,6 +2,11 @@
 import '../../styles/global.css'
 import '../../styles/console.css'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
+import {
+  formatRelativeTime,
+  notificationTone,
+  type OwnerNotificationRow,
+} from '~/utils/directory-owner-notifications'
 interface Props {
   title?: string
   currentPage?: string
@@ -9,6 +14,42 @@ interface Props {
 const { title = 'Your directory', currentPage = '' } = Astro.props
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await supabase.rpc('directory_is_admin')
+const {
+  data: { user },
+} = await supabase.auth.getUser()
+let notifications: OwnerNotificationRow[] = []
+if (user) {
+  try {
+    const { data, error } = await supabase
+      .from('directory_owner_notifications')
+      .select('id, user_id, listing_id, type, title, body, link, read_at, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(40)
+    if (error) {
+      console.error('[directory-notifications] load failed', { message: error.message })
+    } else {
+      notifications = (data as OwnerNotificationRow[] | null) ?? []
+    }
+  } catch (err) {
+    console.error('[directory-notifications] load error', {
+      message: err instanceof Error ? err.message : 'unknown',
+    })
+  }
+}
+const unreadCount = notifications.filter((n) => !n.read_at).length
+const unreadLabel = unreadCount > 9 ? '9+' : String(unreadCount)
+const nowMs = Date.now()
+const panelItems = notifications.map((n) => ({
+  id: n.id,
+  type: n.type,
+  title: n.title,
+  body: n.body,
+  link: n.link?.startsWith('/') ? n.link : '/console/',
+  unread: !n.read_at,
+  relative: formatRelativeTime(n.created_at, nowMs),
+  tone: notificationTone(n.type),
+}))
 const nav = isAdmin
   ? [
       { href: '/console/', label: 'My listings', id: 'dashboard' },
@@ -63,8 +104,153 @@ const nav = isAdmin
         <form class="signout" method="POST" action="/console/logout/" aria-label="Sign out"><button class="button secondary" type="submit">Sign out</button></form>
       </aside>
       <main class="console-main" id="main-content">
-        <header class="console-topbar"><h1>{title}</h1><a class="link" href="/nomad_directory/">View directory ↗</a></header><div class="console-content"><slot /></div>
+        <header class="console-topbar">
+          <h1>{title}</h1>
+          <div class="console-topbar-actions">
+            <div class="console-notifications" data-console-notifications>
+              <button
+                type="button"
+                class="console-notifications-trigger"
+                aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-controls="console-notifications-panel"
+                data-notifications-trigger
+              >
+                <svg class="console-notifications-bell" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9"></path>
+                  <path d="M10 21a2 2 0 0 0 4 0"></path>
+                </svg>
+                {
+                  unreadCount > 0 && (
+                    <span class="console-notifications-dot" data-notifications-dot aria-hidden="true">{unreadLabel}</span>
+                  )
+                }
+              </button>
+              <div
+                id="console-notifications-panel"
+                class="console-notifications-panel"
+                role="dialog"
+                aria-modal="false"
+                aria-label="Notifications"
+                hidden
+                data-notifications-panel
+              >
+                <div class="console-notifications-header">
+                  <p class="console-notifications-heading">Notifications</p>
+                  <button type="button" class="console-notifications-mark" data-notifications-mark-all>
+                    Mark all as read
+                  </button>
+                </div>
+                {
+                  panelItems.length === 0 ? (
+                    <p class="console-notifications-empty" data-notifications-empty>
+                      No notifications yet. We'll let you know here when something changes on your listings.
+                    </p>
+                  ) : (
+                    <ul class="console-notifications-list" data-notifications-list>
+                      {panelItems.map((item) => (
+                        <li class:list={['console-notifications-item', item.unread && 'is-unread']} data-notification-id={item.id} data-unread={item.unread ? '1' : '0'}>
+                          <span class:list={['console-notifications-tone', `tone-${item.tone}`]} aria-hidden="true"></span>
+                          <div class="console-notifications-body">
+                            <a href={item.link} class="console-notifications-link">{item.title}</a>
+                            <time class="console-notifications-time">{item.relative}</time>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                }
+              </div>
+            </div>
+            <a class="link" href="/nomad_directory/">View directory ↗</a>
+          </div>
+        </header>
+        <div class="console-content"><slot /></div>
       </main>
     </div>
+    <script>
+      ;(() => {
+        const root = document.querySelector('[data-console-notifications]')
+        if (!(root instanceof HTMLElement)) return
+        const trigger = root.querySelector('[data-notifications-trigger]')
+        const panel = root.querySelector('[data-notifications-panel]')
+        const markAll = root.querySelector('[data-notifications-mark-all]')
+        const dot = root.querySelector('[data-notifications-dot]')
+        if (!(trigger instanceof HTMLButtonElement) || !(panel instanceof HTMLElement)) return
+
+        let open = false
+        let markedOnOpen = false
+
+        const unreadIds = () =>
+          Array.from(panel.querySelectorAll('[data-notification-id][data-unread="1"]'))
+            .map((el) => el.getAttribute('data-notification-id'))
+            .filter((id): id is string => Boolean(id))
+
+        const clearUnreadUi = (ids?: string[]) => {
+          const selector = ids?.length
+            ? ids.map((id) => `[data-notification-id="${id}"]`).join(',')
+            : '[data-notification-id][data-unread="1"]'
+          panel.querySelectorAll(selector).forEach((el) => {
+            el.classList.remove('is-unread')
+            el.setAttribute('data-unread', '0')
+          })
+          if (dot) dot.remove()
+          trigger.setAttribute('aria-label', 'Notifications')
+        }
+
+        const markRead = async (action: 'mark_read' | 'mark_all', ids?: string[]) => {
+          try {
+            await fetch('/api/directory-owner-notifications/', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify(action === 'mark_all' ? { action } : { action, ids }),
+            })
+          } catch {
+            /* keep UI optimistic; next load will reconcile */
+          }
+        }
+
+        const setOpen = (next: boolean) => {
+          open = next
+          panel.hidden = !next
+          trigger.setAttribute('aria-expanded', next ? 'true' : 'false')
+          if (next) {
+            const ids = unreadIds()
+            if (ids.length && !markedOnOpen) {
+              markedOnOpen = true
+              clearUnreadUi(ids)
+              void markRead('mark_read', ids)
+            }
+            const first = panel.querySelector('a, button')
+            if (first instanceof HTMLElement) first.focus()
+          } else {
+            trigger.focus()
+          }
+        }
+
+        trigger.addEventListener('click', () => setOpen(!open))
+
+        markAll?.addEventListener('click', () => {
+          clearUnreadUi()
+          void markRead('mark_all')
+        })
+
+        document.addEventListener('keydown', (event) => {
+          if (!open) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            setOpen(false)
+          }
+        })
+
+        document.addEventListener('click', (event) => {
+          if (!open) return
+          const target = event.target
+          if (target instanceof Node && !root.contains(target)) setOpen(false)
+        })
+      })()
+    </script>
   </body>
 </html>

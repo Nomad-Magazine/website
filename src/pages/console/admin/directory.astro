@@ -93,6 +93,7 @@ if (Astro.request.method === 'POST') {
           title: listingReview.title,
           firstPublish: !listingReview.hadPublished,
           listingId: listingReview.publicId,
+          managedListingId: listingId,
           origin: Astro.url.origin,
         })
       } else {
@@ -101,6 +102,7 @@ if (Astro.request.method === 'POST') {
           title: listingReview.title,
           feedback: notes,
           isLive: listingReview.hadPublished,
+          managedListingId: listingId,
           origin: Astro.url.origin,
         })
       }

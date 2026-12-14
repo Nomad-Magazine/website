@@ -218,6 +218,8 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         isNewListing: true,
         origin: url.origin,
         note: addListingBoostNote(values.boost),
+        ownerId: user.id,
+        managedListingId: listingId ?? undefined,
       })
       return json({ ok: true, id: listingId })
     } catch (err) {

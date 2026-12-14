@@ -12,6 +12,7 @@ import {
   resolveConsoleNotificationRecipient,
   type DirectoryEmailEnv,
 } from './directory-console-email-routing'
+import { notifyOwnerInApp } from './directory-owner-notifications'
 
 type ResendResult = { ok: boolean; status?: number; error?: string }
 
@@ -122,9 +123,17 @@ export function notifyOwnerListingApproved(options: {
   firstPublish: boolean
   /** Public directory id of the listing (legacy SmartSuite id or listing id), used to link straight to its card. */
   listingId?: string
+  /** Managed listing uuid for in-console notification rows. */
+  managedListingId?: string
   origin?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
+    await notifyOwnerInApp({
+      userId: options.ownerId,
+      listingId: options.managedListingId,
+      type: options.firstPublish ? 'listing_published' : 'listing_edit_approved',
+      listingTitle: options.title,
+    })
     const base = siteOrigin(options.origin)
     const content = buildOwnerApprovalEmail({
       title: options.title,
@@ -141,9 +150,17 @@ export function notifyOwnerListingChangesRequested(options: {
   title: string
   feedback: string
   isLive?: boolean
+  managedListingId?: string
   origin?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
+    await notifyOwnerInApp({
+      userId: options.ownerId,
+      listingId: options.managedListingId,
+      type: 'changes_requested',
+      listingTitle: options.title,
+      reviewNotes: options.feedback,
+    })
     const base = siteOrigin(options.origin)
     const content = buildOwnerChangesRequestedEmail({
       title: options.title,
@@ -160,8 +177,18 @@ export function notifyAdminListingSubmitted(options: {
   isNewListing: boolean
   origin?: string
   note?: string
+  ownerId?: string
+  managedListingId?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
+    if (options.ownerId) {
+      await notifyOwnerInApp({
+        userId: options.ownerId,
+        listingId: options.managedListingId,
+        type: 'listing_submitted',
+        listingTitle: options.title,
+      })
+    }
     const routing = emailEnv()
     const adminLive =
       optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
