@@ -16,6 +16,10 @@ function isSameSubscription(
   return Boolean(stored && incoming && stored === incoming)
 }
 
+function isCapActiveStatus(status: string | null | undefined): boolean {
+  return status === 'active' || status === 'trialing'
+}
+
 /**
  * Skip upsert only for the same over-cap subscription (idempotent cancel retry).
  * A new subscription id after `canceled_over_cap` must upsert and be ranked against the live cap.
@@ -63,10 +67,35 @@ export function shouldBlockActiveOverwrite(options: {
   if (!isSameSubscription(options.storedSubscriptionId, options.incomingSubscriptionId)) {
     return false
   }
-  const liveActive = options.liveStatus === 'active' || options.liveStatus === 'trialing'
-  if (!liveActive) return false
+  if (!isCapActiveStatus(options.liveStatus)) return false
   if (isOverCapCanceledStatus(options.dbStatus)) return true
   if (options.dbStatus === 'canceled') return true
+  return false
+}
+
+/**
+ * Ignore stale/foreign subscription events after a re-buy (or any other subscription swap).
+ *
+ * When the DB already stores a different subscription id:
+ * - drop incoming events that are not active/trialing (late canceled/deleted for S1 must not
+ *   overwrite live S2, fire ended emails, or notify the waitlist)
+ * - never let a non-active foreign status overwrite a stored active/trialing row
+ *
+ * Callers should return handled with no write and no side-effect emails.
+ */
+export function shouldIgnoreForeignSubscriptionEvent(options: {
+  dbStatus: string | null | undefined
+  liveStatus: string
+  storedSubscriptionId?: string | null
+  incomingSubscriptionId?: string | null
+}): boolean {
+  const stored = options.storedSubscriptionId?.trim() || ''
+  const incoming = options.incomingSubscriptionId?.trim() || ''
+  if (!stored || !incoming || stored === incoming) return false
+
+  // Non-active foreign event: ignore always (covers late canceled after re-buy, and
+  // protects any stored active/trialing row from being overwritten by another sub's end).
+  if (!isCapActiveStatus(options.liveStatus)) return true
   return false
 }
 

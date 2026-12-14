@@ -3,6 +3,7 @@ import { OVER_CAP_CANCELED_STATUS } from '../src/utils/directory-boost-cap.ts'
 import {
   resolveSponsorshipSyncStatus,
   shouldBlockActiveOverwrite,
+  shouldIgnoreForeignSubscriptionEvent,
   shouldSkipSponsorshipUpsert,
 } from '../src/utils/directory-sponsorship-sync-guard.ts'
 
@@ -93,6 +94,63 @@ describe('directory sponsorship sync guards', () => {
         liveStatus: 'active',
         storedSubscriptionId: 'sub_a',
         incomingSubscriptionId: 'sub_a',
+      }),
+    ).toBe(false)
+  })
+
+  test('late canceled for old subscription after re-buy is ignored (no overwrite/email/waitlist)', () => {
+    // Stored row is the paying re-buy (S2). Late deleted/canceled for S1 must be dropped.
+    expect(
+      shouldIgnoreForeignSubscriptionEvent({
+        dbStatus: 'active',
+        liveStatus: 'canceled',
+        storedSubscriptionId: 'sub_new',
+        incomingSubscriptionId: 'sub_old',
+      }),
+    ).toBe(true)
+    expect(
+      shouldIgnoreForeignSubscriptionEvent({
+        dbStatus: 'trialing',
+        liveStatus: 'incomplete_expired',
+        storedSubscriptionId: 'sub_new',
+        incomingSubscriptionId: 'sub_old',
+      }),
+    ).toBe(true)
+    // Same subscription may still process its own canceled event.
+    expect(
+      shouldIgnoreForeignSubscriptionEvent({
+        dbStatus: 'active',
+        liveStatus: 'canceled',
+        storedSubscriptionId: 'sub_new',
+        incomingSubscriptionId: 'sub_new',
+      }),
+    ).toBe(false)
+  })
+
+  test('old-subscription event while stored row is active is ignored', () => {
+    expect(
+      shouldIgnoreForeignSubscriptionEvent({
+        dbStatus: 'active',
+        liveStatus: 'canceled',
+        storedSubscriptionId: 'sub_live',
+        incomingSubscriptionId: 'sub_stale',
+      }),
+    ).toBe(true)
+    expect(
+      shouldIgnoreForeignSubscriptionEvent({
+        dbStatus: 'trialing',
+        liveStatus: 'past_due',
+        storedSubscriptionId: 'sub_live',
+        incomingSubscriptionId: 'sub_stale',
+      }),
+    ).toBe(true)
+    // A new active/trialing subscription (legitimate re-buy) is not ignored.
+    expect(
+      shouldIgnoreForeignSubscriptionEvent({
+        dbStatus: 'canceled',
+        liveStatus: 'active',
+        storedSubscriptionId: 'sub_old',
+        incomingSubscriptionId: 'sub_new',
       }),
     ).toBe(false)
   })

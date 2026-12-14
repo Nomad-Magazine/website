@@ -197,6 +197,53 @@ describe('enforceSponsoredSalesCapAfterUpsert', () => {
     expect(calls.map((c) => c[0])).toContain('retrieve')
   })
 
+  test('over-cap re-buy when cap is full is canceled and refunded once with a single email', async () => {
+    // Listing previously held sub_old as canceled_over_cap; re-buy sub_new upserted while 4 spots are taken.
+    const { client, calls } = mockStripe()
+    const marked = []
+    const cleared = []
+    const mails = []
+    const statuses = {
+      'listing-rebuy:sub_old': OVER_CAP_CANCELED_STATUS,
+      'listing-rebuy:sub_new': 'active',
+    }
+    const result = await enforceSponsoredSalesCapAfterUpsert(client, {
+      listingId: 'listing-rebuy',
+      userId: 'user-rebuy',
+      subscriptionId: 'sub_new',
+      title: 'Rebuy Cafe',
+      store: {
+        loadCapRows: async () => [
+          row('sub_1', 1),
+          row('sub_2', 2),
+          row('sub_3', 3),
+          row('sub_4', 4),
+          row('sub_new', 500, 'listing-rebuy'),
+        ],
+        loadRowStatus: async (listingId, subscriptionId) =>
+          statuses[`${listingId}:${subscriptionId}`] || 'active',
+        markOverCapCanceled: async (listingId, subscriptionId) => {
+          marked.push([listingId, subscriptionId])
+          statuses[`${listingId}:${subscriptionId}`] = OVER_CAP_CANCELED_STATUS
+        },
+        clearBoostPlan: async (listingId) => {
+          cleared.push(listingId)
+        },
+      },
+      mailer: {
+        notifyOwner: async (opts) => mails.push(['owner', opts]),
+        notifyAdmin: async (opts) => mails.push(['admin', opts]),
+      },
+      maxSpots: 4,
+    })
+    expect(result.overCap).toBe(true)
+    expect(result.refunded).toBe(true)
+    expect(calls.map((c) => c[0])).toEqual(['retrieve', 'cancel', 'refund'])
+    expect(marked).toEqual([['listing-rebuy', 'sub_new']])
+    expect(cleared).toEqual(['listing-rebuy'])
+    expect(mails.map((m) => m[0])).toEqual(['owner', 'admin'])
+  })
+
   test('re-buy after canceled_over_cap with a free spot is not auto-canceled', async () => {
     // Listing previously held sub_old as canceled_over_cap; new sub_new was upserted as active.
     // loadRowStatus for sub_new must not inherit the old over-cap marker (keyed by subscription id).

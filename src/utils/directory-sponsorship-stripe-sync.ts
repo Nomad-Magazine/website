@@ -25,6 +25,7 @@ import {
 import {
   resolveSponsorshipSyncStatus,
   shouldBlockActiveOverwrite,
+  shouldIgnoreForeignSubscriptionEvent,
   shouldSkipSponsorshipUpsert,
 } from './directory-sponsorship-sync-guard'
 import {
@@ -310,6 +311,18 @@ export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: 
   }
   if (
     lookup.ok &&
+    shouldIgnoreForeignSubscriptionEvent({
+      dbStatus: lookup.status,
+      liveStatus: subscription.status,
+      storedSubscriptionId: storedSubId,
+      incomingSubscriptionId: subscriptionId,
+    })
+  ) {
+    // Late/retried event for an old subscription after a re-buy — no write, no emails.
+    return true
+  }
+  if (
+    lookup.ok &&
     shouldBlockActiveOverwrite({
       dbStatus: lookup.status,
       liveStatus: subscription.status,
@@ -378,6 +391,19 @@ export async function syncDirectorySponsorshipSubscription(
         title: await listingTitle(listingId),
       })
     }
+    return true
+  }
+
+  if (
+    lookup.ok &&
+    shouldIgnoreForeignSubscriptionEvent({
+      dbStatus: lookup.status,
+      liveStatus: live.status,
+      storedSubscriptionId: storedSubId,
+      incomingSubscriptionId: live.id,
+    })
+  ) {
+    // Late/retried event for an old subscription after a re-buy — no write, no emails, no waitlist.
     return true
   }
 
