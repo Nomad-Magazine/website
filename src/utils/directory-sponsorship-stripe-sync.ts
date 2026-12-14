@@ -39,14 +39,19 @@ function priceIds() {
 }
 
 type PreviousLookup =
-  | { ok: true; previous: SponsorshipNotifyState | null; status?: string | null }
+  | {
+      ok: true
+      previous: SponsorshipNotifyState | null
+      status?: string | null
+      stripeSubscriptionId?: string | null
+    }
   | { ok: false }
 
 async function previousSponsorship(listingId: string): Promise<PreviousLookup> {
   try {
     const { data, error } = await serviceClient()
       .from('directory_sponsorships')
-      .select('status, plan')
+      .select('status, plan, stripe_subscription_id')
       .eq('listing_id', listingId)
       .maybeSingle()
     if (error) {
@@ -60,6 +65,7 @@ async function previousSponsorship(listingId: string): Promise<PreviousLookup> {
       ok: true,
       previous: { status: String(data.status), plan: data.plan ? String(data.plan) : null },
       status: data.status ? String(data.status) : null,
+      stripeSubscriptionId: data.stripe_subscription_id ? String(data.stripe_subscription_id) : null,
     }
   } catch (err) {
     console.error('[directory-notifications] previous sponsorship lookup failed', {
@@ -289,7 +295,9 @@ export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: 
   const plan = planFromSubscription(subscription, monthly, yearly) ?? (session.metadata?.plan === 'yearly' ? 'yearly' : 'monthly')
   const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
   const lookup = await previousSponsorship(listingId)
-  if (lookup.ok && shouldSkipSponsorshipUpsert(lookup.status)) {
+  const storedSubId = lookup.ok ? lookup.stripeSubscriptionId : null
+  if (lookup.ok && shouldSkipSponsorshipUpsert(lookup.status, storedSubId, subscriptionId)) {
+    // Same over-cap subscription: retry cancel only; never resend email; never overwrite marker.
     if (countsTowardSponsoredSalesCap(subscription.status)) {
       await enforceSponsoredSalesCapAfterUpsert(stripe, {
         listingId,
@@ -302,7 +310,12 @@ export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: 
   }
   if (
     lookup.ok &&
-    shouldBlockActiveOverwrite({ dbStatus: lookup.status, liveStatus: subscription.status })
+    shouldBlockActiveOverwrite({
+      dbStatus: lookup.status,
+      liveStatus: subscription.status,
+      storedSubscriptionId: storedSubId,
+      incomingSubscriptionId: subscriptionId,
+    })
   ) {
     return true
   }
@@ -315,6 +328,8 @@ export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: 
   const nextStatus = resolveSponsorshipSyncStatus({
     dbStatus: postLookup.ok ? postLookup.status : null,
     liveStatus: subscription.status,
+    storedSubscriptionId: postLookup.ok ? postLookup.stripeSubscriptionId : null,
+    incomingSubscriptionId: subscriptionId,
   })
   await notifyBoostTransition({
     listingId,
@@ -351,9 +366,10 @@ export async function syncDirectorySponsorshipSubscription(
   const plan = planFromSubscription(live, monthly, yearly) ?? 'monthly'
   const customerId = typeof live.customer === 'string' ? live.customer : live.customer.id
   const lookup = await previousSponsorship(listingId)
+  const storedSubId = lookup.ok ? lookup.stripeSubscriptionId : null
 
-  if (lookup.ok && shouldSkipSponsorshipUpsert(lookup.status)) {
-    // Preserve canceled_over_cap; retry cancel if Stripe still shows a billable status. Never resend email.
+  if (lookup.ok && shouldSkipSponsorshipUpsert(lookup.status, storedSubId, live.id)) {
+    // Same over-cap subscription: retry cancel if Stripe still shows a billable status. Never resend email.
     if (stripe && countsTowardSponsoredSalesCap(live.status)) {
       await enforceSponsoredSalesCapAfterUpsert(stripe, {
         listingId,
@@ -367,7 +383,12 @@ export async function syncDirectorySponsorshipSubscription(
 
   if (
     lookup.ok &&
-    shouldBlockActiveOverwrite({ dbStatus: lookup.status, liveStatus: live.status })
+    shouldBlockActiveOverwrite({
+      dbStatus: lookup.status,
+      liveStatus: live.status,
+      storedSubscriptionId: storedSubId,
+      incomingSubscriptionId: live.id,
+    })
   ) {
     return true
   }
@@ -389,6 +410,8 @@ export async function syncDirectorySponsorshipSubscription(
   const nextStatus = resolveSponsorshipSyncStatus({
     dbStatus: postLookup.ok ? postLookup.status : null,
     liveStatus: live.status,
+    storedSubscriptionId: postLookup.ok ? postLookup.stripeSubscriptionId : null,
+    incomingSubscriptionId: live.id,
   })
   await notifyBoostTransition({
     listingId,

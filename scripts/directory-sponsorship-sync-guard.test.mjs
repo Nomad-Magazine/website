@@ -7,34 +7,93 @@ import {
 } from '../src/utils/directory-sponsorship-sync-guard.ts'
 
 describe('directory sponsorship sync guards', () => {
-  test('never upserts over canceled_over_cap', () => {
-    expect(shouldSkipSponsorshipUpsert(OVER_CAP_CANCELED_STATUS)).toBe(true)
-    expect(shouldSkipSponsorshipUpsert('canceled')).toBe(false)
-    expect(shouldSkipSponsorshipUpsert('active')).toBe(false)
+  test('skips upsert only for the same canceled_over_cap subscription', () => {
+    expect(shouldSkipSponsorshipUpsert(OVER_CAP_CANCELED_STATUS, 'sub_old', 'sub_old')).toBe(true)
+    expect(shouldSkipSponsorshipUpsert(OVER_CAP_CANCELED_STATUS, 'sub_old', 'sub_new')).toBe(false)
+    expect(shouldSkipSponsorshipUpsert('canceled', 'sub_old', 'sub_old')).toBe(false)
+    expect(shouldSkipSponsorshipUpsert('active', 'sub_a', 'sub_a')).toBe(false)
   })
 
-  test('preserves canceled_over_cap over late active or deleted payloads', () => {
+  test('preserves canceled_over_cap over late active or deleted payloads for the same sub', () => {
     expect(
-      resolveSponsorshipSyncStatus({ dbStatus: OVER_CAP_CANCELED_STATUS, liveStatus: 'active' }),
+      resolveSponsorshipSyncStatus({
+        dbStatus: OVER_CAP_CANCELED_STATUS,
+        liveStatus: 'active',
+        storedSubscriptionId: 'sub_1',
+        incomingSubscriptionId: 'sub_1',
+      }),
     ).toBe(OVER_CAP_CANCELED_STATUS)
     expect(
-      resolveSponsorshipSyncStatus({ dbStatus: OVER_CAP_CANCELED_STATUS, liveStatus: 'canceled' }),
+      resolveSponsorshipSyncStatus({
+        dbStatus: OVER_CAP_CANCELED_STATUS,
+        liveStatus: 'canceled',
+        storedSubscriptionId: 'sub_1',
+        incomingSubscriptionId: 'sub_1',
+      }),
     ).toBe(OVER_CAP_CANCELED_STATUS)
+    expect(
+      resolveSponsorshipSyncStatus({
+        dbStatus: OVER_CAP_CANCELED_STATUS,
+        liveStatus: 'active',
+        storedSubscriptionId: 'sub_old',
+        incomingSubscriptionId: 'sub_new',
+      }),
+    ).toBe('active')
     expect(resolveSponsorshipSyncStatus({ dbStatus: 'active', liveStatus: 'canceled' })).toBe('canceled')
   })
 
-  test('blocks stale active overwrite of canceled and canceled_over_cap', () => {
+  test('blocks stale active overwrite only for the same subscription id', () => {
+    // Stale event for the canceled subscription — block.
     expect(
-      shouldBlockActiveOverwrite({ dbStatus: 'canceled', liveStatus: 'active' }),
+      shouldBlockActiveOverwrite({
+        dbStatus: 'canceled',
+        liveStatus: 'active',
+        storedSubscriptionId: 'sub_old',
+        incomingSubscriptionId: 'sub_old',
+      }),
     ).toBe(true)
     expect(
-      shouldBlockActiveOverwrite({ dbStatus: OVER_CAP_CANCELED_STATUS, liveStatus: 'trialing' }),
+      shouldBlockActiveOverwrite({
+        dbStatus: OVER_CAP_CANCELED_STATUS,
+        liveStatus: 'trialing',
+        storedSubscriptionId: 'sub_old',
+        incomingSubscriptionId: 'sub_old',
+      }),
     ).toBe(true)
+
+    // Legitimate re-buy with a new subscription id — must write / go live.
     expect(
-      shouldBlockActiveOverwrite({ dbStatus: 'canceled', liveStatus: 'canceled' }),
+      shouldBlockActiveOverwrite({
+        dbStatus: 'canceled',
+        liveStatus: 'active',
+        storedSubscriptionId: 'sub_old',
+        incomingSubscriptionId: 'sub_new',
+      }),
     ).toBe(false)
     expect(
-      shouldBlockActiveOverwrite({ dbStatus: 'active', liveStatus: 'active' }),
+      shouldBlockActiveOverwrite({
+        dbStatus: OVER_CAP_CANCELED_STATUS,
+        liveStatus: 'active',
+        storedSubscriptionId: 'sub_old',
+        incomingSubscriptionId: 'sub_new',
+      }),
+    ).toBe(false)
+
+    expect(
+      shouldBlockActiveOverwrite({
+        dbStatus: 'canceled',
+        liveStatus: 'canceled',
+        storedSubscriptionId: 'sub_old',
+        incomingSubscriptionId: 'sub_old',
+      }),
+    ).toBe(false)
+    expect(
+      shouldBlockActiveOverwrite({
+        dbStatus: 'active',
+        liveStatus: 'active',
+        storedSubscriptionId: 'sub_a',
+        incomingSubscriptionId: 'sub_a',
+      }),
     ).toBe(false)
   })
 })

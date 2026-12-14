@@ -197,6 +197,43 @@ describe('enforceSponsoredSalesCapAfterUpsert', () => {
     expect(calls.map((c) => c[0])).toContain('retrieve')
   })
 
+  test('re-buy after canceled_over_cap with a free spot is not auto-canceled', async () => {
+    // Listing previously held sub_old as canceled_over_cap; new sub_new was upserted as active.
+    // loadRowStatus for sub_new must not inherit the old over-cap marker (keyed by subscription id).
+    const { client, calls } = mockStripe()
+    const marked = []
+    const mails = []
+    const result = await enforceSponsoredSalesCapAfterUpsert(client, {
+      listingId: 'listing-rebuy',
+      userId: 'user-rebuy',
+      subscriptionId: 'sub_new',
+      store: {
+        loadCapRows: async () => [
+          row('sub_1', 1),
+          row('sub_2', 2),
+          row('sub_3', 3),
+          row('sub_new', 400, 'listing-rebuy'),
+        ],
+        loadRowStatus: async (listingId, subscriptionId) => {
+          if (listingId === 'listing-rebuy' && subscriptionId === 'sub_old') return OVER_CAP_CANCELED_STATUS
+          if (listingId === 'listing-rebuy' && subscriptionId === 'sub_new') return 'active'
+          return 'active'
+        },
+        markOverCapCanceled: async (...args) => marked.push(args),
+        clearBoostPlan: async () => marked.push('clear'),
+      },
+      mailer: {
+        notifyOwner: async () => mails.push('owner'),
+        notifyAdmin: async () => mails.push('admin'),
+      },
+      maxSpots: 4,
+    })
+    expect(result).toEqual({ overCap: false, canceledSubscriptionIds: [] })
+    expect(marked).toEqual([])
+    expect(mails).toEqual([])
+    expect(calls.filter((c) => c[0] === 'cancel')).toEqual([])
+  })
+
   test('mark update failure throws after successful cancel', async () => {
     const { client } = mockStripe()
     await expect(
