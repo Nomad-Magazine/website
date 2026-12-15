@@ -151,19 +151,38 @@ const linkButton =
             </div>
             <div class="flex items-start gap-5">
               <div class="shrink-0">
-                <div id="logo-preview" class="w-24 h-24 rounded-xl bg-black border-2 border-gray-300 flex items-center justify-center overflow-hidden">
-                  <span id="logo-initial" class="text-3xl font-bold text-gray-400" aria-hidden="true">?</span>
-                  <img id="logo-image" alt="Your logo preview" class="hidden w-full h-full object-cover" width="96" height="96" />
-                </div>
+                <label for="logo" class="block cursor-pointer rounded-xl" aria-label="Choose a logo">
+                  <div id="logo-preview" class="w-24 h-24 rounded-xl bg-black border-2 border-gray-300 flex items-center justify-center overflow-hidden">
+                    <span id="logo-initial" class="text-3xl font-bold text-gray-400" aria-hidden="true">?</span>
+                    <img id="logo-image" alt="Your logo preview" class="hidden w-full h-full object-cover" width="96" height="96" />
+                  </div>
+                </label>
                 <p class="mt-2 text-xs text-gray-600 text-center max-w-24">Preview: this is how it looks in the directory.</p>
               </div>
               <div class="space-y-2">
-                <label for="logo" class={secondaryButton + ' cursor-pointer'}>Choose a logo</label>
-                <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-describedby="logo-hint logo-error" required />
+                {/* Full-size opacity-0 input over the button so taps hit the native control (iOS Safari / in-app browsers often fail label→sr-only forwarding). */}
+                <label
+                  class={`relative ${secondaryButton} cursor-pointer focus-within:ring-2 focus-within:ring-yellow-400 focus-within:ring-offset-2 focus-within:ring-offset-white`}
+                >
+                  Choose a logo
+                  <input
+                    id="logo"
+                    name="logo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    aria-describedby="logo-hint logo-error logo-fallback"
+                    required
+                  />
+                </label>
                 <button type="button" id="logo-remove" class="hidden block text-sm text-gray-600 underline hover:text-gray-900">Remove logo</button>
               </div>
             </div>
             <p id="logo-hint" class={hintClass}>Required. A square logo looks best. PNG, JPG or WebP; we convert it for you. Logos appear on a black square. If yours is dark on a transparent background, upload a version with a white or coloured background.</p>
+            <p id="logo-fallback" class={hintClass}>
+              Trouble uploading? Email your logo to{' '}
+              <a href="mailto:hey@nomad-magazine.com" class="underline underline-offset-2 hover:text-gray-900">hey@nomad-magazine.com</a>.
+            </p>
             <p id="logo-error" class:list={[errorClass, 'hidden']} role="alert"></p>
           </section>
 
