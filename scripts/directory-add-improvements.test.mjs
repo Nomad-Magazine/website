@@ -201,6 +201,30 @@ describe('directory-submission redirect target', () => {
   })
 })
 
+describe('logo upload control markup', () => {
+  const page = readFileSync(join(import.meta.dir, '../src/pages/nomad-directory-add.astro'), 'utf8')
+  const logoStep = page.slice(page.indexOf('data-step="logo"'), page.indexOf('data-step="boost"'))
+
+  test('file input is a full-size opacity-0 overlay, not sr-only clipped', () => {
+    expect(logoStep).toContain('id="logo"')
+    expect(logoStep).toMatch(/class="[^"]*absolute inset-0[^"]*opacity-0/)
+    expect(logoStep).not.toMatch(/id="logo"[^>]*class="[^"]*sr-only/)
+    expect(logoStep).not.toMatch(/class="sr-only"[^>]*id="logo"/)
+  })
+
+  test('preview square and choose control both target the logo input', () => {
+    expect(logoStep).toContain('for="logo"')
+    expect(logoStep).toContain('id="logo-preview"')
+    expect(logoStep).toContain('focus-within:ring-2')
+  })
+
+  test('fallback mailto is shown for upload trouble', () => {
+    expect(logoStep).toContain('id="logo-fallback"')
+    expect(logoStep).toContain('mailto:hey@nomad-magazine.com')
+    expect(logoStep).toContain('Trouble uploading?')
+  })
+})
+
 describe('claim import safety for owned legacy_id', () => {
   test('excludes rows already owned in directory_managed_listings', () => {
     const rows = [
