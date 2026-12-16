@@ -24,6 +24,7 @@ const beforeBase =
   'https://nomad-magazine.com'
 
 const AIRWAILY = 'https://airwaily.com/assets/home-alternative/mascot-96.webp'
+const AIRWAILY_HOME = 'https://airwaily.com/'
 const BAD = 'https://example.com/'
 
 const draft = {
@@ -94,10 +95,29 @@ async function main() {
     await page.click('#logo-url-apply')
     await page.waitForSelector('#logo-error:not(.hidden)')
     const badMsg = (await page.locator('#logo-error').textContent()).trim()
-    results.push({ label, case: 'bad-link', ok: /direct|image|page|preview|link/i.test(badMsg), msg: badMsg })
+    results.push({
+      label,
+      case: 'bad-link',
+      ok: /couldn.t use that page|direct link/i.test(badMsg) && !/too large/i.test(badMsg),
+      msg: badMsg,
+    })
     await shot(page, `after-${label}-bad-link.png`)
 
-    // Airwaily link
+    // Homepage (large HTML with og:image)
+    await page.fill('#logo-url', AIRWAILY_HOME)
+    await page.click('#logo-url-apply')
+    await page.waitForSelector('#logo-image:not(.hidden)', { timeout: 20000 })
+    const homeSrc = await page.locator('#logo-image').getAttribute('src')
+    results.push({
+      label,
+      case: 'airwaily-home',
+      ok: Boolean(homeSrc?.startsWith('data:image/webp')),
+      src: homeSrc?.slice(0, 32),
+    })
+    await shot(page, `after-${label}-homepage.png`)
+    await page.click('#logo-remove')
+
+    // Direct Airwaily image link
     await page.fill('#logo-url', AIRWAILY)
     await page.click('#logo-url-apply')
     await page.waitForSelector('#logo-image:not(.hidden)', { timeout: 20000 })

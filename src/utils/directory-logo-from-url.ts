@@ -170,6 +170,17 @@ function extractOgImageUrl(html: string, pageUrl: string): string | null {
   return null
 }
 
+function concatChunks(chunks: Uint8Array[], total: number): Uint8Array {
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    out.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return out
+}
+
+/** Read an image body; reject if it exceeds maxBytes. */
 async function readLimitedBody(response: Response, maxBytes: number): Promise<Uint8Array> {
   const lengthHeader = response.headers.get('content-length')
   if (lengthHeader && Number(lengthHeader) > maxBytes) {
@@ -199,13 +210,42 @@ async function readLimitedBody(response: Response, maxBytes: number): Promise<Ui
     }
     chunks.push(value)
   }
-  const out = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    out.set(chunk, offset)
-    offset += chunk.byteLength
+  return concatChunks(chunks, total)
+}
+
+/**
+ * Read at most maxBytes from a response (e.g. HTML), then stop.
+ * Oversized bodies are truncated — never reported as “image too large”.
+ */
+async function readBodyPrefix(response: Response, maxBytes: number): Promise<Uint8Array> {
+  if (!response.body) {
+    const buffer = new Uint8Array(await response.arrayBuffer())
+    return buffer.byteLength > maxBytes ? buffer.subarray(0, maxBytes) : buffer
   }
-  return out
+
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  while (total < maxBytes) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (!value) continue
+    const room = maxBytes - total
+    if (value.byteLength <= room) {
+      chunks.push(value)
+      total += value.byteLength
+    } else {
+      chunks.push(value.subarray(0, room))
+      total += room
+      break
+    }
+  }
+  try {
+    await reader.cancel()
+  } catch {
+    /* ignore */
+  }
+  return concatChunks(chunks, total)
 }
 
 type FetchLogoOptions = {
@@ -282,11 +322,12 @@ export async function fetchLogoBytesFromUrl(
   }
 
   if (allowHtml && (contentType.startsWith('text/html') || contentType === 'application/xhtml+xml')) {
-    const htmlBytes = await readLimitedBody(response, LOGO_FROM_URL_HTML_MAX_BYTES)
+    // Large sites often exceed the HTML cap; read a prefix and still use og/twitter preview tags in it.
+    const htmlBytes = await readBodyPrefix(response, LOGO_FROM_URL_HTML_MAX_BYTES)
     const html = new TextDecoder('utf-8', { fatal: false }).decode(htmlBytes)
     const og = extractOgImageUrl(html, url.href)
     if (!og) {
-      friendly('That page has no image preview. Paste a direct link to a PNG, JPG or WebP file.')
+      friendly('We couldn’t use that page. Paste a direct link to a PNG, JPG or WebP file.')
     }
     // One hop to the preview image — do not follow further HTML pages.
     return fetchLogoBytesFromUrl(og, { ...options, allowHtml: false, depth: 0 })

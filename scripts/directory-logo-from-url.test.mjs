@@ -126,6 +126,35 @@ describe('fetchLogoBytesFromUrl', () => {
     expect(result.contentType).toBe('image/webp')
   })
 
+  test('large HTML still uses og:image from the readable prefix', async () => {
+    const head = `<!doctype html><html><head>
+      <meta property="og:image" content="https://cdn.example/from-prefix.jpg" />
+    </head><body>`
+    const padding = 'x'.repeat(700 * 1024)
+    const html = `${head}${padding}</body></html>`
+    expect(html.length).toBeGreaterThan(512 * 1024)
+
+    const result = await fetchLogoBytesFromUrl('https://cdn.example/huge-page', {
+      resolve: publicResolve,
+      fetch: async (input) => {
+        const href = String(input)
+        if (href.endsWith('/huge-page')) {
+          return new Response(html, {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Content-Length': String(html.length),
+            },
+          })
+        }
+        expect(href).toBe('https://cdn.example/from-prefix.jpg')
+        return new Response(tinyPng, { status: 200, headers: { 'Content-Type': 'image/jpeg' } })
+      },
+    })
+    expect(result.finalUrl).toBe('https://cdn.example/from-prefix.jpg')
+    expect(result.contentType).toBe('image/jpeg')
+  })
+
   test('asks for a direct image link when HTML has no preview image', async () => {
     await expect(
       fetchLogoBytesFromUrl('https://cdn.example/page', {
@@ -136,7 +165,27 @@ describe('fetchLogoBytesFromUrl', () => {
             headers: { 'Content-Type': 'text/html' },
           }),
       }),
-    ).rejects.toThrow(/direct link/i)
+    ).rejects.toThrow(/couldn.t use that page|direct link/i)
+  })
+
+  test('oversized HTML without a preview does not say the image is too large', async () => {
+    const html = `<html><body>${'y'.repeat(600 * 1024)}</body></html>`
+    let err
+    try {
+      await fetchLogoBytesFromUrl('https://cdn.example/bloated', {
+        resolve: publicResolve,
+        fetch: async () =>
+          new Response(html, {
+            status: 200,
+            headers: { 'Content-Type': 'text/html', 'Content-Length': String(html.length) },
+          }),
+      })
+    } catch (e) {
+      err = e
+    }
+    expect(err).toBeInstanceOf(LogoFromUrlError)
+    expect(String(err.message)).toMatch(/couldn.t use that page/i)
+    expect(String(err.message)).not.toMatch(/too large/i)
   })
 
   test('rejects responses over the size limit', async () => {
