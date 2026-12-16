@@ -32,6 +32,11 @@ import {
 } from '~/utils/directory-review-store'
 import { refundDirectoryReviewOrderWithStripe } from '~/utils/directory-review-refund'
 import { isReviewQueueLinkField, safeHttpUrl } from '~/utils/directory-owner-notifications'
+import {
+  adminListingContactFromRow,
+  contactDisplayName,
+} from '~/utils/directory-admin-contact'
+import { resolveDirectoryOwnerEmails } from '~/utils/directory-admin-contact-server'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
@@ -347,6 +352,16 @@ const queue = [
   ...listings.filter((l) => l.status === 'pending').map((l) => ({ ...l, kind: 'listing' as const })),
   ...posts.filter((p) => p.status === 'pending'),
 ].sort((a, b) => new Date(submittedAt(a)).getTime() - new Date(submittedAt(b)).getTime())
+const pendingListingOwnerIds = queue
+  .filter((item) => item.kind === 'listing')
+  .map((item) => String(item.owner_id || ''))
+  .filter(Boolean)
+let ownerEmailsById = new Map<string, string>()
+try {
+  ownerEmailsById = await resolveDirectoryOwnerEmails(pendingListingOwnerIds)
+} catch (emailError) {
+  console.error('[DIRECTORY] Admin contact email lookup failed', emailError)
+}
 const refundQuery = Astro.url.searchParams.get('refund') || ''
 
 const fieldOrder = [
@@ -417,9 +432,11 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
   {
     queue.map((item) => {
       const summary = reviewSummary(item)
-      const firstName = 'contact_first_name' in item ? String(item.contact_first_name || '').trim() : ''
-      const lastName = 'contact_last_name' in item ? String(item.contact_last_name || '').trim() : ''
-      const contactName = firstName || lastName ? `${firstName} ${lastName}`.trim() : ''
+      const listingContact =
+        item.kind === 'listing' ? adminListingContactFromRow(item, ownerEmailsById) : null
+      const contactName = listingContact
+        ? contactDisplayName(listingContact.firstName, listingContact.lastName)
+        : ''
       const boostPlan = item.kind === 'listing' && 'boost_plan' in item ? String(item.boost_plan || 'free') : ''
       const submittedLabel = formatSubmittedAt(submittedAt(item))
       const sponsorship = item.kind === 'listing' ? sponsorshipByListing.get(item.id) : undefined
@@ -433,7 +450,26 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
       <section class="panel">
         <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
         {submittedLabel && <p class="muted" style="margin-top: 0.5rem;">{submittedLabel}</p>}
-        {contactName && <p class="muted" style="margin-top: 0.5rem;">Contact: <strong>{contactName}</strong></p>}
+        {listingContact && (contactName || listingContact.email) && (
+          <div class="admin-contact" data-admin-contact="listing" style="margin-top: 0.5rem;">
+            {contactName && (
+              <p class="muted" style="margin: 0;" data-admin-contact="name">
+                Contact: <strong>{contactName}</strong>
+              </p>
+            )}
+            {listingContact.email && (
+              <p class="muted" style="margin: 0.35rem 0 0;" data-admin-contact="email">
+                Contact email:{' '}
+                <strong>
+                  <a href={`mailto:${listingContact.email}`}>{listingContact.email}</a>
+                </strong>
+              </p>
+            )}
+            <p class="muted" style="margin: 0.35rem 0 0;" data-admin-contact="newsletter">
+              Newsletter: <strong>{listingContact.newsletterOptIn ? 'Opted in' : 'Not opted in'}</strong>
+            </p>
+          </div>
+        )}
         {boostPlan && (
           <p class="muted" style="margin-top: 0.35rem;" data-boost-plan={boostPlan}>
             Boost plan: <strong>{boostPlanAdminLabel(boostPlan)}</strong>
