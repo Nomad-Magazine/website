@@ -147,7 +147,7 @@ const linkButton =
           <section data-step="logo" class="space-y-5" hidden>
             <div>
               <h2 class="text-2xl font-bold text-gray-900">Add your logo</h2>
-              <p class="text-gray-600 text-sm mt-1">Upload a clear mark for your listing card.</p>
+              <p class="text-gray-600 text-sm mt-1">Upload a clear mark for your listing card, or paste a link to one.</p>
             </div>
             <div class="flex items-start gap-5">
               <div class="shrink-0">
@@ -176,6 +176,23 @@ const linkButton =
                   />
                 </label>
                 <button type="button" id="logo-remove" class="hidden block text-sm text-gray-600 underline hover:text-gray-900">Remove logo</button>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <p class="text-sm font-semibold text-gray-900">Or paste a logo link</p>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="logo-url"
+                  name="logo-url"
+                  type="url"
+                  inputmode="url"
+                  autocomplete="off"
+                  placeholder="https://example.com/logo.webp"
+                  class={fieldClass}
+                  aria-label="Logo image URL"
+                  aria-describedby="logo-hint logo-error logo-fallback"
+                />
+                <button type="button" id="logo-url-apply" class={`${secondaryButton} shrink-0`}>Use link</button>
               </div>
             </div>
             <p id="logo-hint" class={hintClass}>Required. A square logo looks best. PNG, JPG or WebP; we convert it for you. Logos appear on a black square. If yours is dark on a transparent background, upload a version with a white or coloured background.</p>
@@ -1144,6 +1161,27 @@ const linkButton =
     }
   }
 
+  async function applyLogoFile(file: File) {
+    const errorEl = byId('logo-error')
+    errorEl.classList.add('hidden')
+    state.logo = await convertLogo(file)
+    save()
+    if (logoSaveFailed) {
+      errorEl.textContent =
+        'This logo is too large to keep if you leave the page. It will still be sent if you finish in this tab.'
+      errorEl.classList.remove('hidden')
+    }
+    renderLogo()
+    updateNextLabel()
+  }
+
+  function base64ToFile(base64: string, contentType: string, name: string): File {
+    const binary = atob(base64)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+    return new File([bytes], name, { type: contentType })
+  }
+
   byId<HTMLInputElement>('logo').addEventListener('change', async (event) => {
     const input = event.currentTarget as HTMLInputElement
     const file = input.files?.[0]
@@ -1151,23 +1189,70 @@ const linkButton =
     errorEl.classList.add('hidden')
     if (!file) return
     try {
-      state.logo = await convertLogo(file)
-      save()
-      if (logoSaveFailed) {
-        errorEl.textContent = "This logo is too large to keep if you leave the page. It will still be sent if you finish in this tab."
-        errorEl.classList.remove('hidden')
-      }
+      await applyLogoFile(file)
     } catch (err) {
       errorEl.textContent = err instanceof Error ? err.message : 'Could not read that image.'
       errorEl.classList.remove('hidden')
+      renderLogo()
+      updateNextLabel()
     }
     input.value = ''
-    renderLogo()
-    updateNextLabel()
+  })
+
+  async function applyLogoFromUrl() {
+    const input = byId<HTMLInputElement>('logo-url')
+    const applyBtn = byId<HTMLButtonElement>('logo-url-apply')
+    const errorEl = byId('logo-error')
+    const rawUrl = input.value.trim()
+    errorEl.classList.add('hidden')
+    if (!rawUrl) {
+      errorEl.textContent = 'Paste a link to your logo.'
+      errorEl.classList.remove('hidden')
+      input.focus()
+      return
+    }
+    applyBtn.disabled = true
+    const previousLabel = applyBtn.textContent
+    applyBtn.textContent = 'Fetching…'
+    try {
+      const response = await fetch('/api/directory-logo-from-url/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ url: rawUrl }),
+      })
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string
+        base64?: string
+        contentType?: string
+      }
+      if (!response.ok || !data.base64 || !data.contentType) {
+        throw new Error(data.error || 'We couldn’t fetch that logo. Try another link or upload a file.')
+      }
+      const ext = data.contentType === 'image/png' ? 'png' : data.contentType === 'image/jpeg' ? 'jpg' : 'webp'
+      await applyLogoFile(base64ToFile(data.base64, data.contentType, `logo.${ext}`))
+    } catch (err) {
+      errorEl.textContent = err instanceof Error ? err.message : 'We couldn’t fetch that logo.'
+      errorEl.classList.remove('hidden')
+    } finally {
+      applyBtn.disabled = false
+      applyBtn.textContent = previousLabel || 'Use link'
+    }
+  }
+
+  byId('logo-url-apply').addEventListener('click', () => {
+    void applyLogoFromUrl()
+  })
+  byId('logo-url').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      void applyLogoFromUrl()
+    }
   })
 
   byId('logo-remove').addEventListener('click', () => {
     state.logo = ''
+    byId<HTMLInputElement>('logo-url').value = ''
     save()
     renderLogo()
     updateNextLabel()

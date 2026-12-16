@@ -223,6 +223,13 @@ describe('logo upload control markup', () => {
     expect(logoStep).toContain('mailto:hey@nomad-magazine.com')
     expect(logoStep).toContain('Trouble uploading?')
   })
+
+  test('paste-link option sits alongside file upload', () => {
+    expect(logoStep).toContain('id="logo-url"')
+    expect(logoStep).toContain('id="logo-url-apply"')
+    expect(logoStep).toContain('Or paste a logo link')
+    expect(logoStep).toContain('paste a link to one')
+  })
 })
 
 describe('claim import safety for owned legacy_id', () => {
