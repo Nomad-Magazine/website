@@ -37,8 +37,29 @@ if (user) {
     })
   }
 }
+let reviewQueueCount = 0
+if (isAdmin) {
+  try {
+    const [listings, posts] = await Promise.all([
+      supabase.from('directory_managed_listings').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('directory_owner_posts').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ])
+    if (listings.error) {
+      console.error('[directory-review-queue] listing count failed', { message: listings.error.message })
+    }
+    if (posts.error) {
+      console.error('[directory-review-queue] post count failed', { message: posts.error.message })
+    }
+    reviewQueueCount = (listings.count ?? 0) + (posts.count ?? 0)
+  } catch (err) {
+    console.error('[directory-review-queue] count error', {
+      message: err instanceof Error ? err.message : 'unknown',
+    })
+  }
+}
 const unreadCount = notifications.filter((n) => !n.read_at).length
 const unreadLabel = unreadCount > 9 ? '9+' : String(unreadCount)
+const reviewQueueLabel = reviewQueueCount > 9 ? '9+' : String(reviewQueueCount)
 const nowMs = Date.now()
 const panelItems = notifications.map((n) => ({
   id: n.id,
@@ -90,8 +111,16 @@ const nav = isAdmin
             ))
           }{
             isAdmin && (
-              <><a href="/console/admin/directory/" aria-current={currentPage === 'review' ? 'page' : undefined}>
-                Review queue
+              <><a
+                href="/console/admin/directory/"
+                class="console-nav-with-count"
+                aria-current={currentPage === 'review' ? 'page' : undefined}
+                aria-label={reviewQueueCount > 0 ? `Review queue, ${reviewQueueCount} awaiting review` : 'Review queue'}
+              >
+                <span>Review queue</span>
+                {reviewQueueCount > 0 && (
+                  <span class="console-nav-count" aria-hidden="true">{reviewQueueLabel}</span>
+                )}
               </a><a href="/console/admin/awards/" aria-current={currentPage === 'award-review' ? 'page' : undefined}>Award review</a><a href="/console/admin/sponsorships/" aria-current={currentPage === 'sponsorships' ? 'page' : undefined}>Sponsorships</a></>
             )
           }

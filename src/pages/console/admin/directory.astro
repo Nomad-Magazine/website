@@ -31,6 +31,7 @@ import {
   findActiveReviewOrderForListing,
 } from '~/utils/directory-review-store'
 import { refundDirectoryReviewOrderWithStripe } from '~/utils/directory-review-refund'
+import { isReviewQueueLinkField, safeHttpUrl } from '~/utils/directory-owner-notifications'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
@@ -348,7 +349,18 @@ const queue = [
 ].sort((a, b) => new Date(submittedAt(a)).getTime() - new Date(submittedAt(b)).getTime())
 const refundQuery = Astro.url.searchParams.get('refund') || ''
 
-const fieldOrder = ['title', 'category', 'website', 'location', 'description', 'special_offer', 'image', 'body', 'url']
+const fieldOrder = [
+  'title',
+  'category',
+  'website',
+  'location',
+  'description',
+  'special_offer',
+  'image',
+  'body',
+  'url',
+  'program_url',
+]
 const fieldLabels: Record<string, string> = {
   title: 'Title',
   category: 'Category',
@@ -359,12 +371,14 @@ const fieldLabels: Record<string, string> = {
   image: 'Logo',
   body: 'Update',
   url: 'Link',
+  program_url: 'Affiliate programme URL',
 }
 const fieldLabel = (key: string) => fieldLabels[key] ?? key.replaceAll('_', ' ')
 const fieldValue = (key: string, value: unknown) => {
   const text = String(value ?? '').trim()
   return key === 'image' && text ? { image: directoryImageUrl(text), text } : { image: '', text }
 }
+const fieldHref = (key: string, text: string) => (isReviewQueueLinkField(key) ? safeHttpUrl(text) : null)
 // Compare the submitted draft with the live version so reviewers see exactly what changed.
 function reviewSummary(item: { kind: string; draft: Record<string, unknown>; published: Record<string, unknown> | null }) {
   const draft = item.draft ?? {}
@@ -456,17 +470,27 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
             {summary.changed.map((key) => {
               const before = fieldValue(key, summary.published[key])
               const after = fieldValue(key, summary.draft[key])
+              const beforeHref = fieldHref(key, before.text)
+              const afterHref = fieldHref(key, after.text)
               return (
                 <div class="review-change">
                   <p class="review-field">{fieldLabel(key)}</p>
                   <div class="review-values">
                     <div class="review-old">
                       <span class="review-badge">Live now</span>
-                      {before.image ? <img loading="lazy" decoding="async" src={before.image} alt={`Current ${fieldLabel(key).toLowerCase()}`} width="64" height="64" /> : before.text ? <del class="break-words whitespace-pre-wrap">{before.text}</del> : <span class="muted">Empty</span>}
+                      {before.image ? <img loading="lazy" decoding="async" src={before.image} alt={`Current ${fieldLabel(key).toLowerCase()}`} width="64" height="64" /> : beforeHref ? (
+                        <del class="break-words whitespace-pre-wrap">
+                          <a href={beforeHref} target="_blank" rel="noopener noreferrer" aria-label={`Open live ${fieldLabel(key).toLowerCase()} (opens in new tab)`}>{before.text}</a>
+                        </del>
+                      ) : before.text ? <del class="break-words whitespace-pre-wrap">{before.text}</del> : <span class="muted">Empty</span>}
                     </div>
                     <div class="review-new">
                       <span class="review-badge">Proposed</span>
-                      {after.image ? <img loading="lazy" decoding="async" src={after.image} alt={`Proposed ${fieldLabel(key).toLowerCase()}`} width="64" height="64" /> : after.text ? <ins class="break-words whitespace-pre-wrap">{after.text}</ins> : <span class="muted">Empty</span>}
+                      {after.image ? <img loading="lazy" decoding="async" src={after.image} alt={`Proposed ${fieldLabel(key).toLowerCase()}`} width="64" height="64" /> : afterHref ? (
+                        <ins class="break-words whitespace-pre-wrap">
+                          <a href={afterHref} target="_blank" rel="noopener noreferrer" aria-label={`Open proposed ${fieldLabel(key).toLowerCase()} (opens in new tab)`}>{after.text}</a>
+                        </ins>
+                      ) : after.text ? <ins class="break-words whitespace-pre-wrap">{after.text}</ins> : <span class="muted">Empty</span>}
                     </div>
                   </div>
                 </div>
@@ -478,10 +502,13 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
           <dl>
             {summary.shown.map((key) => {
               const value = fieldValue(key, summary.draft[key])
+              const href = fieldHref(key, value.text)
               return (
                 <div class="field">
                   <dt class="muted">{fieldLabel(key)}</dt>
-                  <dd class="break-words whitespace-pre-wrap">{value.image ? <img loading="lazy" decoding="async" src={value.image} alt="Submitted logo" width="64" height="64" class="review-logo" /> : value.text}</dd>
+                  <dd class="break-words whitespace-pre-wrap">{value.image ? <img loading="lazy" decoding="async" src={value.image} alt="Submitted logo" width="64" height="64" class="review-logo" /> : href ? (
+                    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${fieldLabel(key).toLowerCase()} (opens in new tab)`}>{value.text}</a>
+                  ) : value.text}</dd>
                 </div>
               )
             })}
@@ -492,10 +519,13 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
             <dl>
               {summary.shown.map((key) => {
                 const value = fieldValue(key, summary.draft[key])
+                const href = fieldHref(key, value.text)
                 return (
                   <div class="field">
                     <dt class="muted">{fieldLabel(key)}</dt>
-                    <dd class="break-words whitespace-pre-wrap">{value.image ? <img loading="lazy" decoding="async" src={value.image} alt="Current logo" width="64" height="64" class="review-logo" /> : value.text}</dd>
+                    <dd class="break-words whitespace-pre-wrap">{value.image ? <img loading="lazy" decoding="async" src={value.image} alt="Current logo" width="64" height="64" class="review-logo" /> : href ? (
+                      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${fieldLabel(key).toLowerCase()} (opens in new tab)`}>{value.text}</a>
+                    ) : value.text}</dd>
                   </div>
                 )
               })}
