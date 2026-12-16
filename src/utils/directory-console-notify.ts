@@ -22,7 +22,7 @@ import {
   resolveConsoleNotificationRecipient,
   type DirectoryEmailEnv,
 } from './directory-console-email-routing'
-import { notifyOwnerInApp } from './directory-owner-notifications'
+import { notifyAdminsListingSubmittedInApp, notifyOwnerInApp } from './directory-owner-notifications'
 
 type ResendResult = { ok: boolean; status?: number; error?: string }
 
@@ -227,6 +227,11 @@ export function notifyAdminListingSubmitted(options: {
         listingTitle: options.title,
       })
     }
+    await notifyAdminsListingSubmittedInApp({
+      listingId: options.managedListingId,
+      listingTitle: options.title,
+      isNewListing: options.isNewListing,
+    })
     const routing = emailEnv()
     const adminLive =
       optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'

@@ -63,6 +63,25 @@
     background 0.15s ease,
     color 0.15s ease;
 }
+.console-sidebar nav a.console-nav-with-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.console-sidebar nav .console-nav-count {
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffd21f;
+  border: 1px solid #e6bc00;
+  color: #1c1917;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+}
 .console-sidebar nav a:hover {
   background: #e7e5e4;
   color: #1c1917;
@@ -71,6 +90,11 @@
   background: #1c1917;
   color: #fafafa;
   font-weight: 600;
+}
+.console-sidebar nav a[aria-current] .console-nav-count {
+  background: #ffd21f;
+  border-color: #e6bc00;
+  color: #1c1917;
 }
 .console-sidebar nav .console-nav-support {
   margin-top: auto;
@@ -757,6 +781,13 @@
 .owner-console .review-new ins {
   color: #14532d;
   text-decoration: none;
+}
+.owner-console .review-change a,
+.owner-console .field dd a {
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-word;
 }
 .owner-console .review-badge {
   display: block;
