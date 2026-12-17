@@ -123,15 +123,12 @@ begin
       l.updated_at,
       l.created_at,
       case
-        -- Claimed legacy that was never confirmed and never edited after claim: not fresh.
-        when l.legacy_id is not null
-          and l.last_confirmed_at is null
-          and l.version <= 1
-        then null::timestamptz
+        -- Prefer confirm stamp; for claimed legacy ignore claim-time and hide/review version bumps.
+        -- Owner edit = draft differs from published (not merely version++).
         when l.last_confirmed_at is not null then l.last_confirmed_at
-        when l.legacy_id is not null and l.version > 1 then l.updated_at
-        when l.legacy_id is null then coalesce(l.last_confirmed_at, l.updated_at, l.created_at)
-        else null::timestamptz
+        when l.legacy_id is not null and l.draft is distinct from l.published then l.updated_at
+        when l.legacy_id is not null then null::timestamptz
+        else coalesce(l.updated_at, l.created_at)
       end as freshness_at
     from public.directory_managed_listings l
     where l.published is not null

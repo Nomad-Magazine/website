@@ -95,6 +95,14 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
 ---
 
 <ConsoleLayout title="My listings" currentPage="dashboard">
+  <div data-confirm-flash-host></div>
+  {
+    confirmFlash && (
+      <p role="status" class="notice" data-confirm-flash="1">
+        Thanks — we recorded that your listing is still accurate.
+      </p>
+    )
+  }
   <div class="row">
     <div>
       <p class="eyebrow">Your space in the nomad community</p><h2>Make your next connection.</h2><p class="muted">
@@ -146,13 +154,6 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
       <p role="status" class="notice">
         Listing is visible in the Nomad Directory again.
         {smartsuiteFlash && ' SmartSuite was not updated — an admin was notified to fix the published flag.'}
-      </p>
-    )
-  }
-  {
-    confirmFlash && (
-      <p role="status" class="notice">
-        Thanks — we recorded that your listing is still accurate.
       </p>
     )
   }
@@ -437,6 +438,10 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
 
 <script>
   import { trackDirectoryListingConfirmed } from '~/utils/directory-confirm-analytics'
+  import {
+    showListingConfirmFlash,
+    showListingConfirmedOnLabel,
+  } from '~/utils/directory-confirm-ui'
 
   const closeMenu = (root: HTMLElement) => {
     const trigger = root.querySelector<HTMLButtonElement>('.console-more-trigger')!
@@ -670,6 +675,7 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
       const listingId = button.dataset.listingId || ''
       if (!listingId) return
       button.disabled = true
+      let saved = false
       try {
         const response = await fetch('/api/directory-listing-confirm/', {
           method: 'POST',
@@ -681,38 +687,27 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
           last_confirmed_at?: string
         }
         if (!response.ok) throw new Error(data.error || 'Could not confirm listing.')
-        trackDirectoryListingConfirmed({ listing_id: listingId })
-        const wrap = document.querySelector<HTMLElement>(
-          `[data-listing-confirm-wrap="${CSS.escape(listingId)}"]`,
-        )
-        const iso = data.last_confirmed_at || new Date().toISOString()
-        let confirmedEl = wrap?.querySelector<HTMLElement>('[data-listing-confirmed-on]') ?? null
-        if (wrap && !confirmedEl) {
-          confirmedEl = document.createElement('p')
-          confirmedEl.className = 'muted listing-confirmed-on'
-          confirmedEl.setAttribute('role', 'status')
-          confirmedEl.setAttribute('data-listing-confirmed-on', listingId)
-          wrap.insertBefore(confirmedEl, wrap.firstChild)
+        saved = true
+        // Successful save: never surface UI/DOM failures as an error alert.
+        try {
+          trackDirectoryListingConfirmed({ listing_id: listingId })
+          const iso = data.last_confirmed_at || new Date().toISOString()
+          showListingConfirmedOnLabel(listingId, iso, formatConfirmedLabel)
+          showListingConfirmFlash()
+          const url = new URL(window.location.href)
+          url.searchParams.delete('confirm')
+          url.searchParams.set('confirmed', '1')
+          window.history.replaceState({}, '', url.pathname + url.search)
+        } catch (uiErr) {
+          console.error('[DIRECTORY] confirm UI update failed after save', uiErr)
         }
-        if (confirmedEl) confirmedEl.textContent = formatConfirmedLabel(iso)
         button.disabled = false
-        // Keep the owner on this page so GA4 can send; flash a notice without a full navigation.
-        let flash = document.querySelector<HTMLElement>('[data-confirm-flash]')
-        if (!flash) {
-          flash = document.createElement('p')
-          flash.className = 'notice'
-          flash.setAttribute('role', 'status')
-          flash.setAttribute('data-confirm-flash', '1')
-          const main = document.getElementById('main-content')
-          main?.insertBefore(flash, main.querySelector('.row')?.nextSibling || main.firstChild)
-        }
-        flash.textContent = 'Thanks — we recorded that your listing is still accurate.'
-        const url = new URL(window.location.href)
-        url.searchParams.delete('confirm')
-        url.searchParams.set('confirmed', '1')
-        window.history.replaceState({}, '', url.pathname + url.search)
       } catch (err) {
-        alert(err instanceof Error ? err.message : 'Could not confirm listing.')
+        if (!saved) {
+          alert(err instanceof Error ? err.message : 'Could not confirm listing.')
+        } else {
+          console.error('[DIRECTORY] confirm post-save error', err)
+        }
         button.disabled = false
       }
     })

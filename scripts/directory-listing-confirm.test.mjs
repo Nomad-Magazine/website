@@ -9,6 +9,7 @@ import {
   isListingConfirmId,
   listingConfirmConsolePath,
   listingConfirmSignInNext,
+  listingDraftDiffersFromPublished,
   listingFreshnessAt,
   listingIsStaleBefore,
   listingMatchesConfirmParam,
@@ -22,19 +23,21 @@ const OWNER = '00000000-0000-4000-8000-000000000001'
 const OTHER = '00000000-0000-4000-8000-000000000099'
 const LISTING_ID = '10000000-0000-4000-8000-000000000001'
 
+const publishedPayload = {
+  title: 'Harbor Coliving',
+  description: 'Bright rooms',
+  website: 'https://example.com/',
+  category: 'Coliving',
+  location: 'Lisbon',
+  special_offer: '',
+  image: '',
+}
 const liveListing = {
   id: LISTING_ID,
   owner_id: OWNER,
   legacy_id: '655f34669bac86d0f943d777',
-  published: {
-    title: 'Harbor Coliving',
-    description: 'Bright rooms',
-    website: 'https://example.com/',
-    category: 'Coliving',
-    location: 'Lisbon',
-    special_offer: '',
-    image: '',
-  },
+  draft: { ...publishedPayload },
+  published: publishedPayload,
   last_confirmed_at: null,
   updated_at: '2025-01-01T00:00:00.000Z',
   created_at: '2024-01-01T00:00:00.000Z',
@@ -85,16 +88,27 @@ describe('directory listing confirm deep link', () => {
 })
 
 describe('directory listing confirm freshness', () => {
-  test('claimed legacy with version 1 and no confirm is not fresh (claim-time ignored)', () => {
+  test('claimed legacy with draft === published and no confirm is not fresh (claim-time ignored)', () => {
+    expect(listingDraftDiffersFromPublished(liveListing.draft, liveListing.published)).toBe(false)
     expect(listingFreshnessAt(liveListing)).toBeNull()
     expect(listingIsStaleBefore(liveListing, '2025-06-01T00:00:00.000Z')).toBe(true)
   })
 
-  test('claimed legacy becomes fresh after edit (version > 1) or confirm', () => {
+  test('version bumps alone (hide/review) do not make claimed legacy fresh', () => {
     expect(
       listingFreshnessAt({
         ...liveListing,
-        version: 2,
+        version: 5,
+        updated_at: '2026-02-01T00:00:00.000Z',
+      }),
+    ).toBeNull()
+  })
+
+  test('claimed legacy becomes fresh after draft edit or confirm', () => {
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
+        draft: { ...publishedPayload, title: 'Harbor Coliving edited' },
         updated_at: '2026-02-01T00:00:00.000Z',
       }),
     ).toBe('2026-02-01T00:00:00.000Z')
@@ -111,7 +125,6 @@ describe('directory listing confirm freshness', () => {
       listingFreshnessAt({
         ...liveListing,
         legacy_id: null,
-        version: 1,
       }),
     ).toBe('2025-01-01T00:00:00.000Z')
   })
@@ -192,6 +205,8 @@ describe('directory listing confirm migration', () => {
     expect(sql).toContain('directory_admin_listing_freshness')
     expect(sql).toContain('directory_legacy_claims')
     expect(sql).toContain('p_exclude_coworking_coliving')
+    expect(sql).toContain('l.draft is distinct from l.published')
+    expect(sql).not.toMatch(/l\.version\s*>\s*1/)
     expect(sql).toMatch(/either order is safe/i)
   })
 

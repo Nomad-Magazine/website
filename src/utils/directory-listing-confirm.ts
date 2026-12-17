@@ -7,6 +7,7 @@ export type ConfirmableListing = {
   id: string
   owner_id: string
   legacy_id?: string | null
+  draft?: unknown | null
   published: unknown | null
   last_confirmed_at?: string | null
   updated_at?: string | null
@@ -74,38 +75,61 @@ export function isListingConfirmId(value: unknown): value is string {
   return typeof value === 'string' && UUID_RE.test(value.trim())
 }
 
+/** True when the owner has draft changes vs the live published payload. */
+export function listingDraftDiffersFromPublished(draft: unknown, published: unknown): boolean {
+  if (published == null) return draft != null
+  try {
+    return JSON.stringify(draft ?? null) !== JSON.stringify(published ?? null)
+  } catch {
+    return draft !== published
+  }
+}
+
 /**
  * Freshness for managed rows.
- * Claimed legacy listings: claim-time created_at/updated_at do NOT count — only last_confirmed_at
- * or an owner edit after claim (version > 1).
+ * Claimed legacy: claim-time and hide/review version bumps do NOT count — only last_confirmed_at
+ * or a real owner edit (draft differs from published).
  */
 export function listingFreshnessAt(
-  listing: Pick<ConfirmableListing, 'legacy_id' | 'last_confirmed_at' | 'updated_at' | 'created_at' | 'version'>,
+  listing: Pick<
+    ConfirmableListing,
+    'legacy_id' | 'draft' | 'published' | 'last_confirmed_at' | 'updated_at' | 'created_at'
+  >,
 ): string | null {
   if (listing.last_confirmed_at) return listing.last_confirmed_at
   const isLegacyClaim = Boolean(listing.legacy_id)
-  const version = typeof listing.version === 'number' ? listing.version : 1
   if (isLegacyClaim) {
-    if (version > 1) return listing.updated_at || null
+    if (listingDraftDiffersFromPublished(listing.draft, listing.published)) {
+      return listing.updated_at || null
+    }
     return null
   }
   return listing.updated_at || listing.created_at || null
 }
 
-export function adminFreshnessAt(row: Pick<AdminFreshnessRow, 'freshness_at' | 'source' | 'last_confirmed_at' | 'updated_at' | 'created_at' | 'legacy_id' | 'version' | 'claimed'>): string | null {
+export function adminFreshnessAt(
+  row: Pick<
+    AdminFreshnessRow,
+    'freshness_at' | 'source' | 'last_confirmed_at' | 'updated_at' | 'created_at' | 'legacy_id' | 'claimed'
+  > & { draft?: unknown; published?: unknown },
+): string | null {
   if (row.freshness_at) return row.freshness_at
   if (row.source === 'legacy_unclaimed' || row.claimed === false) return null
   return listingFreshnessAt({
     legacy_id: row.legacy_id,
+    draft: row.draft,
+    published: row.published,
     last_confirmed_at: row.last_confirmed_at,
     updated_at: row.updated_at,
     created_at: row.created_at,
-    version: row.version,
   })
 }
 
 export function listingIsStaleBefore(
-  listing: Pick<ConfirmableListing, 'legacy_id' | 'last_confirmed_at' | 'updated_at' | 'created_at' | 'version'>,
+  listing: Pick<
+    ConfirmableListing,
+    'legacy_id' | 'draft' | 'published' | 'last_confirmed_at' | 'updated_at' | 'created_at'
+  >,
   beforeIsoOrDate: string,
 ): boolean {
   const fresh = listingFreshnessAt(listing)

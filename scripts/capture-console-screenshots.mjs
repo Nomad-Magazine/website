@@ -441,15 +441,11 @@ function createMock() {
           .filter((row) => row.published != null)
           .map((row) => {
             const category = row.published?.category || row.draft?.category || ''
+            const draftDiffers =
+              JSON.stringify(row.draft ?? null) !== JSON.stringify(row.published ?? null)
             const freshness =
               row.last_confirmed_at ||
-              (row.legacy_id && Number(row.version || 1) <= 1
-                ? null
-                : row.legacy_id
-                  ? Number(row.version || 1) > 1
-                    ? row.updated_at
-                    : null
-                  : row.updated_at || row.created_at)
+              (row.legacy_id ? (draftDiffers ? row.updated_at : null) : row.updated_at || row.created_at)
             return {
               row_key: `managed:${row.id}`,
               source: 'managed',
@@ -839,12 +835,34 @@ try {
             admin: false,
           }),
         )
-        files.push(
-          await capture(page, `confirmed-state${suffix}`, '/console/', width, height, {
-            fixture: 'confirmed',
-            admin: false,
-          }),
-        )
+        // Click confirm for real: assert no alert dialog and thanks notice is visible.
+        applyFixture('confirm')
+        setAdminRole(false)
+        setSponsorshipFixture('inactive')
+        await page.setViewportSize({ width, height })
+        page.once('dialog', (dialog) => {
+          throw new Error(`Unexpected confirm dialog: ${dialog.message()}`)
+        })
+        const clickResponse = await page.goto(`${base}/console/?confirm=${allListings[0].id}`, {
+          waitUntil: 'networkidle',
+        })
+        if (!clickResponse || clickResponse.status() >= 400) {
+          throw new Error(`/console/ confirm click setup returned ${clickResponse?.status()}`)
+        }
+        await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+        await page.locator('[data-confirm-listing]').first().click()
+        await page.waitForSelector('[data-confirm-flash]', { timeout: 5000 })
+        const flashText = await page.locator('[data-confirm-flash]').first().textContent()
+        if (!/still accurate/i.test(flashText || '')) {
+          throw new Error(`Expected thanks notice after confirm, got: ${flashText}`)
+        }
+        const confirmedLabel = await page.locator('[data-listing-confirmed-on]').first().textContent()
+        if (!/Confirmed on/i.test(confirmedLabel || '')) {
+          throw new Error(`Expected Confirmed on label, got: ${confirmedLabel}`)
+        }
+        const confirmedOut = path.join(outDir, `${phase}-confirmed-state${suffix}-${width}.png`)
+        await page.screenshot({ path: confirmedOut, fullPage: true })
+        files.push(confirmedOut)
         files.push(
           await capture(
             page,
