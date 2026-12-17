@@ -18,8 +18,10 @@ import {
   publishFeePaidReturnUi,
   publishFeeRefundIdempotencyKey,
   publishFeeRejectRefundPlan,
+  publishFeeSubjectAfterUpdate,
   requiresPublishFee,
   resolvePublishFeePriceId,
+  shouldBecomePublishFeeSubjectOnUpdate,
   shouldFirePublishFeePaidAnalytics,
   shouldMoveListingToPendingAfterPublishFee,
   shouldRefundPublishFeeOnReject,
@@ -191,6 +193,111 @@ describe('1 — publish_fee_subject grandfathering (mirrors DB)', () => {
     )
     expect(gateSql).toMatch(/select false;/)
     expect(gateSql).toContain('service_role')
+  })
+
+  test('post-launch free draft switched to gated becomes a subject (closes RPC bypass)', () => {
+    const launchAt = '2026-12-17T12:00:00.000Z'
+    const postLaunch = '2026-12-17T15:00:00.000Z'
+    const preLaunch = '2026-12-10T10:00:00.000Z'
+
+    expect(
+      shouldBecomePublishFeeSubjectOnUpdate({
+        alreadySubject: false,
+        category: 'eSim',
+        hadPublished: false,
+        status: 'draft',
+        createdAt: postLaunch,
+        launchAt,
+        config: on,
+      }),
+    ).toBe(true)
+
+    const subject = publishFeeSubjectAfterUpdate({
+      alreadySubject: false,
+      category: 'eSim',
+      hadPublished: false,
+      status: 'draft',
+      createdAt: postLaunch,
+      launchAt,
+      config: on,
+    })
+    expect(subject).toBe(true)
+    expect(
+      listingMayReachPendingWithoutPublishFee({
+        publishFeeSubject: subject,
+        category: 'eSim',
+        hasSatisfiedPublishFee: false,
+        config: on,
+      }),
+    ).toBe(false)
+  })
+
+  test('pre-launch draft switched to gated stays exempt', () => {
+    expect(
+      shouldBecomePublishFeeSubjectOnUpdate({
+        alreadySubject: false,
+        category: 'Software',
+        hadPublished: false,
+        status: 'draft',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        launchAt: '2026-12-17T12:00:00.000Z',
+        config: on,
+      }),
+    ).toBe(false)
+  })
+
+  test('already-submitted or published rows are not marked subject on category switch', () => {
+    const launchAt = '2026-12-17T12:00:00.000Z'
+    const postLaunch = '2026-12-17T15:00:00.000Z'
+    expect(
+      shouldBecomePublishFeeSubjectOnUpdate({
+        alreadySubject: false,
+        category: 'App',
+        hadPublished: false,
+        status: 'pending',
+        createdAt: postLaunch,
+        launchAt,
+        config: on,
+      }),
+    ).toBe(false)
+    expect(
+      shouldBecomePublishFeeSubjectOnUpdate({
+        alreadySubject: false,
+        category: 'App',
+        hadPublished: false,
+        status: 'rejected',
+        createdAt: postLaunch,
+        launchAt,
+        config: on,
+      }),
+    ).toBe(false)
+    expect(
+      shouldBecomePublishFeeSubjectOnUpdate({
+        alreadySubject: false,
+        category: 'App',
+        hadPublished: true,
+        status: 'draft',
+        createdAt: postLaunch,
+        launchAt,
+        config: on,
+      }),
+    ).toBe(false)
+  })
+
+  test('category-switch migration encodes launch_at + subject flip on update', () => {
+    const sql = readFileSync(
+      path.join(
+        import.meta.dir,
+        '../supabase/migrations/20261217000004_directory_publish_fee_subject_on_category_switch.sql',
+      ),
+      'utf8',
+    )
+    expect(sql).toContain('directory_publish_fee_settings')
+    expect(sql).toContain('directory_publish_fee_launch_at')
+    expect(sql).toContain('row_created_at >= launch_at')
+    expect(sql).toContain("row_status = 'draft'")
+    expect(sql).toContain('publish_fee_subject=subject')
+    expect(sql).toContain('service_role')
   })
 })
 

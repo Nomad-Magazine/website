@@ -113,6 +113,48 @@ export function listingMayReachPendingWithoutPublishFee(options: {
   return !isPublishFeeGatedCategory(options.category, options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG)
 }
 
+/**
+ * Mirrors SQL update path: a post-launch never-submitted draft that moves into a
+ * gated category becomes a fee subject (closes free-create → gated-submit bypass).
+ * Pre-launch rows (createdAt < launchAt) and anything already published/submitted stay exempt.
+ */
+export function shouldBecomePublishFeeSubjectOnUpdate(options: {
+  alreadySubject: boolean
+  category: string | null | undefined
+  hadPublished: boolean
+  /** Current row status before this save. */
+  status: string | null | undefined
+  createdAt: string | Date | null | undefined
+  launchAt: string | Date | null | undefined
+  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
+}): boolean {
+  if (options.alreadySubject) return false
+  if (!isPublishFeeGatedCategory(options.category, options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG)) return false
+  if (options.hadPublished) return false
+  if (String(options.status || '').trim() !== 'draft') return false
+  if (!options.createdAt || !options.launchAt) return false
+  const created = options.createdAt instanceof Date ? options.createdAt : new Date(options.createdAt)
+  const launch = options.launchAt instanceof Date ? options.launchAt : new Date(options.launchAt)
+  if (Number.isNaN(created.getTime()) || Number.isNaN(launch.getTime())) return false
+  return created.getTime() >= launch.getTime()
+}
+
+/** Effective subject after an update (existing subject OR newly marked). */
+export function publishFeeSubjectAfterUpdate(options: {
+  alreadySubject: boolean
+  category: string | null | undefined
+  hadPublished: boolean
+  status: string | null | undefined
+  createdAt: string | Date | null | undefined
+  launchAt: string | Date | null | undefined
+  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
+}): boolean {
+  return (
+    options.alreadySubject ||
+    shouldBecomePublishFeeSubjectOnUpdate(options)
+  )
+}
+
 /** True when the test is on and this category label is gated. */
 export function isPublishFeeGatedCategory(
   category: string | null | undefined,
