@@ -10,9 +10,9 @@ created_at: 2026-12-14T10:00:00.000Z
 updated_at: 2026-12-14T10:00:00.000Z
 pubDate: 2026-12-14T10:00:00.000Z
 heroImage: /images/anis-chity-morocco-europe-hero.webp
-heroImageAlt: Illustrated sticker of a traveler with coffee between a nighttime tram and an evening produce market
+heroImageAlt: Anis Chity smiling with a coffee between a nighttime tram and a Marrakech produce market
 head_image: /images/anis-chity-morocco-europe-hero.webp
-head_image_alt: Illustrated sticker of a traveler with coffee between a nighttime tram and an evening produce market
+head_image_alt: Anis Chity smiling with a coffee between a nighttime tram and a Marrakech produce market
 keywords: living in Morocco, Marrakech digital nomad, foreigner price Morocco, Budapest, Wrocław, Moroccan identity, coworking Marrakech, buying property in Morocco
 tag: Travel, Digital Nomad, Morocco, Remote Work, Lifestyle
 published: true
@@ -34,7 +34,7 @@ So where do you belong when your roots, your upbringing and the places you have 
 
 ## What Budapest and Wrocław taught me
 
-<img src="/images/anis-chity-budapest-friends-sticker.webp" alt="Illustrated sticker of three friends after a park football game, a yellow tram behind them" width="1024" height="1024" loading="lazy" decoding="async" style="float: right; width: min(100%, 300px); max-width: 42%; height: auto; margin: 0.25rem 0 1rem 1.25rem; border-radius: 8px;" />
+<img src="/images/anis-chity-budapest-friends.webp" alt="Anis Chity laughing with friends after a park football game, a yellow tram behind them" width="1024" height="1024" loading="lazy" decoding="async" style="float: right; width: min(100%, 300px); max-width: 42%; height: auto; margin: 0.25rem 0 1rem 1.25rem; border-radius: 8px;" />
 
 My first impression of Budapest was that many Hungarians were reserved and hard to approach. I read it as coldness. It took me a while to see that it wasn't.
 
@@ -76,7 +76,7 @@ Years of living in Italy, Hungary and Poland gave me a good sense of what things
 
 ### Shop where the farmers sell
 
-<img src="/images/anis-chity-marrakech-market-sticker.webp" alt="Illustrated sticker of a couple choosing vegetables from a farmer at an evening market" width="1024" height="1024" loading="lazy" decoding="async" style="float: left; width: min(100%, 300px); max-width: 42%; height: auto; margin: 0.25rem 1.25rem 1rem 0; border-radius: 8px;" />
+<img src="/images/anis-chity-marrakech-market.webp" alt="Anis Chity choosing herbs at an evening produce market in Marrakech" width="1024" height="1024" loading="lazy" decoding="async" style="float: left; width: min(100%, 300px); max-width: 42%; height: auto; margin: 0.25rem 1.25rem 1rem 0; border-radius: 8px;" />
 
 My favourite money-saving habit is also one of my favourite Marrakech rituals. Around 8pm, my wife and I go to the Daoudiat market, a local market where farmers bring their own harvest and some of the produce is organic.
 
@@ -98,7 +98,7 @@ If you prefer working from cafés, Gueliz and Hivernage have plenty of lovely op
 
 ## The "foreigner price" and how to handle it
 
-<img src="/images/anis-chity-foreigner-price-sticker.webp" alt="Illustrated sticker of a blank license plate and two blank price cards beside a car in Marrakech" width="1024" height="1024" loading="lazy" decoding="async" style="float: right; width: min(100%, 300px); max-width: 42%; height: auto; margin: 0.25rem 0 1rem 1.25rem; border-radius: 8px;" />
+<img src="/images/anis-chity-foreigner-price.webp" alt="Anis Chity beside a car with a blank plate while a seller holds a larger blank card in Marrakech" width="1024" height="1024" loading="lazy" decoding="async" style="float: right; width: min(100%, 300px); max-width: 42%; height: auto; margin: 0.25rem 0 1rem 1.25rem; border-radius: 8px;" />
 
 My Italian-registered car gives me away. When some sellers see the plates, or realise I have lived abroad, they assume I have more money and the price goes up. Sometimes it triples. <mark style="background-color: #fff59d;">In Italy, my family made me Moroccan. In Morocco, my number plates make me European.</mark> I won't pretend I like it, but between the admiration, the teasing and the higher prices, I have learned that identity is more complicated than nationality.
 
@@ -149,7 +149,7 @@ My friends will keep calling me Italian when I turn up on time, and I will keep 
 
 ## About the author
 
-<img src="/images/author-anis-chity.webp" alt="Illustrated portrait of Anis Chity" width="1024" height="1024" loading="lazy" decoding="async" style="float: left; width: 8rem; height: 8rem; object-fit: cover; border-radius: 9999px; margin: 0.2rem 1.25rem 0.75rem 0; border: 1px solid #e5e7eb;" />
+<img src="/images/author-anis-chity.webp" alt="Anis Chity smiling in front of the Milan cathedral" width="500" height="500" loading="lazy" decoding="async" style="float: left; width: 8rem; height: 8rem; object-fit: cover; border-radius: 9999px; margin: 0.2rem 1.25rem 0.75rem 0; border: 1px solid #e5e7eb;" />
 
 Anis Chity is an Italian-born expat with Moroccan roots who lived in Budapest and Wrocław before settling in Morocco. He has lived in Marrakech, Casablanca and Agadir, and owns four properties in Morocco. He co-founded <a href="https://buypropertymorocco.com/" rel="noopener noreferrer" target="_blank" aria-label="Buy Property Morocco (opens in new tab)">Buy Property Morocco</a> to help foreigners understand the real process and risks before buying property in Morocco.
 
