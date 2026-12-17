@@ -5,7 +5,9 @@ import { env } from 'cloudflare:workers'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import {
   DIRECTORY_PUBLISH_FEE_CONFIG,
+  DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   DIRECTORY_PUBLISH_FEE_PRICE_ENV,
+  isDirectoryPublishFeeEnabled,
   isPublishFeeGatedCategory,
   listingEligibleForPublishFeeCheckout,
   PUBLISH_FEE_PRODUCT_TYPE,
@@ -33,7 +35,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   if (request.headers.get('origin') !== url.origin) return json({ error: 'Invalid request origin.' }, 403)
   if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'Invalid request.' }, 400)
 
-  if (!DIRECTORY_PUBLISH_FEE_CONFIG.enabled) {
+  if (!isDirectoryPublishFeeEnabled(optionalBinding(DIRECTORY_PUBLISH_FEE_ENABLED_ENV))) {
     return json({ error: 'Publish fee checkout is turned off.', code: 'fee_disabled' }, 409)
   }
 
@@ -65,7 +67,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const { data: listing, error: listingError } = await supabase
     .from('directory_managed_listings')
-    .select('id, owner_id, published, status, awaiting_publish_fee, draft, boost_plan')
+    .select('id, owner_id, published, status, awaiting_publish_fee, publish_fee_subject, draft, boost_plan')
     .eq('id', listingId)
     .maybeSingle()
   if (listingError) return json({ error: 'Listing unavailable.' }, 403)
@@ -75,11 +77,16 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const draft = listing?.draft as { category?: string } | null
   const category = String(draft?.category || '').trim()
+  const feeConfig = {
+    ...DIRECTORY_PUBLISH_FEE_CONFIG,
+    enabled: isDirectoryPublishFeeEnabled(optionalBinding(DIRECTORY_PUBLISH_FEE_ENABLED_ENV)),
+  }
   if (
     !requiresPublishFee({
       category,
-      isNewListing: true,
+      publishFeeSubject: Boolean((listing as { publish_fee_subject?: boolean } | null)?.publish_fee_subject),
       hadPublished: Boolean(listing?.published),
+      config: feeConfig,
     })
   ) {
     return json({ error: 'This listing does not require a publish fee.', code: 'not_gated' }, 400)
@@ -140,7 +147,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       owner_email: user.email || '',
       source: returnTo === 'add-listing' ? 'add_listing' : 'console',
       site_origin: site,
-      gated: isPublishFeeGatedCategory(category) ? '1' : '0',
+      gated: isPublishFeeGatedCategory(category, feeConfig) ? '1' : '0',
     },
   })
 

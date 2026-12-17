@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
   DIRECTORY_PUBLISH_FEE_CONFIG,
-  DIRECTORY_PUBLISH_FEE_LIVE_PRICE_ID,
+  DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   DIRECTORY_PUBLISH_FEE_PRICE_ENV,
   duplicatePublishFeeRefundIdempotencyKey,
   isActivePublishFeeUniqueViolation,
+  isDirectoryPublishFeeEnabled,
   isPublishFeeGatedCategory,
+  listingAwaitingPublishFeePayment,
   listingMayReachPendingWithoutPublishFee,
   listingPublishFeeTransitionOk,
   publishFeeAdminBadge,
@@ -19,56 +21,75 @@ import {
   requiresPublishFee,
   resolvePublishFeePriceId,
   shouldFirePublishFeePaidAnalytics,
+  shouldMoveListingToPendingAfterPublishFee,
   shouldRefundPublishFeeOnReject,
 } from '../src/utils/directory-publish-fee.ts'
 
+const on = { enabled: true, gatedCategories: DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories }
+
 describe('directory publish fee gating', () => {
+  test('master switch defaults OFF so merge alone does not charge', () => {
+    expect(DIRECTORY_PUBLISH_FEE_CONFIG.enabled).toBe(false)
+    expect(isDirectoryPublishFeeEnabled(undefined)).toBe(false)
+    expect(isDirectoryPublishFeeEnabled(null)).toBe(false)
+    expect(DIRECTORY_PUBLISH_FEE_ENABLED_ENV).toBe('DIRECTORY_PUBLISH_FEE_ENABLED')
+  })
+
+  test('DIRECTORY_PUBLISH_FEE_ENABLED env overrides config', () => {
+    expect(isDirectoryPublishFeeEnabled('true')).toBe(true)
+    expect(isDirectoryPublishFeeEnabled('1')).toBe(true)
+    expect(isDirectoryPublishFeeEnabled('false', { enabled: true })).toBe(false)
+    expect(isDirectoryPublishFeeEnabled('', { enabled: true })).toBe(true)
+  })
+
   test('gates exact crowded category labels when enabled', () => {
     for (const category of ['eSim', 'TravelTech', 'Software', 'App']) {
-      expect(isPublishFeeGatedCategory(category)).toBe(true)
-      expect(requiresPublishFee({ category, isNewListing: true })).toBe(true)
+      expect(isPublishFeeGatedCategory(category, on)).toBe(true)
+      expect(requiresPublishFee({ category, isNewListing: true, config: on })).toBe(true)
     }
   })
 
   test('leaves other categories free', () => {
     for (const category of ['Coworking', 'Coliving', 'Cafe', 'Insurance', 'Other', 'Accommodation App']) {
-      expect(isPublishFeeGatedCategory(category)).toBe(false)
-      expect(requiresPublishFee({ category, isNewListing: true })).toBe(false)
+      expect(isPublishFeeGatedCategory(category, on)).toBe(false)
+      expect(requiresPublishFee({ category, isNewListing: true, config: on })).toBe(false)
     }
   })
 
-  test('never charges edits or previously published listings', () => {
-    expect(requiresPublishFee({ category: 'eSim', isNewListing: false })).toBe(false)
-    expect(requiresPublishFee({ category: 'Software', isNewListing: true, hadPublished: true })).toBe(false)
-    expect(requiresPublishFee({ category: 'App', isNewListing: false, hadPublished: true })).toBe(false)
+  test('never charges when master switch is off', () => {
+    expect(isPublishFeeGatedCategory('eSim')).toBe(false)
+    expect(requiresPublishFee({ category: 'eSim', isNewListing: true })).toBe(false)
   })
 
-  test('config off switch disables gating without rewrite', () => {
-    const off = { enabled: false, gatedCategories: DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories }
-    expect(isPublishFeeGatedCategory('eSim', off)).toBe(false)
-    expect(requiresPublishFee({ category: 'TravelTech', isNewListing: true, config: off })).toBe(false)
-    expect(requiresPublishFee({ category: 'Software', isNewListing: true, config: { ...off, enabled: true } })).toBe(true)
+  test('never charges edits or previously published listings', () => {
+    expect(requiresPublishFee({ category: 'eSim', isNewListing: false, config: on })).toBe(false)
+    expect(requiresPublishFee({ category: 'Software', isNewListing: true, hadPublished: true, config: on })).toBe(false)
+    expect(requiresPublishFee({ category: 'App', publishFeeSubject: false, config: on })).toBe(false)
   })
 
   test('price is 1900 EUR cents', () => {
     expect(DIRECTORY_PUBLISH_FEE_CONFIG.amountCents).toBe(1900)
     expect(publishFeeAmountCents()).toBe(1900)
-    expect(DIRECTORY_PUBLISH_FEE_CONFIG.enabled).toBe(true)
   })
 
   test('checkout line item uses DIRECTORY_PUBLISH_FEE_PRICE_ID when set, else price_data', () => {
     expect(DIRECTORY_PUBLISH_FEE_PRICE_ENV).toBe('DIRECTORY_PUBLISH_FEE_PRICE_ID')
-    expect(DIRECTORY_PUBLISH_FEE_LIVE_PRICE_ID).toBe('price_1Unev9EJuUtwGv3RK4fFcu2P')
-    expect(resolvePublishFeePriceId(DIRECTORY_PUBLISH_FEE_LIVE_PRICE_ID)).toBe(DIRECTORY_PUBLISH_FEE_LIVE_PRICE_ID)
+    expect(resolvePublishFeePriceId('price_test_publish_fee')).toBe('price_test_publish_fee')
     expect(resolvePublishFeePriceId('DIRECTORY_PUBLISH_FEE_PRICE_ID_PLACEHOLDER')).toBe(null)
     expect(resolvePublishFeePriceId('')).toBe(null)
-    const withPrice = publishFeeCheckoutLineItem({ priceId: resolvePublishFeePriceId(DIRECTORY_PUBLISH_FEE_LIVE_PRICE_ID) })
-    expect(withPrice).toEqual({ price: DIRECTORY_PUBLISH_FEE_LIVE_PRICE_ID, quantity: 1 })
+    const withPrice = publishFeeCheckoutLineItem({ priceId: resolvePublishFeePriceId('price_test_publish_fee') })
+    expect(withPrice).toEqual({ price: 'price_test_publish_fee', quantity: 1 })
     const inline = publishFeeCheckoutLineItem({
       priceId: resolvePublishFeePriceId('DIRECTORY_PUBLISH_FEE_PRICE_ID_PLACEHOLDER'),
     })
     expect(inline.price_data?.unit_amount).toBe(1900)
     expect(inline.price_data?.currency).toBe('eur')
+  })
+
+  test('does not hardcode a live Stripe price id', () => {
+    const src = readFileSync(path.join(import.meta.dir, '../src/utils/directory-publish-fee.ts'), 'utf8')
+    expect(src).not.toMatch(/price_1Unev9EJuUtwGv3RK4fFcu2P/)
+    expect(src).not.toMatch(/DIRECTORY_PUBLISH_FEE_LIVE_PRICE_ID/)
   })
 
   test('reject refunds only paid publish fees on brand-new listings', () => {
@@ -87,61 +108,89 @@ describe('directory publish fee gating', () => {
   })
 })
 
-describe('1 — server-side fee gate (mirrors DB)', () => {
-  test('new gated listing cannot reach pending without a paid fee', () => {
-    expect(
-      listingMayReachPendingWithoutPublishFee({
-        category: 'eSim',
-        hadPublished: false,
-        hasPaidPublishFee: false,
-      }),
-    ).toBe(false)
-    expect(
-      listingMayReachPendingWithoutPublishFee({
-        category: 'eSim',
-        hadPublished: false,
-        hasPaidPublishFee: true,
-      }),
-    ).toBe(true)
+describe('1 — publish_fee_subject grandfathering (mirrors DB)', () => {
+  test('pre-launch pending / rejected / draft (subject=false) can always reach pending', () => {
+    for (const category of ['eSim', 'Software', 'App']) {
+      expect(
+        listingMayReachPendingWithoutPublishFee({
+          publishFeeSubject: false,
+          category,
+          hasSatisfiedPublishFee: false,
+          config: on,
+        }),
+      ).toBe(true)
+      expect(requiresPublishFee({ category, publishFeeSubject: false, config: on })).toBe(false)
+    }
   })
 
-  test('draft switched from free category to gated still requires payment', () => {
+  test('new gated subject without payment cannot reach pending', () => {
     expect(
       listingMayReachPendingWithoutPublishFee({
+        publishFeeSubject: true,
+        category: 'eSim',
+        hasSatisfiedPublishFee: false,
+        config: on,
+      }),
+    ).toBe(false)
+  })
+
+  test('draft subject switched to free category can submit; switching back still needs fee', () => {
+    expect(
+      listingMayReachPendingWithoutPublishFee({
+        publishFeeSubject: true,
         category: 'Coworking',
-        hadPublished: false,
-        hasPaidPublishFee: false,
+        hasSatisfiedPublishFee: false,
+        config: on,
       }),
     ).toBe(true)
     expect(
       listingMayReachPendingWithoutPublishFee({
+        publishFeeSubject: true,
         category: 'Software',
-        hadPublished: false,
-        hasPaidPublishFee: false,
+        hasSatisfiedPublishFee: false,
+        config: on,
       }),
     ).toBe(false)
   })
 
-  test('live / legacy edits never require a fee', () => {
+  test('paid-then-refunded resubmission is free (satisfied = paid or refunded)', () => {
     expect(
       listingMayReachPendingWithoutPublishFee({
+        publishFeeSubject: true,
         category: 'App',
-        hadPublished: true,
-        hasPaidPublishFee: false,
+        hasSatisfiedPublishFee: true,
+        config: on,
       }),
     ).toBe(true)
+    expect(
+      requiresPublishFee({
+        category: 'App',
+        publishFeeSubject: true,
+        hasSatisfiedPublishFee: true,
+        config: on,
+      }),
+    ).toBe(false)
   })
 
-  test('save_gate migration blocks unpaid submit for gated categories', () => {
-    const sql = readFileSync(
+  test('subject migration + save_gate SQL encode grandfathering and service_role', () => {
+    const subjectSql = readFileSync(
+      path.join(import.meta.dir, '../supabase/migrations/20261217000003_directory_publish_fee_subject.sql'),
+      'utf8',
+    )
+    expect(subjectSql).toContain('publish_fee_subject boolean not null default false')
+    expect(subjectSql).toContain('directory_listing_has_satisfied_publish_fee')
+    expect(subjectSql).toContain("status in ('paid', 'refunded')")
+    expect(subjectSql).toContain('grant execute on function public.directory_save_listing')
+    expect(subjectSql).toContain('service_role')
+    expect(subjectSql).toMatch(/subject := public\.directory_category_requires_publish_fee/)
+    expect(subjectSql).toMatch(/needs_fee := subject/)
+
+    const gateSql = readFileSync(
       path.join(import.meta.dir, '../supabase/migrations/20261217000002_directory_publish_fee_save_gate.sql'),
       'utf8',
     )
-    expect(sql).toContain('directory_category_requires_publish_fee')
-    expect(sql).toContain('directory_listing_has_paid_publish_fee')
-    expect(sql).toContain("raise exception 'Publish fee required for this category before review.'")
-    expect(sql).toMatch(/needs_fee := \(not had_published\) and public\.directory_category_requires_publish_fee/)
-    expect(sql).toContain('refund_manual_needed')
+    expect(gateSql).toMatch(/select false;/)
+    expect(gateSql).toContain('service_role')
   })
 })
 
@@ -160,6 +209,15 @@ describe('3 — webhook pending transition + retryable failures', () => {
     expect(listingPublishFeeTransitionOk({ status: 'draft', awaiting_publish_fee: false })).toBe(false)
     expect(listingPublishFeeTransitionOk({ status: 'pending', awaiting_publish_fee: true })).toBe(false)
     expect(listingPublishFeeTransitionOk(null)).toBe(false)
+  })
+
+  test('only draft+awaiting may move to pending — never approved/rejected/pending', () => {
+    expect(listingAwaitingPublishFeePayment({ status: 'draft', awaiting_publish_fee: true })).toBe(true)
+    expect(shouldMoveListingToPendingAfterPublishFee({ status: 'draft', awaiting_publish_fee: true })).toBe(true)
+    expect(shouldMoveListingToPendingAfterPublishFee({ status: 'pending', awaiting_publish_fee: false })).toBe(false)
+    expect(shouldMoveListingToPendingAfterPublishFee({ status: 'approved', awaiting_publish_fee: false })).toBe(false)
+    expect(shouldMoveListingToPendingAfterPublishFee({ status: 'rejected', awaiting_publish_fee: false })).toBe(false)
+    expect(shouldMoveListingToPendingAfterPublishFee({ status: 'draft', awaiting_publish_fee: false })).toBe(false)
   })
 
   test('active paid-order unique violations are detected for duplicate Checkout', () => {

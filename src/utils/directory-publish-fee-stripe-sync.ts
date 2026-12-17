@@ -2,8 +2,10 @@ import type Stripe from 'stripe'
 import {
   isActivePublishFeeUniqueViolation,
   isDirectoryPublishFeeMetadata,
+  listingAwaitingPublishFeePayment,
   listingPublishFeeTransitionOk,
   publishFeeAmountCents,
+  shouldMoveListingToPendingAfterPublishFee,
 } from './directory-publish-fee'
 import {
   findPublishFeeOrderBySessionId,
@@ -27,7 +29,6 @@ async function listingMeta(listingId: string): Promise<{
   title: string
   boostPlan: string
   ownerId: string
-  alreadyPending: boolean
   status: string
   awaiting: boolean
 }> {
@@ -43,10 +44,24 @@ async function listingMeta(listingId: string): Promise<{
     title: String(draft?.title || '').trim() || 'Your listing',
     boostPlan: String(data.boost_plan || 'free'),
     ownerId: String(data.owner_id || ''),
-    alreadyPending: data.status === 'pending' && data.awaiting_publish_fee === false,
     status: String(data.status || ''),
     awaiting: Boolean(data.awaiting_publish_fee),
   }
+}
+
+/**
+ * Only transition draft+awaiting → pending. Never reopen approved/rejected/pending.
+ * Returns whether a transition happened.
+ */
+async function transitionAwaitingDraftIfNeeded(listingId: string): Promise<boolean> {
+  const meta = await listingMeta(listingId)
+  if (listingPublishFeeTransitionOk({ status: meta.status, awaiting_publish_fee: meta.awaiting })) {
+    return false
+  }
+  if (!shouldMoveListingToPendingAfterPublishFee({ status: meta.status, awaiting_publish_fee: meta.awaiting })) {
+    return false
+  }
+  return markListingPublishFeePaid(listingId)
 }
 
 /**
@@ -68,10 +83,15 @@ export async function syncDirectoryPublishFeeCheckout(
 
   const existing = await findPublishFeeOrderBySessionId(session.id)
   if (existing) {
-    // Idempotent success: ensure listing is pending even if a prior attempt recorded the order first.
-    const meta = await listingMeta(listingId)
-    if (!listingPublishFeeTransitionOk({ status: meta.status, awaiting_publish_fee: meta.awaiting })) {
-      await markListingPublishFeePaid(listingId)
+    // Idempotent: finish a stuck draft if still awaiting; never undo admin approve/reject.
+    const moved = await transitionAwaitingDraftIfNeeded(listingId)
+    if (moved) {
+      /* already transitioned */
+    } else {
+      const meta = await listingMeta(listingId)
+      if (listingAwaitingPublishFeePayment({ status: meta.status, awaiting_publish_fee: meta.awaiting })) {
+        throw new Error(`Publish fee sync incomplete: listing ${listingId} still awaiting after retry`)
+      }
     }
     return true
   }
@@ -131,47 +151,38 @@ export async function syncDirectoryPublishFeeCheckout(
         })
         throw new Error(`Duplicate publish fee refund failed: ${refund.error}`)
       }
-      // Ensure the original paid listing is pending.
-      const after = await listingMeta(listingId)
-      if (!listingPublishFeeTransitionOk({ status: after.status, awaiting_publish_fee: after.awaiting })) {
-        await markListingPublishFeePaid(listingId)
-      }
+      await transitionAwaitingDraftIfNeeded(listingId)
       return true
     }
     const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: string }).code || '') : ''
     const message = error instanceof Error ? error.message : String(error ?? '')
     if (code === '23505' && /stripe_session_id/i.test(message)) {
-      const after = await listingMeta(listingId)
-      if (!listingPublishFeeTransitionOk({ status: after.status, awaiting_publish_fee: after.awaiting })) {
-        await markListingPublishFeePaid(listingId)
-      }
+      await transitionAwaitingDraftIfNeeded(listingId)
       return true
     }
     throw error
   }
 
-  if (!meta.alreadyPending) {
-    await markListingPublishFeePaid(listingId)
-  } else if (!listingPublishFeeTransitionOk({ status: meta.status, awaiting_publish_fee: meta.awaiting })) {
-    await markListingPublishFeePaid(listingId)
-  }
-
+  const moved = await transitionAwaitingDraftIfNeeded(listingId)
   const verified = await listingMeta(listingId)
-  if (!listingPublishFeeTransitionOk({ status: verified.status, awaiting_publish_fee: verified.awaiting })) {
+  if (listingAwaitingPublishFeePayment({ status: verified.status, awaiting_publish_fee: verified.awaiting })) {
     throw new Error(`Publish fee sync incomplete: listing ${listingId} status=${verified.status}`)
   }
 
-  const boostPlan = meta.boostPlan === 'monthly' || meta.boostPlan === 'yearly' ? meta.boostPlan : 'free'
-  const note = `${addListingBoostNote(boostPlan)} Publish fee paid (€${(amount / 100).toFixed(0)}).`
-
-  await notifyAdminListingSubmitted({
-    title: meta.title,
-    isNewListing: true,
-    origin: session.metadata?.site_origin || 'https://nomad-magazine.com',
-    note,
-    ownerId: userId || meta.ownerId,
-    managedListingId: listingId,
-  })
+  if (moved || listingPublishFeeTransitionOk({ status: verified.status, awaiting_publish_fee: verified.awaiting })) {
+    const boostPlan = meta.boostPlan === 'monthly' || meta.boostPlan === 'yearly' ? meta.boostPlan : 'free'
+    const note = `${addListingBoostNote(boostPlan)} Publish fee paid (€${(amount / 100).toFixed(0)}).`
+    if (moved) {
+      await notifyAdminListingSubmitted({
+        title: meta.title,
+        isNewListing: true,
+        origin: session.metadata?.site_origin || 'https://nomad-magazine.com',
+        note,
+        ownerId: userId || meta.ownerId,
+        managedListingId: listingId,
+      })
+    }
+  }
 
   return true
 }

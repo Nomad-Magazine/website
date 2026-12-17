@@ -15,6 +15,12 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
 import DirectoryBoostOffer from '~/components/DirectoryBoostOffer.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
+import { env } from 'cloudflare:workers'
+import {
+  DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
+  PUBLISH_FEE_COPY,
+  isDirectoryPublishFeeEnabled,
+} from '~/utils/directory-publish-fee'
 
 Astro.response.headers.set('Cache-Control', 'private, no-store')
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
@@ -22,6 +28,10 @@ const {
   data: { user },
 } = await supabase.auth.getUser()
 const signedInEmail = user?.email_confirmed_at ? user.email || '' : ''
+const publishFeeEnabled = isDirectoryPublishFeeEnabled(
+  (env as unknown as Record<string, string | undefined>)[DIRECTORY_PUBLISH_FEE_ENABLED_ENV],
+)
+const publishFeeHero = publishFeeEnabled ? PUBLISH_FEE_COPY.heroGated : PUBLISH_FEE_COPY.heroFree
 
 const seo: SEOProps = {
   title: 'Add Your Business to the Nomad Directory | Nomad Magazine',
@@ -59,6 +69,7 @@ const linkButton =
         id="add-listing"
         class="container mx-auto px-4 max-w-2xl"
         data-signed-in-email={signedInEmail}
+        data-publish-fee-enabled={publishFeeEnabled ? '1' : '0'}
         data-categories={JSON.stringify(DIRECTORY_CATEGORIES.map((category) => category.label))}
       >
         <p class="text-sm text-gray-600 mb-4">
@@ -72,7 +83,7 @@ const linkButton =
           </span>
           <h1 class="text-3xl md:text-5xl font-bold text-gray-900">Add your business</h1>
         </div>
-        <p id="add-listing-intro" class="text-gray-600 mb-8">List your business in the Nomad Directory. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.</p>
+        <p id="add-listing-intro" class="text-gray-600 mb-8">{publishFeeHero}</p>
 
         <div id="wizard-progress" class="mb-8">
           <div class="flex items-center justify-between text-sm mb-2">
@@ -448,7 +459,11 @@ const linkButton =
   const form = document.getElementById('wizard') as HTMLFormElement
   const categories: string[] = JSON.parse(root.dataset.categories || '[]')
   const signedInEmail = root.dataset.signedInEmail || ''
-  const gatedCategorySelected = () => isPublishFeeGatedCategory(state.values.category, DIRECTORY_PUBLISH_FEE_CONFIG)
+  const publishFeeRuntimeConfig = {
+    ...DIRECTORY_PUBLISH_FEE_CONFIG,
+    enabled: root.dataset.publishFeeEnabled === '1',
+  }
+  const gatedCategorySelected = () => isPublishFeeGatedCategory(state.values.category, publishFeeRuntimeConfig)
   const fieldNames = ['title', 'category', 'website', 'description', 'location', 'special_offer', 'email', 'contact_first_name', 'contact_last_name', 'newsletter_opt_in'] as const
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
   const alertBox = byId('wizard-alert')

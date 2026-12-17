@@ -98,8 +98,12 @@ export async function flagPublishFeeOrderManualRefund(
   if (error) throw error
 }
 
-/** After successful payment: clear the paywall and put the listing in the admin pending queue. */
-export async function markListingPublishFeePaid(listingId: string): Promise<void> {
+/**
+ * Move a draft still awaiting the fee into the admin pending queue.
+ * Only matches status=draft AND awaiting_publish_fee=true — never reopens approved/rejected/pending rows.
+ * @returns true when a row was transitioned; false when left alone (already decided or already pending).
+ */
+export async function markListingPublishFeePaid(listingId: string): Promise<boolean> {
   const { data, error } = await serviceClient()
     .from('directory_managed_listings')
     .update({
@@ -108,12 +112,16 @@ export async function markListingPublishFeePaid(listingId: string): Promise<void
       updated_at: new Date().toISOString(),
     })
     .eq('id', listingId)
+    .eq('status', 'draft')
+    .eq('awaiting_publish_fee', true)
     .select('status, awaiting_publish_fee')
     .maybeSingle()
   if (error) throw error
-  if (!data || data.status !== 'pending' || data.awaiting_publish_fee !== false) {
+  if (!data) return false
+  if (data.status !== 'pending' || data.awaiting_publish_fee !== false) {
     throw new Error(`Publish fee paid but listing ${listingId} did not move to pending review.`)
   }
+  return true
 }
 
 export async function flagDuplicatePublishFeeRefundFailure(options: {

@@ -25,8 +25,21 @@ import {
 } from '~/utils/directory-smartsuite-sync'
 import { attachLegacyIdAsService } from '~/utils/directory-smartsuite-publish'
 import { subscribeToNewsletter } from '~/utils/bento'
-import { requiresPublishFee } from '~/utils/directory-publish-fee'
+import { env } from 'cloudflare:workers'
+import {
+  DIRECTORY_PUBLISH_FEE_CONFIG,
+  DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
+  isDirectoryPublishFeeEnabled,
+  requiresPublishFee,
+} from '~/utils/directory-publish-fee'
 import { setListingAwaitingPublishFee } from '~/utils/directory-publish-fee-store'
+
+function publishFeeRuntimeConfig() {
+  const enabled = isDirectoryPublishFeeEnabled(
+    (env as unknown as Record<string, string | undefined>)[DIRECTORY_PUBLISH_FEE_ENABLED_ENV],
+  )
+  return { ...DIRECTORY_PUBLISH_FEE_CONFIG, enabled }
+}
 
 export const prerender = false
 
@@ -113,11 +126,13 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const payload = addListingPayload(values, image)
       const contactFirstName = values.contact_first_name.trim()
       const contactLastName = values.contact_last_name.trim()
-      // Gated crowded categories: save as draft until the one-time publish fee is paid.
+      // Brand-new gated creates (while the test is on): draft until the one-time publish fee is paid.
+      const feeConfig = publishFeeRuntimeConfig()
       const needsPublishFee = requiresPublishFee({
         category: values.category,
         isNewListing: true,
         hadPublished: false,
+        config: feeConfig,
       })
       const submitForReview = !needsPublishFee
 

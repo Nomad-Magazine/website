@@ -70,6 +70,7 @@ const pendingListing = {
   published: null,
   status: 'pending',
   awaiting_publish_fee: false,
+  publish_fee_subject: phase === 'after',
   review_notes: '',
   version: 1,
   updated_at: '2026-12-17T12:00:00Z',
@@ -80,29 +81,34 @@ const ownerDraftListing = {
   ...pendingListing,
   id: '10000000-0000-4000-8000-000000000302',
   owner_id: ADMIN,
-  status: 'draft',
-  awaiting_publish_fee: true,
+  status: phase === 'after' ? 'draft' : 'pending',
+  awaiting_publish_fee: phase === 'after',
+  publish_fee_subject: phase === 'after',
   draft: {
     ...pendingListing.draft,
-    title: 'Pay-to-submit eSIM draft',
+    title: phase === 'after' ? 'Pay-to-submit eSIM draft' : 'Harbor Desk Coworking',
+    category: phase === 'after' ? 'eSim' : 'Coworking',
   },
 }
 
-const publishFeeOrder = {
-  id: '20000000-0000-4000-8000-000000000401',
-  listing_id: LISTING_ID,
-  user_id: OWNER,
-  stripe_session_id: 'cs_test_publish_fee',
-  payment_intent: 'pi_test_publish_fee',
-  amount: 1900,
-  currency: 'eur',
-  category: 'eSim',
-  status: 'paid',
-  refund_manual_needed: false,
-  refund_manual_note: null,
-  created_at: '2026-12-17T12:05:00Z',
-  updated_at: '2026-12-17T12:05:00Z',
-}
+const publishFeeOrder =
+  phase === 'after'
+    ? {
+        id: '20000000-0000-4000-8000-000000000401',
+        listing_id: LISTING_ID,
+        user_id: OWNER,
+        stripe_session_id: 'cs_test_publish_fee',
+        payment_intent: 'pi_test_publish_fee',
+        amount: 1900,
+        currency: 'eur',
+        category: 'eSim',
+        status: 'paid',
+        refund_manual_needed: false,
+        refund_manual_note: null,
+        created_at: '2026-12-17T12:05:00Z',
+        updated_at: '2026-12-17T12:05:00Z',
+      }
+    : null
 
 const usersById = new Map([
   [ADMIN, fixtureUser],
@@ -205,7 +211,7 @@ function createMock() {
         return
       }
       if (url.pathname === '/rest/v1/directory_publish_fee_orders') {
-        const rows = filterRows([publishFeeOrder], url.searchParams)
+        const rows = publishFeeOrder ? filterRows([publishFeeOrder], url.searchParams) : []
         res.end(JSON.stringify(rows))
         return
       }
@@ -354,12 +360,12 @@ async function jumpToBoostStep(page, category) {
   await page.reload({ waitUntil: 'networkidle' })
   await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
   await page.waitForSelector('[data-step="boost"]:not([hidden])', { timeout: 15_000 })
-  if (category === 'eSim') {
+  if (phase === 'after' && category === 'eSim') {
     await page.waitForSelector('[data-publish-fee-notice]:not(.hidden)', { timeout: 10_000 })
   } else {
     await page.waitForFunction(() => {
       const el = document.querySelector('[data-publish-fee-notice]')
-      return el && el.classList.contains('hidden')
+      return !el || el.classList.contains('hidden')
     })
   }
 }
@@ -402,6 +408,8 @@ try {
       `SUPABASE_ANON_KEY=${ANON}`,
       `SUPABASE_SERVICE_ROLE_KEY=${SERVICE}`,
       'STRIPE_SECRET_KEY=sk_test_publish_fee_capture',
+      // After = fee ON (real test UI). Before = fee OFF (matches main / merge-safe default).
+      `DIRECTORY_PUBLISH_FEE_ENABLED=${phase === 'after' ? 'true' : 'false'}`,
     ].join('\n') + '\n',
   )
 
@@ -481,7 +489,12 @@ try {
     if (!response || response.status() >= 400) throw new Error(`admin returned ${response?.status()}`)
     await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
     await page.waitForSelector('text=Airalo Nomad eSIM', { timeout: 15_000 })
-    await page.waitForSelector('[data-publish-fee="paid"], [data-publish-fee-badge="paid"]', { timeout: 10_000 })
+    if (phase === 'after') {
+      await page.waitForSelector('[data-publish-fee="paid"], [data-publish-fee-badge="paid"]', { timeout: 10_000 })
+    } else {
+      const badgeCount = await page.locator('[data-publish-fee-badge]').count()
+      if (badgeCount) throw new Error('Before phase unexpectedly shows publish-fee badge')
+    }
     files.push(await shot(page, 'admin-publish-fee-badge', width, width === 390 ? 1400 : 1000))
   }
 

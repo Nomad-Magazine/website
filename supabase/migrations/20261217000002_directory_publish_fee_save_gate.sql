@@ -12,14 +12,15 @@ alter table public.directory_publish_fee_orders
 comment on column public.directory_publish_fee_orders.refund_manual_needed is
   'True when an automatic Stripe refund could not run; admin must refund manually. Never set status=refunded unless Stripe refund succeeded.';
 
--- Mirror Test 1 config (enabled + gated category labels). Flip enabled to false to turn the test off in DB.
+-- Mirror Test 1 master switch. Default OFF so applying migrations alone never gates listings.
+-- Turn on together with Worker env DIRECTORY_PUBLISH_FEE_ENABLED=true (and/or config.enabled).
 create or replace function public.directory_publish_fee_test_enabled()
 returns boolean
 language sql
 immutable
 parallel safe
 as $$
-  select true;
+  select false;
 $$;
 
 create or replace function public.directory_category_requires_publish_fee(p_category text)
@@ -50,9 +51,9 @@ $$;
 revoke all on function public.directory_publish_fee_test_enabled() from public, anon;
 revoke all on function public.directory_category_requires_publish_fee(text) from public, anon;
 revoke all on function public.directory_listing_has_paid_publish_fee(uuid) from public, anon;
-grant execute on function public.directory_publish_fee_test_enabled() to authenticated;
-grant execute on function public.directory_category_requires_publish_fee(text) to authenticated;
-grant execute on function public.directory_listing_has_paid_publish_fee(uuid) to authenticated;
+grant execute on function public.directory_publish_fee_test_enabled() to authenticated, service_role;
+grant execute on function public.directory_category_requires_publish_fee(text) to authenticated, service_role;
+grant execute on function public.directory_listing_has_paid_publish_fee(uuid) to authenticated, service_role;
 
 drop function if exists public.directory_save_listing(uuid, jsonb, boolean, integer, text, text, boolean, text);
 
@@ -154,6 +155,6 @@ end;
 $$;
 
 revoke all on function public.directory_save_listing(uuid, jsonb, boolean, integer, text, text, boolean, text) from public, anon;
-grant execute on function public.directory_save_listing(uuid, jsonb, boolean, integer, text, text, boolean, text) to authenticated;
+grant execute on function public.directory_save_listing(uuid, jsonb, boolean, integer, text, text, boolean, text) to authenticated, service_role;
 
 commit;
