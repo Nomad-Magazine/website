@@ -15,6 +15,12 @@ import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadD
 import DirectoryBoostOffer from '~/components/DirectoryBoostOffer.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
+import { env } from 'cloudflare:workers'
+import {
+  DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
+  PUBLISH_FEE_COPY,
+  isDirectoryPublishFeeEnabled,
+} from '~/utils/directory-publish-fee'
 
 Astro.response.headers.set('Cache-Control', 'private, no-store')
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
@@ -22,6 +28,10 @@ const {
   data: { user },
 } = await supabase.auth.getUser()
 const signedInEmail = user?.email_confirmed_at ? user.email || '' : ''
+const publishFeeEnabled = isDirectoryPublishFeeEnabled(
+  (env as unknown as Record<string, string | undefined>)[DIRECTORY_PUBLISH_FEE_ENABLED_ENV],
+)
+const publishFeeHero = publishFeeEnabled ? PUBLISH_FEE_COPY.heroGated : PUBLISH_FEE_COPY.heroFree
 
 const seo: SEOProps = {
   title: 'Add Your Business to the Nomad Directory | Nomad Magazine',
@@ -59,6 +69,7 @@ const linkButton =
         id="add-listing"
         class="container mx-auto px-4 max-w-2xl"
         data-signed-in-email={signedInEmail}
+        data-publish-fee-enabled={publishFeeEnabled ? '1' : '0'}
         data-categories={JSON.stringify(DIRECTORY_CATEGORIES.map((category) => category.label))}
       >
         <p class="text-sm text-gray-600 mb-4">
@@ -72,7 +83,7 @@ const linkButton =
           </span>
           <h1 class="text-3xl md:text-5xl font-bold text-gray-900">Add your business</h1>
         </div>
-        <p class="text-gray-600 mb-8">List your business in the Nomad Directory. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.</p>
+        <p id="add-listing-intro" class="text-gray-600 mb-8">{publishFeeHero}</p>
 
         <div id="wizard-progress" class="mb-8">
           <div class="flex items-center justify-between text-sm mb-2">
@@ -204,6 +215,17 @@ const linkButton =
           </section>
 
           <section data-step="boost" class="space-y-4" hidden>
+            <aside
+              id="publish-fee-notice"
+              class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+              role="status"
+              data-publish-fee-notice
+            >
+              <p class="font-semibold text-amber-950">Publishing fee for this category</p>
+              <p class="mt-1">
+                This category is crowded. Publishing a new listing here is a one-time €19 fee. You pay securely with Stripe after confirming your email. We review every listing before it goes live — no guaranteed traffic, ranking, or indexing.
+              </p>
+            </aside>
             <DirectoryBoostOffer
               includeFree={true}
               payNote="add-listing"
@@ -223,7 +245,7 @@ const linkButton =
             </div>
 
             <div class="w-full rounded-2xl bg-neutral-900 p-4 md:p-5 border border-white/10">
-              <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Your free directory card</h3>
+              <h3 id="card-preview-heading" class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Your free directory card</h3>
               <article id="card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
                 <div class="flex w-full min-w-0 items-start gap-4">
                   <div class="shrink-0">
@@ -257,6 +279,15 @@ const linkButton =
           </section>
 
           <section data-step="verify" class="space-y-5" hidden>
+            <aside
+              id="publish-fee-notice-verify"
+              class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+              role="status"
+              data-publish-fee-notice
+            >
+              <p class="font-semibold text-amber-950">Publishing fee for this category</p>
+              <p class="mt-1">One-time €19 to publish in this crowded category. Confirm your email, then pay securely with Stripe before review. No guaranteed traffic, ranking, or indexing.</p>
+            </aside>
             <div>
               <h2 class="text-2xl font-bold text-gray-900">What's your contact email?</h2>
               <p id="verify-intro" class="text-gray-600 text-sm mt-1">Last step — we'll send a code so we know it's you.</p>
@@ -342,6 +373,8 @@ const linkButton =
           <h2 id="done-heading" class="text-2xl md:text-3xl font-bold text-gray-900">Submitted for review</h2>
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
           <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Featured spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
+          <p id="done-publish-fee-pending" class="hidden text-gray-700 text-sm">Your listing is saved. Pay the one-time €19 publish fee to send it for review — or finish payment later from My listings.</p>
+          <p id="done-publish-fee-unconfirmed" class="hidden text-gray-700 text-sm">We could not confirm the €19 publish fee yet. Finish payment below, or try again from My listings — we only mark the listing submitted after payment is verified.</p>
           <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Featured spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
           <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review as a free listing.</p>
           <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Featured spot opens.</p>
@@ -406,9 +439,19 @@ const linkButton =
     trackDirectoryAddBoostSelected,
     trackDirectoryAddError,
     trackDirectoryAddEvent,
+    trackDirectoryAddPublishFeeCheckout,
+    trackDirectoryAddPublishFeeNotice,
+    trackDirectoryAddPublishFeePaid,
     trackDirectoryAddStepComplete,
     trackDirectoryAddStepView,
   } from '~/utils/directory-add-analytics'
+  import {
+    DIRECTORY_PUBLISH_FEE_CONFIG,
+    PUBLISH_FEE_COPY,
+    isPublishFeeGatedCategory,
+    publishFeePaidReturnUi,
+    shouldFirePublishFeePaidAnalytics,
+  } from '~/utils/directory-publish-fee'
   import { DIRECTORY_EMAIL_OTP_FAILED_COPY } from '~/utils/directory-auth'
   type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
   const STORAGE_KEY = 'nomad-directory-add-v1'
@@ -416,6 +459,11 @@ const linkButton =
   const form = document.getElementById('wizard') as HTMLFormElement
   const categories: string[] = JSON.parse(root.dataset.categories || '[]')
   const signedInEmail = root.dataset.signedInEmail || ''
+  const publishFeeRuntimeConfig = {
+    ...DIRECTORY_PUBLISH_FEE_CONFIG,
+    enabled: root.dataset.publishFeeEnabled === '1',
+  }
+  const gatedCategorySelected = () => isPublishFeeGatedCategory(state.values.category, publishFeeRuntimeConfig)
   const fieldNames = ['title', 'category', 'website', 'description', 'location', 'special_offer', 'email', 'contact_first_name', 'contact_last_name', 'newsletter_opt_in'] as const
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
   const alertBox = byId('wizard-alert')
@@ -603,19 +651,51 @@ const linkButton =
   }
 
   function boostContinueLabel() {
-    return state.values.boost === 'monthly' || state.values.boost === 'yearly'
-      ? 'Continue to secure payment'
-      : 'Continue with free listing'
+    if (state.values.boost === 'monthly' || state.values.boost === 'yearly') return 'Continue to secure payment'
+    if (gatedCategorySelected()) return 'Continue — €19 publish fee next'
+    return 'Continue with free listing'
   }
 
   function isPaidBoost() {
     return state.values.boost === 'monthly' || state.values.boost === 'yearly'
   }
 
+  function needsStripeAfterSubmit() {
+    return isPaidBoost() || gatedCategorySelected()
+  }
+
+  function updatePublishFeeUi() {
+    const gated = gatedCategorySelected()
+    const intro = byId('add-listing-intro')
+    if (intro) intro.textContent = gated ? PUBLISH_FEE_COPY.heroGated : PUBLISH_FEE_COPY.heroFree
+    for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-notice]')) {
+      el.classList.toggle('hidden', !gated)
+    }
+    const cardHeading = byId('card-preview-heading')
+    if (cardHeading) cardHeading.textContent = gated ? 'Your directory card preview' : 'Your free directory card'
+    const freeLabel = form.querySelector<HTMLElement>('label[for="boost-free"] .font-semibold')
+    const freeBlurb = form.querySelector<HTMLElement>('label[for="boost-free"] .text-xs')
+    const freePrice = form.querySelector<HTMLElement>('label[for="boost-free"] .text-lg')
+    if (freeLabel) freeLabel.textContent = gated ? 'Standard listing' : ADD_LISTING_BOOST_PLANS.free.label
+    if (freeBlurb) freeBlurb.textContent = gated ? 'One-time €19 publish fee · no Featured spot' : ADD_LISTING_BOOST_PLANS.free.blurb
+    if (freePrice) freePrice.textContent = gated ? '€19' : ADD_LISTING_BOOST_PLANS.free.priceMain
+    if (gated) trackDirectoryAddPublishFeeNotice(state.values.category)
+  }
+
   function updatePaidHints() {
-    const paid = isPaidBoost()
+    const paid = needsStripeAfterSubmit()
     byId('verify-paid-hint').classList.toggle('hidden', !paid || Boolean(signedInEmail))
     byId('check-email-paid-hint').classList.toggle('hidden', !paid)
+    if (gatedCategorySelected() && !isPaidBoost()) {
+      byId('verify-paid-hint').textContent = 'Confirm your email, then pay the one-time €19 publish fee with Stripe.'
+      byId('check-email-paid-hint').textContent = 'Confirm your email, then pay the one-time €19 publish fee with Stripe.'
+    } else if (isPaidBoost() && gatedCategorySelected()) {
+      byId('verify-paid-hint').textContent = 'Confirm your email, then pay the €19 publish fee, then Spotlight Boost with Stripe.'
+      byId('check-email-paid-hint').textContent = 'Confirm your email, then pay securely with Stripe (publish fee, then Boost).'
+    } else if (isPaidBoost()) {
+      byId('verify-paid-hint').textContent = 'Confirm your email, then pay securely with Stripe.'
+      byId('check-email-paid-hint').textContent = 'Confirm your email, then pay securely with Stripe.'
+    }
   }
 
   function updateNextLabel() {
@@ -626,8 +706,11 @@ const linkButton =
       const mobileNext = byId<HTMLButtonElement>('boost-mobile-next')
       if (mobileNext) mobileNext.textContent = label
     } else if (step === 'verify') {
-      if (signedInEmail) nextButton.textContent = isPaidBoost() ? 'Submit, then pay with Stripe' : 'Submit for review'
-      else nextButton.textContent = isPaidBoost() ? 'Send code — then pay with Stripe' : 'Send verification code'
+      if (signedInEmail) {
+        nextButton.textContent = needsStripeAfterSubmit() ? 'Submit, then pay with Stripe' : 'Submit for review'
+      } else {
+        nextButton.textContent = needsStripeAfterSubmit() ? 'Send code — then pay with Stripe' : 'Send verification code'
+      }
     } else nextButton.textContent = 'Next'
   }
 
@@ -648,10 +731,13 @@ const linkButton =
     else byId('wizard-nav').classList.remove('max-sm:hidden')
   }
 
-  function setSubmittingCopy(mode: 'free' | 'paid' | 'checkout') {
+  function setSubmittingCopy(mode: 'free' | 'paid' | 'checkout' | 'publish_fee') {
     const heading = byId('submitting-heading')
     const copy = byId('submitting-copy')
-    if (mode === 'checkout') {
+    if (mode === 'publish_fee') {
+      heading.textContent = 'Listing saved — opening publish fee checkout…'
+      copy.textContent = 'Pay the one-time €19 fee to send your listing for review.'
+    } else if (mode === 'checkout') {
       heading.textContent = 'Listing submitted — opening secure checkout…'
       copy.textContent = 'Your listing is in review. Pay securely with Stripe to start Boost.'
     } else if (mode === 'paid') {
@@ -697,6 +783,8 @@ const linkButton =
       }
       updatePaidHints()
     }
+    updatePublishFeeUi()
+    updatePaidHints()
     updateNextLabel()
     updateBoostMobileCta()
     trackDirectoryAddStepView(current.id, state.step + 1)
@@ -750,8 +838,29 @@ const linkButton =
 
   async function postForm(body: FormData) {
     const response = await fetch('/api/directory-add-listing/', { method: 'POST', body })
-    const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: string; code?: string }
+    const data = (await response.json().catch(() => ({}))) as {
+      ok?: boolean
+      error?: string
+      id?: string
+      code?: string
+      requires_publish_fee?: boolean
+      category?: string
+    }
     return { response, data }
+  }
+
+  async function startPublishFeeCheckout(listingId: string, boostPlan: AddListingValues['boost'] = 'free') {
+    const response = await fetch('/api/directory-publish-fee-checkout/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listing_id: listingId, return_to: 'add-listing', boost_plan: boostPlan }),
+    })
+    const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string; code?: string }
+    if (!response.ok || !data.url) {
+      throw new Error(data.error || 'Could not start publish fee checkout.')
+    }
+    trackDirectoryAddPublishFeeCheckout(state.values.category)
+    window.location.href = data.url
   }
 
   class BoostCheckoutError extends Error {
@@ -916,7 +1025,7 @@ const linkButton =
 
   function showDoneScreen(options: {
     title: string
-    mode: 'free' | 'paid' | 'canceled' | 'sold_out' | 'review_paid'
+    mode: 'free' | 'paid' | 'canceled' | 'sold_out' | 'review_paid' | 'publish_fee_pending' | 'publish_fee_unconfirmed'
     plan?: 'monthly' | 'yearly'
     listingId?: string
     paymentConfirmed?: boolean
@@ -927,6 +1036,8 @@ const linkButton =
     byId('done-boost-canceled').classList.add('hidden')
     byId('done-boost-sold-out').classList.add('hidden')
     byId('done-boost-waitlist-confirmed').classList.add('hidden')
+    byId('done-publish-fee-pending')?.classList.add('hidden')
+    byId('done-publish-fee-unconfirmed')?.classList.add('hidden')
     byId('done-review-paid').classList.add('hidden')
     byId('done-review-offer').classList.add('hidden')
     byId('done-review-offer').innerHTML = ''
@@ -939,7 +1050,24 @@ const linkButton =
     payBtn.onclick = null
     consoleLink.className = secondaryButton
     directoryLink.className = linkButton
-    if (options.mode === 'review_paid') {
+    if (options.mode === 'publish_fee_pending' || options.mode === 'publish_fee_unconfirmed') {
+      byId('done-heading').textContent =
+        options.mode === 'publish_fee_unconfirmed' ? 'Payment not confirmed yet' : 'Saved — publish fee required'
+      if (options.mode === 'publish_fee_unconfirmed') {
+        byId('done-publish-fee-unconfirmed')?.classList.remove('hidden')
+      } else {
+        byId('done-publish-fee-pending').classList.remove('hidden')
+      }
+      if (options.listingId) {
+        payBtn.hidden = false
+        payBtn.textContent = 'Pay €19 publish fee'
+        payBtn.className = primaryButton
+        payBtn.onclick = () => {
+          void startPublishFeeCheckout(options.listingId!, options.plan || state.values.boost)
+        }
+      }
+      consoleLink.className = secondaryButton
+    } else if (options.mode === 'review_paid') {
       byId('done-heading').textContent = 'Submitted — review page ordered'
       byId('done-review-paid').classList.remove('hidden')
       consoleLink.className = primaryButton
@@ -1058,7 +1186,8 @@ const linkButton =
       trackDirectoryAddError('validation_step', ADD_LISTING_STEPS[firstInvalid].id)
       return
     }
-    setSubmittingCopy(isPaidBoost() ? 'paid' : 'free')
+    const gated = gatedCategorySelected()
+    setSubmittingCopy(gated ? 'publish_fee' : isPaidBoost() ? 'paid' : 'free')
     showView('submitting')
     const body = new FormData()
     body.set('intent', 'submit')
@@ -1085,10 +1214,40 @@ const linkButton =
         return
       }
       if (!response.ok || !data.ok || !data.id) throw new Error(data.error || 'Could not submit your listing. Please try again.')
-      trackDirectoryAddEvent('directory_add_submitted', { boost_plan: state.values.boost })
+      trackDirectoryAddEvent('directory_add_submitted', {
+        boost_plan: state.values.boost,
+        ...(data.requires_publish_fee ? { publish_fee: true, category: state.values.category } : {}),
+      })
       const listingId = String(data.id)
       const title = state.values.title.trim()
       const boost = state.values.boost
+
+      // Gated categories: pay one-time publish fee first (draft → pending on webhook).
+      // If Spotlight Boost was also chosen, Boost Checkout runs after publish fee succeeds.
+      if (data.requires_publish_fee) {
+        if (boost === 'monthly' || boost === 'yearly') {
+          savePendingBoost({ listingId, plan: boost, title })
+        }
+        clearSaved()
+        setSubmittingCopy('publish_fee')
+        try {
+          await startPublishFeeCheckout(listingId, boost)
+        } catch {
+          showDoneScreen({
+            title,
+            mode: 'publish_fee_pending',
+            listingId,
+            plan: boost === 'monthly' || boost === 'yearly' ? boost : undefined,
+          })
+          history.replaceState(
+            null,
+            '',
+            '/nomad-directory-add/?publish_fee=canceled&listing_id=' + encodeURIComponent(listingId),
+          )
+        }
+        return
+      }
+
       if (boost === 'monthly' || boost === 'yearly') {
         savePendingBoost({ listingId, plan: boost, title })
         clearSaved()
@@ -1282,6 +1441,7 @@ const linkButton =
     if (state.values.boost === 'free') explicitFreeChoice = true
     else if (state.values.boost === 'monthly' || state.values.boost === 'yearly') explicitFreeChoice = false
     save()
+    updatePublishFeeUi()
     updateNextLabel()
     updatePaidHints()
     const target = event.target as HTMLInputElement
@@ -1410,9 +1570,16 @@ const linkButton =
     const boostListingId = params.get('listing_id') || ''
     const boostPlanParam = params.get('plan') === 'yearly' ? 'yearly' : params.get('plan') === 'monthly' ? 'monthly' : null
     const pendingBoost = loadPendingBoost()
+    const publishFeeReturn = params.get('publish_fee')
+    const publishFeeBoostPlan =
+      params.get('boost_plan') === 'yearly'
+        ? 'yearly'
+        : params.get('boost_plan') === 'monthly'
+          ? 'monthly'
+          : pendingBoost?.plan || null
 
     // Console “Add a listing” CTA and other deep links can preselect Monthly/Annual.
-    if (boostPlanParam && !boostReturn) {
+    if (boostPlanParam && !boostReturn && !publishFeeReturn) {
       state.values.boost = boostPlanParam
       const radio = form.querySelector<HTMLInputElement>(`input[name="boost"][value="${boostPlanParam}"]`)
       if (radio) radio.checked = true
@@ -1424,6 +1591,90 @@ const linkButton =
       trackDirectoryAddError('cross_browser_fallback')
       showView('cross-browser')
       history.replaceState(null, '', '/nomad-directory-add/?auth_notice=cross_browser')
+      return
+    }
+
+    if (publishFeeReturn === 'paid' && boostListingId) {
+      const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
+      const sessionId = params.get('session_id') || ''
+      let paymentConfirmed = false
+      let paidCategory = state.values.category
+      if (sessionId) {
+        try {
+          const response = await fetch(
+            '/api/directory-publish-fee-payment-status/?session_id=' +
+              encodeURIComponent(sessionId) +
+              '&listing_id=' +
+              encodeURIComponent(boostListingId),
+            { credentials: 'same-origin' },
+          )
+          const data = (await response.json().catch(() => ({}))) as { confirmed?: boolean; category?: string | null }
+          paymentConfirmed = Boolean(data.confirmed)
+          if (data.category) paidCategory = String(data.category)
+        } catch {
+          paymentConfirmed = false
+        }
+      }
+      // Never treat ?publish_fee=paid alone as success — only after server confirmation.
+      if (publishFeePaidReturnUi(paymentConfirmed) === 'retry') {
+        showDoneScreen({
+          title,
+          mode: 'publish_fee_unconfirmed',
+          listingId: boostListingId,
+          plan: publishFeeBoostPlan || undefined,
+        })
+        history.replaceState(
+          null,
+          '',
+          '/nomad-directory-add/?publish_fee=canceled&listing_id=' + encodeURIComponent(boostListingId),
+        )
+        return
+      }
+      if (shouldFirePublishFeePaidAnalytics(paymentConfirmed)) {
+        trackDirectoryAddPublishFeePaid(paidCategory || 'unknown')
+      }
+      clearSaved()
+      // Combined flow: publish fee first, then optional Spotlight Boost (never a second publish fee).
+      if (publishFeeBoostPlan === 'monthly' || publishFeeBoostPlan === 'yearly') {
+        savePendingBoost({ listingId: boostListingId, plan: publishFeeBoostPlan, title })
+        setSubmittingCopy('checkout')
+        showView('submitting')
+        try {
+          await startBoostCheckout(boostListingId, publishFeeBoostPlan)
+        } catch (err) {
+          if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
+            clearPendingBoost()
+            showDoneScreen({ title, mode: 'sold_out', listingId: boostListingId, plan: publishFeeBoostPlan, waitlistConfirmed: false })
+            history.replaceState(null, '', '/nomad-directory-add/')
+            return
+          }
+          showDoneScreen({ title, mode: 'canceled', plan: publishFeeBoostPlan, listingId: boostListingId })
+          history.replaceState(
+            null,
+            '',
+            '/nomad-directory-add/?boost=canceled&listing_id=' + encodeURIComponent(boostListingId) + '&plan=' + publishFeeBoostPlan,
+          )
+        }
+        return
+      }
+      clearPendingBoost()
+      showDoneScreen({ title, mode: 'free', listingId: boostListingId })
+      history.replaceState(null, '', '/nomad-directory-add/')
+      return
+    }
+    if (publishFeeReturn === 'canceled' && boostListingId) {
+      const title = pendingBoost?.title || state.values.title.trim() || 'Your listing'
+      showDoneScreen({
+        title,
+        mode: 'publish_fee_pending',
+        listingId: boostListingId,
+        plan: publishFeeBoostPlan || undefined,
+      })
+      history.replaceState(
+        null,
+        '',
+        '/nomad-directory-add/?publish_fee=canceled&listing_id=' + encodeURIComponent(boostListingId),
+      )
       return
     }
 

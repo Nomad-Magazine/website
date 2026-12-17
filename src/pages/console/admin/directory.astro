@@ -31,6 +31,14 @@ import {
   findActiveReviewOrderForListing,
 } from '~/utils/directory-review-store'
 import { refundDirectoryReviewOrderWithStripe } from '~/utils/directory-review-refund'
+import {
+  publishFeeAdminBadge,
+  shouldRefundPublishFeeOnReject,
+  type DirectoryPublishFeeOrder,
+  PUBLISH_FEE_COPY,
+} from '~/utils/directory-publish-fee'
+import { findLatestPublishFeeOrderForListing } from '~/utils/directory-publish-fee-store'
+import { refundDirectoryPublishFeeOrderWithStripe } from '~/utils/directory-publish-fee-refund'
 import { isReviewQueueLinkField, safeHttpUrl } from '~/utils/directory-owner-notifications'
 import {
   adminListingContactFromRow,
@@ -297,6 +305,35 @@ if (Astro.request.method === 'POST') {
           refundNotice = refundNotice ? `${refundNotice} ${fail}` : fail
           console.error('[DIRECTORY] Review refund on reject threw', listingId, reviewRefundError)
         }
+        try {
+          const publishFeeOrder = await findLatestPublishFeeOrderForListing(listingId)
+          if (shouldRefundPublishFeeOnReject(listingReview.hadPublished, publishFeeOrder)) {
+            const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
+            if (stripeSecretKey && publishFeeOrder) {
+              const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
+              const feeResult = await refundDirectoryPublishFeeOrderWithStripe(stripe, publishFeeOrder)
+              if (feeResult.ok) {
+                const feeMsg = feeResult.refunded
+                  ? 'Publish fee refunded.'
+                  : 'Publish fee already refunded.'
+                refundNotice = refundNotice ? `${refundNotice} ${feeMsg}` : feeMsg
+              } else {
+                const fail = feeResult.manualRefundNeeded
+                  ? 'Publish fee — manual refund needed in Stripe (flagged on order).'
+                  : 'Publish fee — automatic refund failed. Refund needed in Stripe.'
+                refundNotice = refundNotice ? `${refundNotice} ${fail}` : fail
+                console.error('[DIRECTORY] Publish fee refund on reject failed', listingId, feeResult.error)
+              }
+            } else if (publishFeeOrder) {
+              const fail = 'Publish fee — refund needed (Stripe not configured).'
+              refundNotice = refundNotice ? `${refundNotice} ${fail}` : fail
+            }
+          }
+        } catch (publishFeeRefundError) {
+          const fail = 'Publish fee — automatic refund failed. Refund needed in Stripe.'
+          refundNotice = refundNotice ? `${refundNotice} ${fail}` : fail
+          console.error('[DIRECTORY] Publish fee refund on reject threw', listingId, publishFeeRefundError)
+        }
         await notifyOwnerListingRejected({
           ownerId: listingReview.ownerId,
           title: listingReview.title,
@@ -342,6 +379,7 @@ const formatSubmittedAt = (value: string) =>
       })}`
     : ''
 const sponsorshipByListing = new Map<string, DirectorySponsorship>()
+const publishFeeByListing = new Map<string, DirectoryPublishFeeOrder>()
 try {
   const pendingIds = listings.filter((l) => l.status === 'pending').map((l) => l.id)
   if (pendingIds.length) {
@@ -349,9 +387,17 @@ try {
     for (const row of (sponsorshipRows ?? []) as DirectorySponsorship[]) {
       sponsorshipByListing.set(row.listing_id, row)
     }
+    const { data: feeRows } = await client
+      .from('directory_publish_fee_orders')
+      .select('*')
+      .in('listing_id', pendingIds)
+      .order('created_at', { ascending: false })
+    for (const row of (feeRows ?? []) as DirectoryPublishFeeOrder[]) {
+      if (!publishFeeByListing.has(row.listing_id)) publishFeeByListing.set(row.listing_id, row)
+    }
   }
 } catch {
-  /* Admin queue still works without sponsorship badges. */
+  /* Admin queue still works without sponsorship / publish-fee badges. */
 }
 const queue = [
   ...listings.filter((l) => l.status === 'pending').map((l) => ({ ...l, kind: 'listing' as const })),
@@ -480,7 +526,12 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
       const submittedLabel = formatSubmittedAt(submittedAt(item))
       const sponsorship = item.kind === 'listing' ? sponsorshipByListing.get(item.id) : undefined
       const badge = item.kind === 'listing' ? boostAdminBadge(boostPlan, sponsorship) : null
-      const rejectLabel = badge === 'paid' ? 'Reject and refund' : 'Reject'
+      const publishFeeOrder = item.kind === 'listing' ? publishFeeByListing.get(item.id) : undefined
+      const publishFeeBadge = item.kind === 'listing' ? publishFeeAdminBadge(publishFeeOrder) : null
+      const rejectLabel =
+        badge === 'paid' || publishFeeBadge === 'paid' || publishFeeBadge === 'manual_refund'
+          ? 'Reject and refund'
+          : 'Reject'
       const approveBlocked =
         item.kind === 'listing' &&
         badge === 'paid' &&
@@ -523,9 +574,35 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
             )}
           </p>
         )}
+        {publishFeeBadge && (
+          <p class="muted" style="margin-top: 0.35rem;" data-publish-fee-badge={publishFeeBadge}>
+            Publish fee:{' '}
+            {publishFeeBadge === 'paid' && (
+              <span class="tag approved" data-publish-fee="paid">{PUBLISH_FEE_COPY.adminBadgePaid}</span>
+            )}
+            {publishFeeBadge === 'refunded' && (
+              <span class="tag" data-publish-fee="refunded">{PUBLISH_FEE_COPY.adminBadgeRefunded}</span>
+            )}
+            {publishFeeBadge === 'manual_refund' && (
+              <span class="tag pending" data-publish-fee="manual_refund">{PUBLISH_FEE_COPY.adminBadgeManualRefund}</span>
+            )}
+            {publishFeeOrder?.category ? ` · ${publishFeeOrder.category}` : ''}
+            {publishFeeOrder?.amount ? ` · €${(publishFeeOrder.amount / 100).toFixed(0)}` : ''}
+          </p>
+        )}
+        {publishFeeBadge === 'manual_refund' && publishFeeOrder?.refund_manual_note && (
+          <p class="notice error" role="alert" data-publish-fee-manual-note="1" style="margin-top: 0.35rem;">
+            Manual refund: {publishFeeOrder.refund_manual_note}
+          </p>
+        )}
         {badge === 'paid' && sponsorship && (
           <p class="muted" style="margin-top: 0.25rem;" data-paid-boost="1">
             Stripe {sponsorship.plan} · status {sponsorship.status}. Use Reject and refund to cancel and refund; Request changes keeps the paid Boost.
+          </p>
+        )}
+        {(publishFeeBadge === 'paid' || publishFeeBadge === 'manual_refund') && (
+          <p class="muted" style="margin-top: 0.25rem;" data-paid-publish-fee="1">
+            One-time publish fee paid. Reject and refund returns the €19 when Stripe can refund; otherwise the order is flagged for a manual refund. Request changes keeps the payment.
           </p>
         )}
         {approveBlocked && (

@@ -29,6 +29,10 @@ describe('add-listing personalised step titles', () => {
   test('boost pricing/heading copy stays unchanged', () => {
     expect(ADD_LISTING_BOOST_HEADING).toBe('Get discovered first by nomads planning their next move')
     expect(page).toContain('DirectoryBoostOffer')
-    expect(page).not.toMatch(/guaranteed|dofollow|ranking/i)
+    // Publish-fee notice may say "no guaranteed … ranking" (honest disclaimer). Boost offer must not promise those.
+    const withoutFeeNotice = page
+      .replace(/<aside[\s\S]*?data-publish-fee-notice[\s\S]*?<\/aside>/g, '')
+      .replace(/PUBLISH_FEE_COPY[\s\S]*?heroGated[^}]*}[^}]*}[^}]*}/g, '')
+    expect(withoutFeeNotice).not.toMatch(/guaranteed|dofollow|ranking/i)
   })
 })

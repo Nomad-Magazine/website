@@ -18,6 +18,7 @@ export type WorkspaceListing = {
   contact_last_name?: string | null
   newsletter_opt_in?: boolean | null
   boost_plan?: string | null
+  awaiting_publish_fee?: boolean | null
 }
 export type WorkspacePost = {
   id: string
@@ -34,10 +35,13 @@ export type WorkspacePost = {
 export type ListingStatusChip = { label: string; tone: 'live' | 'pending' | 'draft' | 'changes' | 'hidden' }
 /** Owner-facing status for a listing: never show the raw database status. */
 export function listingStatusChip(
-  listing: Pick<WorkspaceListing, 'status' | 'published' | 'review_notes' | 'owner_hidden'>,
+  listing: Pick<WorkspaceListing, 'status' | 'published' | 'review_notes' | 'owner_hidden' | 'awaiting_publish_fee'>,
 ): ListingStatusChip {
   if (listing.owner_hidden && listing.published) {
     return { label: 'Hidden', tone: 'hidden' }
+  }
+  if (listing.awaiting_publish_fee && listing.status === 'draft' && !listing.published) {
+    return { label: 'Awaiting payment', tone: 'draft' }
   }
   if (listing.status === 'rejected' || (listing.status === 'pending' && listing.review_notes?.trim())) {
     return { label: 'Changes requested', tone: 'changes' }

@@ -1,0 +1,361 @@
+import type Stripe from 'stripe'
+
+/**
+ * Test 1 — one-time publish fee for NEW listings in crowded categories.
+ *
+ * Master switch defaults OFF so merging this PR does not start charging.
+ * To turn on (together with SQL directory_publish_fee_test_enabled → true):
+ *   1. Set Worker/env DIRECTORY_PUBLISH_FEE_ENABLED=true, and/or
+ *   2. Set `enabled: true` below.
+ * First SQL enable stamps launch_at and grandfathers existing rows (ensure_launch_at).
+ * Optional: DIRECTORY_PUBLISH_FEE_PRICE_ID for a Stripe Price; unset → inline €19 price_data.
+ */
+export const DIRECTORY_PUBLISH_FEE_CONFIG = {
+  /** Master switch — OFF until intentionally enabled. */
+  enabled: false,
+  /** EUR cents (19.00 EUR). */
+  amountCents: 1900,
+  currency: 'eur' as const,
+  /** Exact category labels from DIRECTORY_CATEGORIES / the add-listing select. */
+  gatedCategories: ['eSim', 'TravelTech', 'Software', 'App'] as const,
+} as const
+
+export type PublishFeeGatedCategory = (typeof DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories)[number]
+
+/** Runtime config override (enabled may flip via env without changing the const literal type). */
+export type PublishFeeRuntimeConfig = {
+  enabled: boolean
+  gatedCategories: readonly string[]
+  amountCents?: number
+  currency?: string
+}
+
+export const PUBLISH_FEE_PRODUCT_TYPE = 'directory_publish_fee'
+
+/** Cloudflare / wrangler binding: set `true` to turn the fee test on without a code change. */
+export const DIRECTORY_PUBLISH_FEE_ENABLED_ENV = 'DIRECTORY_PUBLISH_FEE_ENABLED'
+
+/** Cloudflare / wrangler binding for an optional Stripe Price ID. */
+export const DIRECTORY_PUBLISH_FEE_PRICE_ENV = 'DIRECTORY_PUBLISH_FEE_PRICE_ID'
+
+export const PUBLISH_FEE_COPY = {
+  noticeHeading: 'Publishing fee for this category',
+  noticeBody:
+    'This category is crowded. Publishing a new listing here is a one-time €19 fee. You pay securely with Stripe after confirming your email. We review every listing before it goes live — no guaranteed traffic, ranking, or indexing.',
+  noticeShort: 'One-time €19 to publish in this category. Reviewed before it goes live.',
+  heroFree: 'List your business in the Nomad Directory. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.',
+  heroGated:
+    'List your business in the Nomad Directory. It takes about 3 minutes. Publishing in some crowded categories is a one-time €19 fee; other categories stay free. Every listing is reviewed before it goes live.',
+  consolePayHeading: 'Pay the €19 publish fee to submit for review',
+  consolePayButton: 'Pay €19 to submit',
+  adminBadgePaid: 'Publish fee paid',
+  adminBadgeRefunded: 'Publish fee refunded',
+  adminBadgeManualRefund: 'Publish fee: manual refund needed',
+  returnPendingHeading: 'Payment not confirmed yet',
+  returnPendingBody:
+    'We could not confirm the €19 publish fee yet. Finish payment below, or try again from My listings.',
+  consolePaidFlash: 'Publish fee received. Your listing is in review.',
+  consolePendingFlash:
+    'Publish fee payment is still confirming. If you were charged, wait a moment and refresh — or pay again below if the listing still shows as awaiting payment.',
+} as const
+
+export type DirectoryPublishFeeOrder = {
+  id: string
+  listing_id: string
+  user_id: string
+  stripe_session_id: string
+  payment_intent: string | null
+  amount: number
+  currency: string
+  category: string
+  status: 'paid' | 'refunded'
+  refund_manual_needed?: boolean | null
+  refund_manual_note?: string | null
+  created_at: string
+  updated_at?: string
+}
+
+/**
+ * Env `true`/`1` turns the test on; `false`/`0` forces off; unset → config.enabled (default false).
+ */
+export function isDirectoryPublishFeeEnabled(
+  envValue?: string | null,
+  config: Pick<PublishFeeRuntimeConfig, 'enabled'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+): boolean {
+  const raw = String(envValue ?? '').trim().toLowerCase()
+  if (raw === 'true' || raw === '1' || raw === 'yes') return true
+  if (raw === 'false' || raw === '0' || raw === 'no') return false
+  return config.enabled
+}
+
+/**
+ * Prefer DIRECTORY_PUBLISH_FEE_PRICE_ID when set.
+ * Empty / placeholder → null so Checkout falls back to inline €19 price_data.
+ */
+export function resolvePublishFeePriceId(envValue?: string | null): string | null {
+  const trimmed = String(envValue || '').trim()
+  if (!trimmed || /_PLACEHOLDER$/i.test(trimmed)) return null
+  return trimmed
+}
+
+/**
+ * Pure gate mirroring SQL: only listings marked publish_fee_subject can be blocked,
+ * and only while the category is still gated and no paid/refunded fee order exists.
+ * Pre-launch rows (subject=false) always pass.
+ */
+export function listingMayReachPendingWithoutPublishFee(options: {
+  publishFeeSubject: boolean
+  category: string | null | undefined
+  hasSatisfiedPublishFee: boolean
+  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
+}): boolean {
+  if (!options.publishFeeSubject) return true
+  if (options.hasSatisfiedPublishFee) return true
+  return !isPublishFeeGatedCategory(options.category, options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG)
+}
+
+/**
+ * Category label membership for the crowded set (ignores on/off switch).
+ * Mirrors SQL directory_category_is_publish_fee_gated_label.
+ */
+export function isPublishFeeGatedCategoryLabel(
+  category: string | null | undefined,
+  config: Pick<PublishFeeRuntimeConfig, 'gatedCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+): boolean {
+  const label = String(category || '').trim()
+  return (config.gatedCategories as readonly string[]).includes(label)
+}
+
+/**
+ * Mirrors SQL update path: a post-launch unpublished listing whose stored category
+ * was free becomes a fee subject when moving into a gated category (any status).
+ * Exempt: grandfathered, published/legacy, pre-launch, already submitted in a gated category.
+ */
+export function shouldBecomePublishFeeSubjectOnUpdate(options: {
+  alreadySubject: boolean
+  /** Submitted while fee was off, or existed when fee was first enabled. */
+  grandfathered?: boolean
+  /** New category on this save. */
+  category: string | null | undefined
+  /** Stored draft/published category before this save. */
+  storedCategory?: string | null | undefined
+  hadPublished: boolean
+  createdAt: string | Date | null | undefined
+  /** Null until the fee is first enabled. */
+  launchAt: string | Date | null | undefined
+  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
+}): boolean {
+  if (options.alreadySubject) return false
+  if (options.grandfathered) return false
+  if (!isPublishFeeGatedCategory(options.category, options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG)) return false
+  if (options.hadPublished) return false
+  if (isPublishFeeGatedCategoryLabel(options.storedCategory, options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG)) {
+    return false
+  }
+  if (!options.createdAt || !options.launchAt) return false
+  const created = options.createdAt instanceof Date ? options.createdAt : new Date(options.createdAt)
+  const launch = options.launchAt instanceof Date ? options.launchAt : new Date(options.launchAt)
+  if (Number.isNaN(created.getTime()) || Number.isNaN(launch.getTime())) return false
+  return created.getTime() >= launch.getTime()
+}
+
+/** Effective subject after an update (existing subject OR newly marked). */
+export function publishFeeSubjectAfterUpdate(
+  options: Parameters<typeof shouldBecomePublishFeeSubjectOnUpdate>[0],
+): boolean {
+  return options.alreadySubject || shouldBecomePublishFeeSubjectOnUpdate(options)
+}
+
+/** True when the test is on and this category label is gated. */
+export function isPublishFeeGatedCategory(
+  category: string | null | undefined,
+  config: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+): boolean {
+  if (!config.enabled) return false
+  return isPublishFeeGatedCategoryLabel(category, config)
+}
+
+/**
+ * Whether a brand-new create should be marked publish_fee_subject / charged.
+ * Edits of pre-launch listings pass publishFeeSubject=false and are never charged.
+ * Paid-then-refunded resubmits pass hasSatisfiedPublishFee=true and are never charged again.
+ */
+export function requiresPublishFee(options: {
+  category: string | null | undefined
+  /** For creates: omit or true when this will be a new gated subject. For edits: row.publish_fee_subject. */
+  publishFeeSubject?: boolean
+  /** True when any paid or refunded publish-fee order exists for the listing. */
+  hasSatisfiedPublishFee?: boolean
+  /** When false, never charge (edit path without a subject flag). */
+  isNewListing?: boolean
+  hadPublished?: boolean
+  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
+}): boolean {
+  if (options.hadPublished) return false
+  if (options.hasSatisfiedPublishFee) return false
+  const config = options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG
+  if (!isPublishFeeGatedCategory(options.category, config)) return false
+  // Explicit subject flag (edits / SQL mirror).
+  if (typeof options.publishFeeSubject === 'boolean') return options.publishFeeSubject
+  // New create path: gated + enabled ⇒ will become a subject.
+  if (options.isNewListing === false) return false
+  return true
+}
+
+export function isDirectoryPublishFeeMetadata(metadata: Stripe.Metadata | null | undefined): boolean {
+  return metadata?.product_type === PUBLISH_FEE_PRODUCT_TYPE
+}
+
+export function publishFeeAmountCents(
+  config: Pick<typeof DIRECTORY_PUBLISH_FEE_CONFIG, 'amountCents'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+): number {
+  return config.amountCents
+}
+
+export function shouldRefundPublishFeeOnReject(
+  hadPublished: boolean,
+  order: Pick<DirectoryPublishFeeOrder, 'status'> | null | undefined,
+): boolean {
+  if (hadPublished) return false
+  if (!order) return false
+  return order.status === 'paid'
+}
+
+export function publishFeeAdminBadge(
+  order: Pick<DirectoryPublishFeeOrder, 'status' | 'refund_manual_needed'> | null | undefined,
+): 'paid' | 'refunded' | 'manual_refund' | null {
+  if (!order) return null
+  if (order.refund_manual_needed && order.status === 'paid') return 'manual_refund'
+  if (order.status === 'paid') return 'paid'
+  if (order.status === 'refunded') return 'refunded'
+  return null
+}
+
+/**
+ * Return-from-Checkout UX: never treat `?publish_fee=paid` alone as success.
+ * Analytics + "Submitted for review" only after server confirms payment.
+ */
+export function publishFeePaidReturnUi(confirmed: boolean): 'success' | 'retry' {
+  return confirmed ? 'success' : 'retry'
+}
+
+export function shouldFirePublishFeePaidAnalytics(confirmed: boolean): boolean {
+  return confirmed === true
+}
+
+/**
+ * On reject: only Stripe-refundable when a payment_intent exists.
+ * Missing PI → flag manual refund; never mark status=refunded.
+ */
+export function publishFeeRejectRefundPlan(
+  order: Pick<DirectoryPublishFeeOrder, 'status' | 'payment_intent'> | null | undefined,
+): 'skip' | 'stripe_refund' | 'manual_flag' {
+  if (!order || order.status !== 'paid') return 'skip'
+  if (!String(order.payment_intent || '').trim()) return 'manual_flag'
+  return 'stripe_refund'
+}
+
+export function publishFeeRefundIdempotencyKey(orderId: string): string {
+  return `directory-publish-fee-refund:${orderId}`
+}
+
+export function duplicatePublishFeeRefundIdempotencyKey(sessionId: string): string {
+  return `directory-publish-fee-dup-refund:${sessionId}`
+}
+
+export function isActivePublishFeeUniqueViolation(error: unknown): boolean {
+  const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: string }).code || '') : ''
+  const message =
+    error instanceof Error
+      ? error.message
+      : error && typeof error === 'object' && 'message' in error
+        ? String((error as { message?: string }).message || '')
+        : String(error ?? '')
+  const details =
+    error && typeof error === 'object' && 'details' in error ? String((error as { details?: string }).details || '') : ''
+  return code === '23505' && /directory_publish_fee_orders_one_paid/i.test(message + details)
+}
+
+/** After webhook payment, listing must be pending with awaiting_publish_fee cleared. */
+export function listingPublishFeeTransitionOk(
+  listing: { status?: string | null; awaiting_publish_fee?: boolean | null } | null | undefined,
+): boolean {
+  return Boolean(listing && listing.status === 'pending' && listing.awaiting_publish_fee === false)
+}
+
+/**
+ * Only draft listings still awaiting the fee may be moved to pending.
+ * Approved / rejected / already-pending listings must not be reopened by a Stripe retry.
+ */
+export function listingAwaitingPublishFeePayment(
+  listing: { status?: string | null; awaiting_publish_fee?: boolean | null } | null | undefined,
+): boolean {
+  return Boolean(listing && listing.status === 'draft' && listing.awaiting_publish_fee === true)
+}
+
+export function shouldMoveListingToPendingAfterPublishFee(
+  listing: { status?: string | null; awaiting_publish_fee?: boolean | null } | null | undefined,
+): boolean {
+  return listingAwaitingPublishFeePayment(listing)
+}
+
+export function checkoutSessionMatchesPublishFeeOwner(
+  session: { metadata?: Stripe.Metadata | null } | null | undefined,
+  userId: string,
+  listingId: string,
+): boolean {
+  if (!session || !userId || !listingId) return false
+  if (!isDirectoryPublishFeeMetadata(session.metadata)) return false
+  if (session.metadata?.user_id !== userId) return false
+  if (session.metadata?.listing_id !== listingId) return false
+  return true
+}
+
+export function listingEligibleForPublishFeeCheckout(
+  listing: {
+    owner_id: string
+    status: string
+    published: unknown
+    awaiting_publish_fee?: boolean | null
+    publish_fee_subject?: boolean | null
+  } | null | undefined,
+  userId: string,
+): { ok: true } | { ok: false; error: string; status: number } {
+  if (!listing || listing.owner_id !== userId) return { ok: false, error: 'Listing unavailable.', status: 403 }
+  if (listing.published) return { ok: false, error: 'Published listings do not pay a publish fee.', status: 400 }
+  if (listing.publish_fee_subject === false) {
+    return { ok: false, error: 'This listing is not subject to the publish fee.', status: 400 }
+  }
+  if (listing.status !== 'draft' && listing.status !== 'pending') {
+    return { ok: false, error: 'Only draft listings awaiting payment can check out.', status: 400 }
+  }
+  if (listing.awaiting_publish_fee === false && listing.status === 'pending') {
+    return { ok: false, error: 'This listing is already in review.', status: 400 }
+  }
+  return { ok: true }
+}
+
+/** Stripe Checkout line item — prefer env price id; otherwise inline price_data (test-friendly). */
+export function publishFeeCheckoutLineItem(options: {
+  priceId?: string | null
+  amountCents?: number
+  currency?: string
+}): Stripe.Checkout.SessionCreateParams.LineItem {
+  const amount = options.amountCents ?? DIRECTORY_PUBLISH_FEE_CONFIG.amountCents
+  const currency = options.currency ?? DIRECTORY_PUBLISH_FEE_CONFIG.currency
+  const priceId = options.priceId?.trim()
+  if (priceId && !/_PLACEHOLDER$/i.test(priceId)) {
+    return { price: priceId, quantity: 1 }
+  }
+  return {
+    quantity: 1,
+    price_data: {
+      currency,
+      unit_amount: amount,
+      product_data: {
+        name: 'Nomad Directory publish fee',
+        description: 'One-time fee to submit a new listing in a crowded category for review',
+      },
+    },
+  }
+}
