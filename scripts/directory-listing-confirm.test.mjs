@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import {
   assertListingConfirmAction,
+  adminFreshnessAt,
+  adminRowIsStaleBefore,
   canConfirmListing,
   formatConfirmedOn,
+  isCoworkingOrColivingCategory,
   isListingConfirmId,
   listingConfirmConsolePath,
   listingConfirmSignInNext,
@@ -35,6 +38,7 @@ const liveListing = {
   last_confirmed_at: null,
   updated_at: '2025-01-01T00:00:00.000Z',
   created_at: '2024-01-01T00:00:00.000Z',
+  version: 1,
 }
 
 describe('directory listing confirm ownership', () => {
@@ -81,32 +85,68 @@ describe('directory listing confirm deep link', () => {
 })
 
 describe('directory listing confirm freshness', () => {
-  test('prefers last_confirmed_at then updated_at then created_at', () => {
-    expect(listingFreshnessAt(liveListing)).toBe('2025-01-01T00:00:00.000Z')
+  test('claimed legacy with version 1 and no confirm is not fresh (claim-time ignored)', () => {
+    expect(listingFreshnessAt(liveListing)).toBeNull()
+    expect(listingIsStaleBefore(liveListing, '2025-06-01T00:00:00.000Z')).toBe(true)
+  })
+
+  test('claimed legacy becomes fresh after edit (version > 1) or confirm', () => {
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
+        version: 2,
+        updated_at: '2026-02-01T00:00:00.000Z',
+      }),
+    ).toBe('2026-02-01T00:00:00.000Z')
     expect(
       listingFreshnessAt({
         ...liveListing,
         last_confirmed_at: '2026-06-01T12:00:00.000Z',
       }),
     ).toBe('2026-06-01T12:00:00.000Z')
-    expect(listingFreshnessAt({ last_confirmed_at: null, updated_at: null, created_at: null })).toBeNull()
   })
 
-  test('stale filter uses freshness timestamp', () => {
-    expect(listingIsStaleBefore(liveListing, '2025-06-01T00:00:00.000Z')).toBe(true)
-    expect(listingIsStaleBefore(liveListing, '2024-06-01T00:00:00.000Z')).toBe(false)
+  test('non-legacy managed uses updated/created when never confirmed', () => {
     expect(
-      listingIsStaleBefore(
-        { ...liveListing, last_confirmed_at: '2026-01-01T00:00:00.000Z' },
-        '2025-06-01T00:00:00.000Z',
-      ),
-    ).toBe(false)
+      listingFreshnessAt({
+        ...liveListing,
+        legacy_id: null,
+        version: 1,
+      }),
+    ).toBe('2025-01-01T00:00:00.000Z')
+  })
+
+  test('unclaimed legacy admin rows are always stale until confirmed', () => {
+    const row = {
+      row_key: 'legacy:abc',
+      source: 'legacy_unclaimed',
+      managed_id: null,
+      legacy_id: 'abc',
+      title: 'Old Café',
+      category: 'Café',
+      contact_email: 'owner@example.com',
+      claimed: false,
+      status: 'unclaimed',
+      version: 0,
+      last_confirmed_at: null,
+      updated_at: null,
+      created_at: null,
+      freshness_at: null,
+    }
+    expect(adminFreshnessAt(row)).toBeNull()
+    expect(adminRowIsStaleBefore(row, '2025-01-01T00:00:00.000Z')).toBe(true)
   })
 
   test('formatConfirmedOn returns Confirmed on {date}', () => {
     expect(formatConfirmedOn('2026-03-15T10:00:00.000Z')).toBe('Confirmed on 15 Mar 2026')
     expect(formatConfirmedOn(null)).toBeNull()
     expect(formatConfirmedOn('not-a-date')).toBeNull()
+  })
+
+  test('coworking/coliving category helper', () => {
+    expect(isCoworkingOrColivingCategory('Coworking')).toBe(true)
+    expect(isCoworkingOrColivingCategory('Coliving')).toBe(true)
+    expect(isCoworkingOrColivingCategory('Café')).toBe(false)
   })
 })
 
@@ -131,7 +171,7 @@ describe('directory listing confirm analytics', () => {
 })
 
 describe('directory listing confirm migration', () => {
-  test('adds nullable last_confirmed_at without backfill and owner-only RPC', () => {
+  test('adds nullable last_confirmed_at without recreating directory_save_listing', () => {
     const sql = readFileSync(
       join(import.meta.dir, '../supabase/migrations/20261218000001_directory_listing_confirm.sql'),
       'utf8',
@@ -140,10 +180,25 @@ describe('directory listing confirm migration', () => {
     expect(sql).not.toMatch(/last_confirmed_at timestamptz not null/i)
     expect(sql).not.toMatch(/last_confirmed_at timestamptz\s+default/i)
     expect(sql).toMatch(/existing rows stay null/i)
+    expect(sql).not.toMatch(/drop function if exists public\.directory_save_listing/i)
+    expect(sql).not.toMatch(/create function public\.directory_save_listing/i)
+    expect(sql).toContain('directory_touch_last_confirmed_on_draft_edit')
     expect(sql).toContain('create or replace function public.directory_confirm_listing')
     expect(sql).toContain('and owner_id = auth.uid()')
     expect(sql).toContain('and published is not null')
-    expect(sql).toContain('last_confirmed_at=now()')
-    expect(sql).toContain('grant execute on function public.directory_confirm_listing(uuid) to authenticated')
+    expect(sql).toContain(
+      'grant execute on function public.directory_confirm_listing(uuid) to authenticated, service_role',
+    )
+    expect(sql).toContain('directory_admin_listing_freshness')
+    expect(sql).toContain('directory_legacy_claims')
+    expect(sql).toContain('p_exclude_coworking_coliving')
+    expect(sql).toMatch(/either order is safe/i)
+  })
+
+  test('middleware only preserves next for confirm deep links and badges', () => {
+    const middleware = readFileSync(join(import.meta.dir, '../src/middleware.ts'), 'utf8')
+    expect(middleware).toContain("url.searchParams.get('confirm')")
+    expect(middleware).toContain('/console/badges/')
+    expect(middleware).toContain("return redirect('/nomad-directory-edit/')")
   })
 })

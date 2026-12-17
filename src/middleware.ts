@@ -24,9 +24,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    // Preserve deep links such as /console/?confirm=<id> through sign-in / claim.
-    const nextPath = directoryReturnTo(pathname + url.search + url.hash)
-    return redirect(`/nomad-directory-edit/?${new URLSearchParams({ next: nextPath })}`)
+    // Preserve confirm deep links for owner emails; keep badges next=; leave other console paths unchanged.
+    if (pathname === '/console/' || pathname === '/console') {
+      const confirm = url.searchParams.get('confirm')?.trim()
+      if (confirm) {
+        const nextPath = directoryReturnTo(`/console/?confirm=${encodeURIComponent(confirm)}`)
+        return redirect(`/nomad-directory-edit/?${new URLSearchParams({ next: nextPath })}`)
+      }
+    }
+    if (pathname === '/console/badges/') {
+      return redirect(`/nomad-directory-edit/?${new URLSearchParams({ next: '/console/badges/' })}`)
+    }
+    return redirect('/nomad-directory-edit/')
   }
 
   // Review permissions come from the private database role table.

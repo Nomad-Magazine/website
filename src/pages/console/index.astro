@@ -436,6 +436,8 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
 </ConsoleLayout>
 
 <script>
+  import { trackDirectoryListingConfirmed } from '~/utils/directory-confirm-analytics'
+
   const closeMenu = (root: HTMLElement) => {
     const trigger = root.querySelector<HTMLButtonElement>('.console-more-trigger')!
     const menu = root.querySelector<HTMLElement>('.console-more-menu')!
@@ -663,15 +665,6 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
     return `Confirmed on ${label}`
   }
 
-  const trackConfirm = (listingId: string) => {
-    try {
-      const gtag = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag
-      if (typeof gtag === 'function') gtag('event', 'directory_listing_confirmed', { listing_id: listingId })
-    } catch {
-      /* never block confirm */
-    }
-  }
-
   document.querySelectorAll<HTMLButtonElement>('[data-confirm-listing]').forEach((button) => {
     button.addEventListener('click', async () => {
       const listingId = button.dataset.listingId || ''
@@ -688,7 +681,7 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
           last_confirmed_at?: string
         }
         if (!response.ok) throw new Error(data.error || 'Could not confirm listing.')
-        trackConfirm(listingId)
+        trackDirectoryListingConfirmed({ listing_id: listingId })
         const wrap = document.querySelector<HTMLElement>(
           `[data-listing-confirm-wrap="${CSS.escape(listingId)}"]`,
         )
@@ -702,10 +695,22 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
           wrap.insertBefore(confirmedEl, wrap.firstChild)
         }
         if (confirmedEl) confirmedEl.textContent = formatConfirmedLabel(iso)
-        const params = new URLSearchParams(window.location.search)
-        params.set('confirmed', '1')
-        params.delete('confirm')
-        window.location.assign(`/console/?${params.toString()}`)
+        button.disabled = false
+        // Keep the owner on this page so GA4 can send; flash a notice without a full navigation.
+        let flash = document.querySelector<HTMLElement>('[data-confirm-flash]')
+        if (!flash) {
+          flash = document.createElement('p')
+          flash.className = 'notice'
+          flash.setAttribute('role', 'status')
+          flash.setAttribute('data-confirm-flash', '1')
+          const main = document.getElementById('main-content')
+          main?.insertBefore(flash, main.querySelector('.row')?.nextSibling || main.firstChild)
+        }
+        flash.textContent = 'Thanks — we recorded that your listing is still accurate.'
+        const url = new URL(window.location.href)
+        url.searchParams.delete('confirm')
+        url.searchParams.set('confirmed', '1')
+        window.history.replaceState({}, '', url.pathname + url.search)
       } catch (err) {
         alert(err instanceof Error ? err.message : 'Could not confirm listing.')
         button.disabled = false

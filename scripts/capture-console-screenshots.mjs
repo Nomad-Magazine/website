@@ -300,6 +300,8 @@ function applyFixture(mode) {
         ...allListings[2],
         status: 'approved',
         published: allListings[2].published,
+        // Claimed legacy, never confirmed, never edited after claim → freshness null.
+        version: 1,
         last_confirmed_at: null,
         updated_at: '2024-01-15T10:00:00Z',
         created_at: '2023-06-01T10:00:00Z',
@@ -430,6 +432,81 @@ function createMock() {
           row.id === id ? { ...row, last_confirmed_at: now } : row,
         )
         res.end(JSON.stringify(now))
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_admin_listing_freshness') {
+        const args = await bodyJson(req)
+        const exclude = args.p_exclude_coworking_coliving !== false
+        const managed = fixtureListings
+          .filter((row) => row.published != null)
+          .map((row) => {
+            const category = row.published?.category || row.draft?.category || ''
+            const freshness =
+              row.last_confirmed_at ||
+              (row.legacy_id && Number(row.version || 1) <= 1
+                ? null
+                : row.legacy_id
+                  ? Number(row.version || 1) > 1
+                    ? row.updated_at
+                    : null
+                  : row.updated_at || row.created_at)
+            return {
+              row_key: `managed:${row.id}`,
+              source: 'managed',
+              managed_id: row.id,
+              legacy_id: row.legacy_id,
+              title: row.published?.title || row.draft?.title || row.id,
+              category,
+              contact_email: 'owner@example.com',
+              claimed: true,
+              status: row.status,
+              version: row.version || 1,
+              last_confirmed_at: row.last_confirmed_at || null,
+              updated_at: row.updated_at || null,
+              created_at: row.created_at || null,
+              freshness_at: freshness,
+            }
+          })
+        const unclaimed = [
+          {
+            row_key: 'legacy:655f34669bac86d0f943d900',
+            source: 'legacy_unclaimed',
+            managed_id: null,
+            legacy_id: '655f34669bac86d0f943d900',
+            title: 'Atlas Remote Café',
+            category: 'Café',
+            contact_email: 'atlas@example.com',
+            claimed: false,
+            status: 'unclaimed',
+            version: 0,
+            last_confirmed_at: null,
+            updated_at: null,
+            created_at: null,
+            freshness_at: null,
+          },
+          {
+            row_key: 'legacy:655f34669bac86d0f943d901',
+            source: 'legacy_unclaimed',
+            managed_id: null,
+            legacy_id: '655f34669bac86d0f943d901',
+            title: 'Old Town Coworking',
+            category: 'Coworking',
+            contact_email: 'cowork@example.com',
+            claimed: false,
+            status: 'unclaimed',
+            version: 0,
+            last_confirmed_at: null,
+            updated_at: null,
+            created_at: null,
+            freshness_at: null,
+          },
+        ]
+        const rows = [...managed, ...unclaimed].filter((row) => {
+          if (!exclude) return true
+          const cat = String(row.category || '').toLowerCase()
+          return cat !== 'coworking' && cat !== 'coliving'
+        })
+        res.end(JSON.stringify(rows))
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_public_listings') {

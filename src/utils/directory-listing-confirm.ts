@@ -11,11 +11,29 @@ export type ConfirmableListing = {
   last_confirmed_at?: string | null
   updated_at?: string | null
   created_at?: string | null
+  version?: number | null
 }
 
 export type ConfirmGate =
   | { ok: true; listing: ConfirmableListing }
   | { ok: false; error: string; status: number }
+
+export type AdminFreshnessRow = {
+  row_key: string
+  source: 'managed' | 'legacy_unclaimed' | string
+  managed_id: string | null
+  legacy_id: string | null
+  title: string
+  category: string
+  contact_email: string
+  claimed: boolean
+  status: string
+  version: number
+  last_confirmed_at: string | null
+  updated_at: string | null
+  created_at: string | null
+  freshness_at: string | null
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -56,15 +74,38 @@ export function isListingConfirmId(value: unknown): value is string {
   return typeof value === 'string' && UUID_RE.test(value.trim())
 }
 
-/** Prefer last confirmation; fall back to updated/created for admin staleness. */
+/**
+ * Freshness for managed rows.
+ * Claimed legacy listings: claim-time created_at/updated_at do NOT count — only last_confirmed_at
+ * or an owner edit after claim (version > 1).
+ */
 export function listingFreshnessAt(
-  listing: Pick<ConfirmableListing, 'last_confirmed_at' | 'updated_at' | 'created_at'>,
+  listing: Pick<ConfirmableListing, 'legacy_id' | 'last_confirmed_at' | 'updated_at' | 'created_at' | 'version'>,
 ): string | null {
-  return listing.last_confirmed_at || listing.updated_at || listing.created_at || null
+  if (listing.last_confirmed_at) return listing.last_confirmed_at
+  const isLegacyClaim = Boolean(listing.legacy_id)
+  const version = typeof listing.version === 'number' ? listing.version : 1
+  if (isLegacyClaim) {
+    if (version > 1) return listing.updated_at || null
+    return null
+  }
+  return listing.updated_at || listing.created_at || null
+}
+
+export function adminFreshnessAt(row: Pick<AdminFreshnessRow, 'freshness_at' | 'source' | 'last_confirmed_at' | 'updated_at' | 'created_at' | 'legacy_id' | 'version' | 'claimed'>): string | null {
+  if (row.freshness_at) return row.freshness_at
+  if (row.source === 'legacy_unclaimed' || row.claimed === false) return null
+  return listingFreshnessAt({
+    legacy_id: row.legacy_id,
+    last_confirmed_at: row.last_confirmed_at,
+    updated_at: row.updated_at,
+    created_at: row.created_at,
+    version: row.version,
+  })
 }
 
 export function listingIsStaleBefore(
-  listing: Pick<ConfirmableListing, 'last_confirmed_at' | 'updated_at' | 'created_at'>,
+  listing: Pick<ConfirmableListing, 'legacy_id' | 'last_confirmed_at' | 'updated_at' | 'created_at' | 'version'>,
   beforeIsoOrDate: string,
 ): boolean {
   const fresh = listingFreshnessAt(listing)
@@ -72,6 +113,19 @@ export function listingIsStaleBefore(
   const before = new Date(beforeIsoOrDate)
   if (Number.isNaN(before.getTime())) return false
   return new Date(fresh).getTime() < before.getTime()
+}
+
+export function adminRowIsStaleBefore(row: AdminFreshnessRow, beforeIsoOrDate: string): boolean {
+  const fresh = adminFreshnessAt(row)
+  if (!fresh) return true
+  const before = new Date(beforeIsoOrDate)
+  if (Number.isNaN(before.getTime())) return false
+  return new Date(fresh).getTime() < before.getTime()
+}
+
+export function isCoworkingOrColivingCategory(category: string | null | undefined): boolean {
+  const value = String(category || '').trim().toLowerCase()
+  return value === 'coworking' || value === 'coliving'
 }
 
 export function formatConfirmedOn(iso: string | null | undefined, now = new Date()): string | null {
@@ -84,7 +138,6 @@ export function formatConfirmedOn(iso: string | null | undefined, now = new Date
     year: 'numeric',
     timeZone: 'UTC',
   })
-  // Keep "Confirmed on …" even when the stamp is "today" so the UI state is obvious.
   void now
   return `Confirmed on ${label}`
 }
