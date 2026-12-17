@@ -11,6 +11,7 @@ import {
   isDirectoryMember,
   isPartnershipNewForVisit,
   partnershipCanRenew,
+  requesterNameFromListings,
   type MemberPartnership,
   type PartnershipPayload,
 } from './directory-partnership'
@@ -96,8 +97,7 @@ export async function partnershipPostPage(client: SupabaseClient, request: Reque
       isMember = Boolean(memberFlag)
     }
 
-    // No listing contact-name field today — leave blank; email comes from the account.
-    defaultRequesterName = ''
+    defaultRequesterName = requesterNameFromListings(listings)
 
     const id = url.searchParams.get('id')
     selected = posts.find((post) => post.id === id)

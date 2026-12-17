@@ -9,11 +9,13 @@ import {
   INTRO_IP_DAILY_CAP,
   isDirectoryMember,
   isPartnershipNewForVisit,
+  listingContactName,
   partnershipCanRenew,
   partnershipIsExpired,
   partnershipIsLive,
   partnershipOutboundRel,
   partnershipRejectsContact,
+  requesterNameFromListings,
   validatePartnershipIntroPayload,
 } from '../src/utils/directory-partnership.ts'
 
@@ -218,6 +220,18 @@ describe('partnership intro validation (member console, no Turnstile)', () => {
     expect(bindRequesterEmail('Alex@Example.COM')).toBe('alex@example.com')
     expect(bindRequesterEmail('not-an-email')).toBeNull()
     expect(bindRequesterEmail('')).toBeNull()
+  })
+
+  test('formats listing contact name for intro prefill', () => {
+    expect(listingContactName({ contact_first_name: 'Alex', contact_last_name: 'Rivera' })).toBe('Alex Rivera')
+    expect(listingContactName({ contact_first_name: '  Maya ', contact_last_name: '' })).toBe('Maya')
+    expect(listingContactName({ contact_first_name: '', contact_last_name: '' })).toBe('')
+    expect(
+      requesterNameFromListings([
+        { published: null, contact_first_name: 'Draft', contact_last_name: 'Only' },
+        { published: { title: 'Live' }, contact_first_name: 'Alex', contact_last_name: 'Rivera' },
+      ]),
+    ).toBe('Alex Rivera')
   })
 
   test('rate-limit caps', () => {

@@ -145,6 +145,31 @@ export function isPartnershipNewForVisit(
   return new Date(row.published_at).getTime() > new Date(lastSeenAt).getTime()
 }
 
+/** Private listing contact name for intro prefill (never shown publicly). */
+export function listingContactName(listing: {
+  contact_first_name?: string | null
+  contact_last_name?: string | null
+}): string {
+  const first = String(listing.contact_first_name || '').trim()
+  const last = String(listing.contact_last_name || '').trim()
+  return [first, last].filter(Boolean).join(' ').trim()
+}
+
+export function requesterNameFromListings(
+  listings: Array<{
+    published?: unknown | null
+    contact_first_name?: string | null
+    contact_last_name?: string | null
+  }>,
+): string {
+  const published = listings.filter((listing) => listing.published != null)
+  for (const listing of published.length ? published : listings) {
+    const name = listingContactName(listing)
+    if (name.length >= 2) return name.slice(0, 120)
+  }
+  return ''
+}
+
 export function daysAgoLabel(publishedAt: string, now = Date.now()): string {
   const ms = now - new Date(publishedAt).getTime()
   const days = Math.max(0, Math.floor(ms / (24 * 60 * 60 * 1000)))

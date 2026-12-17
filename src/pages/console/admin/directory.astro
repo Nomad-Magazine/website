@@ -739,7 +739,7 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
                   {item.kind === 'affiliate' ? 'Accept programme' : 'Approve and publish'}
                 </button>
                 {item.kind === 'partnership' && (
-                  <span class="sr-only">Partnership invites publish to the public board for 90 days.</span>
+                  <span class="sr-only">Partnership invites go to the member feed in the console for 90 days.</span>
                 )}
                 <button name="decision" value="changes" class="button secondary">
                   Request changes

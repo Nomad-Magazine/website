@@ -35,6 +35,8 @@ const listing = {
   id: '10000000-0000-4000-8000-000000000001',
   owner_id: OWNER,
   legacy_id: '655f34669bac86d0f943d777',
+  contact_first_name: 'Alex',
+  contact_last_name: 'Rivera',
   draft: {
     title: 'Harbor Desk Coliving',
     description: 'A friendly coliving space for remote workers with quiet desks and strong Wi‑Fi.',
@@ -327,6 +329,15 @@ function createMock() {
         res.end('null')
         return
       }
+      if (url.pathname === '/rest/v1/rpc/directory_auto_claim_listings') {
+        res.end('[]')
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_claim_listing') {
+        res.statusCode = 400
+        res.end(JSON.stringify({ message: 'Manual claim fixture only' }))
+        return
+      }
       if (url.pathname === '/rest/v1/rpc/directory_public_updates') {
         res.end('[]')
         return
@@ -344,6 +355,11 @@ function createMock() {
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_admin_listing_freshness') {
+        res.end('[]')
+        return
+      }
+      // Keep capture screenshots clean: unknown authenticated RPCs return empty JSON.
+      if (url.pathname.startsWith('/rest/v1/rpc/')) {
         res.end('[]')
         return
       }
