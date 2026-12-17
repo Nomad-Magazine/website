@@ -310,10 +310,12 @@ if (Astro.request.method === 'POST') {
               if (feeResult.ok) {
                 const feeMsg = feeResult.refunded
                   ? 'Publish fee refunded.'
-                  : 'Publish fee marked refunded (no charge found).'
+                  : 'Publish fee already refunded.'
                 refundNotice = refundNotice ? `${refundNotice} ${feeMsg}` : feeMsg
               } else {
-                const fail = 'Publish fee — automatic refund failed. Refund needed in Stripe.'
+                const fail = feeResult.manualRefundNeeded
+                  ? 'Publish fee — manual refund needed in Stripe (flagged on order).'
+                  : 'Publish fee — automatic refund failed. Refund needed in Stripe.'
                 refundNotice = refundNotice ? `${refundNotice} ${fail}` : fail
                 console.error('[DIRECTORY] Publish fee refund on reject failed', listingId, feeResult.error)
               }
@@ -488,7 +490,9 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
       const publishFeeOrder = item.kind === 'listing' ? publishFeeByListing.get(item.id) : undefined
       const publishFeeBadge = item.kind === 'listing' ? publishFeeAdminBadge(publishFeeOrder) : null
       const rejectLabel =
-        badge === 'paid' || publishFeeBadge === 'paid' ? 'Reject and refund' : 'Reject'
+        badge === 'paid' || publishFeeBadge === 'paid' || publishFeeBadge === 'manual_refund'
+          ? 'Reject and refund'
+          : 'Reject'
       const approveBlocked =
         item.kind === 'listing' &&
         badge === 'paid' &&
@@ -540,8 +544,16 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
             {publishFeeBadge === 'refunded' && (
               <span class="tag" data-publish-fee="refunded">{PUBLISH_FEE_COPY.adminBadgeRefunded}</span>
             )}
+            {publishFeeBadge === 'manual_refund' && (
+              <span class="tag pending" data-publish-fee="manual_refund">{PUBLISH_FEE_COPY.adminBadgeManualRefund}</span>
+            )}
             {publishFeeOrder?.category ? ` · ${publishFeeOrder.category}` : ''}
             {publishFeeOrder?.amount ? ` · €${(publishFeeOrder.amount / 100).toFixed(0)}` : ''}
+          </p>
+        )}
+        {publishFeeBadge === 'manual_refund' && publishFeeOrder?.refund_manual_note && (
+          <p class="notice error" role="alert" data-publish-fee-manual-note="1" style="margin-top: 0.35rem;">
+            Manual refund: {publishFeeOrder.refund_manual_note}
           </p>
         )}
         {badge === 'paid' && sponsorship && (
@@ -549,9 +561,9 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
             Stripe {sponsorship.plan} · status {sponsorship.status}. Use Reject and refund to cancel and refund; Request changes keeps the paid Boost.
           </p>
         )}
-        {publishFeeBadge === 'paid' && (
+        {(publishFeeBadge === 'paid' || publishFeeBadge === 'manual_refund') && (
           <p class="muted" style="margin-top: 0.25rem;" data-paid-publish-fee="1">
-            One-time publish fee paid. Reject and refund returns the €19; Request changes keeps the payment.
+            One-time publish fee paid. Reject and refund returns the €19 when Stripe can refund; otherwise the order is flagged for a manual refund. Request changes keeps the payment.
           </p>
         )}
         {approveBlocked && (

@@ -5,11 +5,13 @@ import { env } from 'cloudflare:workers'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import {
   DIRECTORY_PUBLISH_FEE_CONFIG,
+  DIRECTORY_PUBLISH_FEE_PRICE_ENV,
   isPublishFeeGatedCategory,
   listingEligibleForPublishFeeCheckout,
   PUBLISH_FEE_PRODUCT_TYPE,
   publishFeeCheckoutLineItem,
   requiresPublishFee,
+  resolvePublishFeePriceId,
 } from '~/utils/directory-publish-fee'
 import { findActivePublishFeeOrderForListing } from '~/utils/directory-publish-fee-store'
 
@@ -116,7 +118,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     adaptive_pricing: { enabled: false },
     line_items: [
       publishFeeCheckoutLineItem({
-        priceId: optionalBinding('STRIPE_PRICE_PUBLISH_FEE'),
+        priceId: resolvePublishFeePriceId(optionalBinding(DIRECTORY_PUBLISH_FEE_PRICE_ENV)),
         amountCents: DIRECTORY_PUBLISH_FEE_CONFIG.amountCents,
         currency: DIRECTORY_PUBLISH_FEE_CONFIG.currency,
       }),

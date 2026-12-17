@@ -13,7 +13,10 @@ import {
 import { isSponsorshipActive, type DirectorySponsorship } from '~/utils/directory-sponsorship'
 import { isOverCapCanceledStatus } from '~/utils/directory-boost-cap'
 import { ADD_LISTING_BOOST_PLANS } from '~/utils/directory-add-listing'
-import { PUBLISH_FEE_COPY } from '~/utils/directory-publish-fee'
+import Stripe from 'stripe'
+import { getSecret } from 'astro:env/server'
+import { PUBLISH_FEE_COPY, checkoutSessionMatchesPublishFeeOwner } from '~/utils/directory-publish-fee'
+import { checkoutSessionPaymentConfirmed } from '~/utils/directory-boost-checkout'
 import { getDirectoryEntries } from '~/utils/directory'
 import {
   listingHasActiveBoostForReviewOffer,
@@ -35,10 +38,36 @@ const reviewOffers = new Map<string, ReviewOffer>()
 let sponsoredSoldOut = false
 const reviewFlash = Astro.url.searchParams.get('review')
 const publishFeeFlash = Astro.url.searchParams.get('publish_fee')
+const publishFeeSessionId = Astro.url.searchParams.get('session_id')?.trim() || ''
 const reviewFlashListing =
   Astro.url.searchParams.get('review_listing')?.trim() ||
   Astro.url.searchParams.get('listing_id')?.trim() ||
   ''
+/** Only show paid success after Stripe confirms — never from ?publish_fee=paid alone. */
+let publishFeePaidConfirmed: boolean | null = null
+if (publishFeeFlash === 'paid' && publishFeeSessionId && reviewFlashListing) {
+  try {
+    const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
+    const {
+      data: { user: feeUser },
+    } = await supabase.auth.getUser()
+    if (stripeSecretKey && feeUser) {
+      const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
+      const session = await stripe.checkout.sessions.retrieve(publishFeeSessionId)
+      if (checkoutSessionMatchesPublishFeeOwner(session, feeUser.id, reviewFlashListing)) {
+        publishFeePaidConfirmed = checkoutSessionPaymentConfirmed(session)
+      } else {
+        publishFeePaidConfirmed = false
+      }
+    } else {
+      publishFeePaidConfirmed = false
+    }
+  } catch {
+    publishFeePaidConfirmed = false
+  }
+} else if (publishFeeFlash === 'paid') {
+  publishFeePaidConfirmed = false
+}
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const result = await supabase.rpc('directory_claim_listing', { p_legacy_id: String(form.get('legacy_id') || '') })
@@ -130,15 +159,22 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
     )
   }
   {
-    publishFeeFlash === 'paid' && (
-      <p role="status" class="notice">
-        Publish fee received. Your listing is in review.
+    publishFeeFlash === 'paid' && publishFeePaidConfirmed === true && (
+      <p role="status" class="notice" data-publish-fee-return="confirmed">
+        {PUBLISH_FEE_COPY.consolePaidFlash}
+      </p>
+    )
+  }
+  {
+    publishFeeFlash === 'paid' && publishFeePaidConfirmed !== true && (
+      <p role="status" class="notice" data-publish-fee-return="pending">
+        {PUBLISH_FEE_COPY.consolePendingFlash}
       </p>
     )
   }
   {
     publishFeeFlash === 'canceled' && (
-      <p role="status" class="notice">
+      <p role="status" class="notice" data-publish-fee-return="canceled">
         Publish fee checkout was canceled. Pay €19 below when you are ready to submit for review.
       </p>
     )

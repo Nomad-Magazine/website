@@ -363,6 +363,7 @@ const linkButton =
           <p class="text-gray-800"><strong class="text-gray-900" id="done-title"></strong> is with our team. We review every listing before it goes live and will email you when it's published.</p>
           <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Featured spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
           <p id="done-publish-fee-pending" class="hidden text-gray-700 text-sm">Your listing is saved. Pay the one-time €19 publish fee to send it for review — or finish payment later from My listings.</p>
+          <p id="done-publish-fee-unconfirmed" class="hidden text-gray-700 text-sm">We could not confirm the €19 publish fee yet. Finish payment below, or try again from My listings — we only mark the listing submitted after payment is verified.</p>
           <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Featured spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
           <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review as a free listing.</p>
           <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Featured spot opens.</p>
@@ -437,6 +438,8 @@ const linkButton =
     DIRECTORY_PUBLISH_FEE_CONFIG,
     PUBLISH_FEE_COPY,
     isPublishFeeGatedCategory,
+    publishFeePaidReturnUi,
+    shouldFirePublishFeePaidAnalytics,
   } from '~/utils/directory-publish-fee'
   import { DIRECTORY_EMAIL_OTP_FAILED_COPY } from '~/utils/directory-auth'
   type Saved = { values: AddListingValues; step: number; logo: string; sentTo: string }
@@ -1007,7 +1010,7 @@ const linkButton =
 
   function showDoneScreen(options: {
     title: string
-    mode: 'free' | 'paid' | 'canceled' | 'sold_out' | 'review_paid' | 'publish_fee_pending'
+    mode: 'free' | 'paid' | 'canceled' | 'sold_out' | 'review_paid' | 'publish_fee_pending' | 'publish_fee_unconfirmed'
     plan?: 'monthly' | 'yearly'
     listingId?: string
     paymentConfirmed?: boolean
@@ -1019,6 +1022,7 @@ const linkButton =
     byId('done-boost-sold-out').classList.add('hidden')
     byId('done-boost-waitlist-confirmed').classList.add('hidden')
     byId('done-publish-fee-pending')?.classList.add('hidden')
+    byId('done-publish-fee-unconfirmed')?.classList.add('hidden')
     byId('done-review-paid').classList.add('hidden')
     byId('done-review-offer').classList.add('hidden')
     byId('done-review-offer').innerHTML = ''
@@ -1031,9 +1035,14 @@ const linkButton =
     payBtn.onclick = null
     consoleLink.className = secondaryButton
     directoryLink.className = linkButton
-    if (options.mode === 'publish_fee_pending') {
-      byId('done-heading').textContent = 'Saved — publish fee required'
-      byId('done-publish-fee-pending').classList.remove('hidden')
+    if (options.mode === 'publish_fee_pending' || options.mode === 'publish_fee_unconfirmed') {
+      byId('done-heading').textContent =
+        options.mode === 'publish_fee_unconfirmed' ? 'Payment not confirmed yet' : 'Saved — publish fee required'
+      if (options.mode === 'publish_fee_unconfirmed') {
+        byId('done-publish-fee-unconfirmed')?.classList.remove('hidden')
+      } else {
+        byId('done-publish-fee-pending').classList.remove('hidden')
+      }
       if (options.listingId) {
         payBtn.hidden = false
         payBtn.textContent = 'Pay €19 publish fee'
@@ -1591,7 +1600,22 @@ const linkButton =
           paymentConfirmed = false
         }
       }
-      if (paymentConfirmed || sessionId) {
+      // Never treat ?publish_fee=paid alone as success — only after server confirmation.
+      if (publishFeePaidReturnUi(paymentConfirmed) === 'retry') {
+        showDoneScreen({
+          title,
+          mode: 'publish_fee_unconfirmed',
+          listingId: boostListingId,
+          plan: publishFeeBoostPlan || undefined,
+        })
+        history.replaceState(
+          null,
+          '',
+          '/nomad-directory-add/?publish_fee=canceled&listing_id=' + encodeURIComponent(boostListingId),
+        )
+        return
+      }
+      if (shouldFirePublishFeePaidAnalytics(paymentConfirmed)) {
         trackDirectoryAddPublishFeePaid(paidCategory || 'unknown')
       }
       clearSaved()

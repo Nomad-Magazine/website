@@ -75,6 +75,23 @@ export async function markPublishFeeOrderRefunded(orderId: string): Promise<void
     .from('directory_publish_fee_orders')
     .update({
       status: 'refunded',
+      refund_manual_needed: false,
+      refund_manual_note: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', orderId)
+  if (error) throw error
+}
+
+export async function flagPublishFeeOrderManualRefund(
+  orderId: string,
+  note: string,
+): Promise<void> {
+  const { error } = await serviceClient()
+    .from('directory_publish_fee_orders')
+    .update({
+      refund_manual_needed: true,
+      refund_manual_note: note,
       updated_at: new Date().toISOString(),
     })
     .eq('id', orderId)
@@ -83,7 +100,7 @@ export async function markPublishFeeOrderRefunded(orderId: string): Promise<void
 
 /** After successful payment: clear the paywall and put the listing in the admin pending queue. */
 export async function markListingPublishFeePaid(listingId: string): Promise<void> {
-  const { error } = await serviceClient()
+  const { data, error } = await serviceClient()
     .from('directory_managed_listings')
     .update({
       status: 'pending',
@@ -91,7 +108,28 @@ export async function markListingPublishFeePaid(listingId: string): Promise<void
       updated_at: new Date().toISOString(),
     })
     .eq('id', listingId)
+    .select('status, awaiting_publish_fee')
+    .maybeSingle()
   if (error) throw error
+  if (!data || data.status !== 'pending' || data.awaiting_publish_fee !== false) {
+    throw new Error(`Publish fee paid but listing ${listingId} did not move to pending review.`)
+  }
+}
+
+export async function flagDuplicatePublishFeeRefundFailure(options: {
+  listingId: string
+  sessionId: string
+  paymentIntent: string | null
+  error: string
+}): Promise<void> {
+  const existing = await findActivePublishFeeOrderForListing(options.listingId)
+  if (!existing) return
+  await flagPublishFeeOrderManualRefund(
+    existing.id,
+    `Duplicate Checkout ${options.sessionId} refund failed` +
+      (options.paymentIntent ? ` (pi ${options.paymentIntent})` : '') +
+      `: ${options.error}`,
+  )
 }
 
 export async function setListingAwaitingPublishFee(listingId: string, awaiting: boolean): Promise<void> {
@@ -105,8 +143,4 @@ export async function setListingAwaitingPublishFee(listingId: string, awaiting: 
   if (error) throw error
 }
 
-export function isActivePublishFeeUniqueViolation(error: unknown): boolean {
-  const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: string }).code || '') : ''
-  const message = error instanceof Error ? error.message : String(error ?? '')
-  return code === '23505' && /directory_publish_fee_orders_one_paid/i.test(message + (error && typeof error === 'object' && 'details' in error ? String((error as { details?: string }).details || '') : ''))
-}
+export { isActivePublishFeeUniqueViolation } from './directory-publish-fee'

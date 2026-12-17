@@ -30,7 +30,20 @@ export const PUBLISH_FEE_COPY = {
   consolePayButton: 'Pay €19 to submit',
   adminBadgePaid: 'Publish fee paid',
   adminBadgeRefunded: 'Publish fee refunded',
+  adminBadgeManualRefund: 'Publish fee: manual refund needed',
+  returnPendingHeading: 'Payment not confirmed yet',
+  returnPendingBody:
+    'We could not confirm the €19 publish fee yet. Finish payment below, or try again from My listings.',
+  consolePaidFlash: 'Publish fee received. Your listing is in review.',
+  consolePendingFlash:
+    'Publish fee payment is still confirming. If you were charged, wait a moment and refresh — or pay again below if the listing still shows as awaiting payment.',
 } as const
+
+/** Live Stripe Price ID (EUR 19). Set via DIRECTORY_PUBLISH_FEE_PRICE_ID in production. */
+export const DIRECTORY_PUBLISH_FEE_LIVE_PRICE_ID = 'price_1Unev9EJuUtwGv3RK4fFcu2P'
+
+/** Cloudflare / wrangler binding name for the live Price. */
+export const DIRECTORY_PUBLISH_FEE_PRICE_ENV = 'DIRECTORY_PUBLISH_FEE_PRICE_ID'
 
 export type DirectoryPublishFeeOrder = {
   id: string
@@ -42,8 +55,35 @@ export type DirectoryPublishFeeOrder = {
   currency: string
   category: string
   status: 'paid' | 'refunded'
+  refund_manual_needed?: boolean | null
+  refund_manual_note?: string | null
   created_at: string
   updated_at?: string
+}
+
+/**
+ * Prefer DIRECTORY_PUBLISH_FEE_PRICE_ID (or the live ID when passed explicitly).
+ * Empty / placeholder → null so Checkout falls back to inline €19 price_data (test-friendly).
+ */
+export function resolvePublishFeePriceId(envValue?: string | null): string | null {
+  const trimmed = String(envValue || '').trim()
+  if (!trimmed || /_PLACEHOLDER$/i.test(trimmed)) return null
+  return trimmed
+}
+
+/**
+ * Pure gate used by tests + client. Mirrors SQL directory_category_requires_publish_fee
+ * for unpublished (new) listings only — live/legacy edits never require a fee.
+ */
+export function listingMayReachPendingWithoutPublishFee(options: {
+  category: string | null | undefined
+  hadPublished: boolean
+  hasPaidPublishFee: boolean
+  config?: Pick<typeof DIRECTORY_PUBLISH_FEE_CONFIG, 'enabled' | 'gatedCategories'>
+}): boolean {
+  if (options.hadPublished) return true
+  if (options.hasPaidPublishFee) return true
+  return !isPublishFeeGatedCategory(options.category, options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG)
 }
 
 /** True when the test is on and this category label is gated. */
@@ -91,12 +131,65 @@ export function shouldRefundPublishFeeOnReject(
 }
 
 export function publishFeeAdminBadge(
-  order: Pick<DirectoryPublishFeeOrder, 'status'> | null | undefined,
-): 'paid' | 'refunded' | null {
+  order: Pick<DirectoryPublishFeeOrder, 'status' | 'refund_manual_needed'> | null | undefined,
+): 'paid' | 'refunded' | 'manual_refund' | null {
   if (!order) return null
+  if (order.refund_manual_needed && order.status === 'paid') return 'manual_refund'
   if (order.status === 'paid') return 'paid'
   if (order.status === 'refunded') return 'refunded'
   return null
+}
+
+/**
+ * Return-from-Checkout UX: never treat `?publish_fee=paid` alone as success.
+ * Analytics + "Submitted for review" only after server confirms payment.
+ */
+export function publishFeePaidReturnUi(confirmed: boolean): 'success' | 'retry' {
+  return confirmed ? 'success' : 'retry'
+}
+
+export function shouldFirePublishFeePaidAnalytics(confirmed: boolean): boolean {
+  return confirmed === true
+}
+
+/**
+ * On reject: only Stripe-refundable when a payment_intent exists.
+ * Missing PI → flag manual refund; never mark status=refunded.
+ */
+export function publishFeeRejectRefundPlan(
+  order: Pick<DirectoryPublishFeeOrder, 'status' | 'payment_intent'> | null | undefined,
+): 'skip' | 'stripe_refund' | 'manual_flag' {
+  if (!order || order.status !== 'paid') return 'skip'
+  if (!String(order.payment_intent || '').trim()) return 'manual_flag'
+  return 'stripe_refund'
+}
+
+export function publishFeeRefundIdempotencyKey(orderId: string): string {
+  return `directory-publish-fee-refund:${orderId}`
+}
+
+export function duplicatePublishFeeRefundIdempotencyKey(sessionId: string): string {
+  return `directory-publish-fee-dup-refund:${sessionId}`
+}
+
+export function isActivePublishFeeUniqueViolation(error: unknown): boolean {
+  const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: string }).code || '') : ''
+  const message =
+    error instanceof Error
+      ? error.message
+      : error && typeof error === 'object' && 'message' in error
+        ? String((error as { message?: string }).message || '')
+        : String(error ?? '')
+  const details =
+    error && typeof error === 'object' && 'details' in error ? String((error as { details?: string }).details || '') : ''
+  return code === '23505' && /directory_publish_fee_orders_one_paid/i.test(message + details)
+}
+
+/** After webhook payment, listing must be pending with awaiting_publish_fee cleared. */
+export function listingPublishFeeTransitionOk(
+  listing: { status?: string | null; awaiting_publish_fee?: boolean | null } | null | undefined,
+): boolean {
+  return Boolean(listing && listing.status === 'pending' && listing.awaiting_publish_fee === false)
 }
 
 export function checkoutSessionMatchesPublishFeeOwner(

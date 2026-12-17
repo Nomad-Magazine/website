@@ -1,12 +1,14 @@
 import type Stripe from 'stripe'
 import {
+  isActivePublishFeeUniqueViolation,
   isDirectoryPublishFeeMetadata,
+  listingPublishFeeTransitionOk,
   publishFeeAmountCents,
 } from './directory-publish-fee'
 import {
   findPublishFeeOrderBySessionId,
+  flagDuplicatePublishFeeRefundFailure,
   insertPublishFeeOrder,
-  isActivePublishFeeUniqueViolation,
   markListingPublishFeePaid,
 } from './directory-publish-fee-store'
 import { refundDuplicatePublishFeePayment } from './directory-publish-fee-refund'
@@ -26,28 +28,30 @@ async function listingMeta(listingId: string): Promise<{
   boostPlan: string
   ownerId: string
   alreadyPending: boolean
+  status: string
+  awaiting: boolean
 }> {
-  try {
-    const { data } = await serviceClient()
-      .from('directory_managed_listings')
-      .select('draft, boost_plan, owner_id, status, awaiting_publish_fee')
-      .eq('id', listingId)
-      .maybeSingle()
-    const draft = data?.draft as { title?: string } | null
-    return {
-      title: String(draft?.title || '').trim() || 'Your listing',
-      boostPlan: String(data?.boost_plan || 'free'),
-      ownerId: String(data?.owner_id || ''),
-      alreadyPending: data?.status === 'pending' && data?.awaiting_publish_fee === false,
-    }
-  } catch {
-    return { title: 'Your listing', boostPlan: 'free', ownerId: '', alreadyPending: false }
+  const { data, error } = await serviceClient()
+    .from('directory_managed_listings')
+    .select('draft, boost_plan, owner_id, status, awaiting_publish_fee')
+    .eq('id', listingId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error(`Publish fee listing ${listingId} not found`)
+  const draft = data.draft as { title?: string } | null
+  return {
+    title: String(draft?.title || '').trim() || 'Your listing',
+    boostPlan: String(data.boost_plan || 'free'),
+    ownerId: String(data.owner_id || ''),
+    alreadyPending: data.status === 'pending' && data.awaiting_publish_fee === false,
+    status: String(data.status || ''),
+    awaiting: Boolean(data.awaiting_publish_fee),
   }
 }
 
 /**
  * Idempotent handler for one-time publish-fee Checkout (mode=payment).
- * Only activates on payment_status=paid. Moves the listing from draft → pending for admin review.
+ * Throws on failure so the webhook returns non-2xx and Stripe retries.
  */
 export async function syncDirectoryPublishFeeCheckout(
   stripe: Stripe,
@@ -63,7 +67,14 @@ export async function syncDirectoryPublishFeeCheckout(
   }
 
   const existing = await findPublishFeeOrderBySessionId(session.id)
-  if (existing) return true
+  if (existing) {
+    // Idempotent success: ensure listing is pending even if a prior attempt recorded the order first.
+    const meta = await listingMeta(listingId)
+    if (!listingPublishFeeTransitionOk({ status: meta.status, awaiting_publish_fee: meta.awaiting })) {
+      await markListingPublishFeePaid(listingId)
+    }
+    return true
+  }
 
   if (session.payment_status !== 'paid') {
     console.info('[directory-publish-fee] skipping checkout session until paid', {
@@ -98,20 +109,42 @@ export async function syncDirectoryPublishFeeCheckout(
         sessionId: session.id,
         listingId,
       })
-      if (paymentIntent) {
-        const refund = await refundDuplicatePublishFeePayment(stripe, {
-          paymentIntent,
+      if (!paymentIntent) {
+        await flagDuplicatePublishFeeRefundFailure({
+          listingId,
           sessionId: session.id,
+          paymentIntent: null,
+          error: 'Missing payment_intent on duplicate session',
         })
-        if (!refund.ok) {
-          console.error('[directory-publish-fee] duplicate payment refund failed', refund.error)
-        }
+        throw new Error('Duplicate publish fee payment missing payment_intent; cannot refund')
+      }
+      const refund = await refundDuplicatePublishFeePayment(stripe, {
+        paymentIntent,
+        sessionId: session.id,
+      })
+      if (!refund.ok) {
+        await flagDuplicatePublishFeeRefundFailure({
+          listingId,
+          sessionId: session.id,
+          paymentIntent,
+          error: refund.error,
+        })
+        throw new Error(`Duplicate publish fee refund failed: ${refund.error}`)
+      }
+      // Ensure the original paid listing is pending.
+      const after = await listingMeta(listingId)
+      if (!listingPublishFeeTransitionOk({ status: after.status, awaiting_publish_fee: after.awaiting })) {
+        await markListingPublishFeePaid(listingId)
       }
       return true
     }
     const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: string }).code || '') : ''
     const message = error instanceof Error ? error.message : String(error ?? '')
     if (code === '23505' && /stripe_session_id/i.test(message)) {
+      const after = await listingMeta(listingId)
+      if (!listingPublishFeeTransitionOk({ status: after.status, awaiting_publish_fee: after.awaiting })) {
+        await markListingPublishFeePaid(listingId)
+      }
       return true
     }
     throw error
@@ -119,6 +152,13 @@ export async function syncDirectoryPublishFeeCheckout(
 
   if (!meta.alreadyPending) {
     await markListingPublishFeePaid(listingId)
+  } else if (!listingPublishFeeTransitionOk({ status: meta.status, awaiting_publish_fee: meta.awaiting })) {
+    await markListingPublishFeePaid(listingId)
+  }
+
+  const verified = await listingMeta(listingId)
+  if (!listingPublishFeeTransitionOk({ status: verified.status, awaiting_publish_fee: verified.awaiting })) {
+    throw new Error(`Publish fee sync incomplete: listing ${listingId} status=${verified.status}`)
   }
 
   const boostPlan = meta.boostPlan === 'monthly' || meta.boostPlan === 'yearly' ? meta.boostPlan : 'free'
