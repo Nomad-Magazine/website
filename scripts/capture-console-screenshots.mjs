@@ -13,6 +13,8 @@
  *        node scripts/capture-console-screenshots.mjs --set=status-labels --phase=after --out=pr-assets/status-labels
  *        node scripts/capture-console-screenshots.mjs --set=review-queue --phase=after --out=pr-assets/review-queue
  *        node scripts/capture-console-screenshots.mjs --set=hide-listing --phase=after --out=pr-assets/hide-listing
+ *        node scripts/capture-console-screenshots.mjs --set=confirm-listing --phase=before --out=pr-assets/listing-confirm
+ *        node scripts/capture-console-screenshots.mjs --set=confirm-listing --phase=after --out=pr-assets/listing-confirm
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -33,8 +35,9 @@ const outDir = path.resolve(outArg?.slice(6) ?? path.join(root, 'pr-assets/pr-53
 const captureSet = process.argv.find((a) => a.startsWith('--set='))?.slice(6) ?? 'full'
 const touchup = process.argv.includes('--touchup')
 const indexPath = path.join(root, 'src/pages/console/index.astro')
+const adminDirectoryPath = path.join(root, 'src/pages/console/admin/directory.astro')
 const layoutPath = path.join(root, 'src/layouts/console/ConsoleLayout.astro')
-const consoleUiSets = new Set(['listing-cards', 'pr-54', 'auto-claim'])
+const consoleUiSets = new Set(['listing-cards', 'pr-54', 'auto-claim', 'confirm-listing'])
 const base = 'http://127.0.0.1:3000'
 const OWNER = '00000000-0000-4000-8000-000000000001'
 const ANON = 'local-test-public-key'
@@ -274,6 +277,36 @@ function applyFixture(mode) {
     fixturePosts = allPosts.filter((post) => post.status !== 'pending')
     fixtureSponsorships = sponsorshipActive
     autoClaimLinked = true
+  } else if (mode === 'confirm') {
+    fixtureListings = [
+      {
+        ...allListings[0],
+        last_confirmed_at: null,
+        updated_at: '2024-06-01T10:00:00Z',
+        created_at: '2023-01-01T10:00:00Z',
+      },
+    ]
+    fixturePosts = []
+    autoClaimLinked = true
+  } else if (mode === 'confirmed') {
+    fixtureListings = [
+      {
+        ...allListings[0],
+        last_confirmed_at: '2026-12-17T12:00:00Z',
+        updated_at: '2024-06-01T10:00:00Z',
+        created_at: '2023-01-01T10:00:00Z',
+      },
+      {
+        ...allListings[2],
+        status: 'approved',
+        published: allListings[2].published,
+        last_confirmed_at: null,
+        updated_at: '2024-01-15T10:00:00Z',
+        created_at: '2023-06-01T10:00:00Z',
+      },
+    ]
+    fixturePosts = []
+    autoClaimLinked = true
   } else if (mode === 'empty') {
     fixtureListings = []
     fixturePosts = []
@@ -381,6 +414,24 @@ function createMock() {
         res.end(JSON.stringify(rows))
         return
       }
+      if (url.pathname === '/rest/v1/directory_owner_notifications') {
+        res.end('[]')
+        return
+      }
+      if (url.pathname === '/rest/v1/directory_review_orders') {
+        res.end('[]')
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_confirm_listing') {
+        const args = await bodyJson(req)
+        const now = '2026-12-17T12:00:00.000Z'
+        const id = String(args.p_id || '')
+        fixtureListings = fixtureListings.map((row) =>
+          row.id === id ? { ...row, last_confirmed_at: now } : row,
+        )
+        res.end(JSON.stringify(now))
+        return
+      }
       if (url.pathname === '/rest/v1/rpc/directory_public_listings') {
         res.end(JSON.stringify(captureSet === 'owner-edits' ? ownerEditRows : []))
         return
@@ -483,6 +534,7 @@ let dev
 let mock
 let savedCss
 let savedIndex
+let savedAdminDirectory
 let savedLayout
 let savedDevVars = false
 const files = []
@@ -493,6 +545,13 @@ try {
   if (phase === 'before' && consoleUiSets.has(captureSet)) {
     savedIndex = await readFile(indexPath, 'utf8')
     await writeFile(indexPath, execFileSync('git', ['show', 'origin/main:src/pages/console/index.astro'], { cwd: root, encoding: 'utf8' }))
+    if (captureSet === 'confirm-listing') {
+      savedAdminDirectory = await readFile(adminDirectoryPath, 'utf8')
+      await writeFile(
+        adminDirectoryPath,
+        execFileSync('git', ['show', 'origin/main:src/pages/console/admin/directory.astro'], { cwd: root, encoding: 'utf8' }),
+      )
+    }
     if (captureSet === 'pr-54') {
       savedLayout = await readFile(layoutPath, 'utf8')
       await writeFile(
@@ -515,7 +574,14 @@ try {
     savedDevVars = true
     await copyFile(devVars, `${devVars}.capture-bak`)
   } catch {}
-  await writeFile(devVars, `SUPABASE_URL=http://127.0.0.1:${mockPort}\nSUPABASE_ANON_KEY=${ANON}\n`)
+  await writeFile(
+    devVars,
+    [
+      `SUPABASE_URL=http://127.0.0.1:${mockPort}`,
+      `SUPABASE_ANON_KEY=${ANON}`,
+      `SUPABASE_SERVICE_ROLE_KEY=local-test-service-key`,
+    ].join('\n') + '\n',
+  )
 
   dev = spawn('bun', ['run', 'dev', '--port', '3000', '--host', '127.0.0.1'], {
     cwd: root,
@@ -669,6 +735,54 @@ try {
         }),
       )
     }
+  } else if (captureSet === 'confirm-listing') {
+    for (const [width, mobile] of [
+      [1280, false],
+      [390, true],
+    ]) {
+      const suffix = mobile ? '-mobile' : ''
+      const height = mobile ? 1400 : 1100
+      if (phase === 'before') {
+        files.push(
+          await capture(page, `owner-card${suffix}`, '/console/', width, height, {
+            fixture: 'confirm',
+            admin: false,
+          }),
+        )
+        files.push(
+          await capture(page, `admin-directory${suffix}`, '/console/admin/directory/', width, height, {
+            fixture: 'confirmed',
+            admin: true,
+          }),
+        )
+      } else {
+        files.push(
+          await capture(page, `confirm-button${suffix}`, `/console/?confirm=${allListings[0].id}`, width, height, {
+            fixture: 'confirm',
+            admin: false,
+          }),
+        )
+        files.push(
+          await capture(page, `confirmed-state${suffix}`, '/console/', width, height, {
+            fixture: 'confirmed',
+            admin: false,
+          }),
+        )
+        files.push(
+          await capture(
+            page,
+            `admin-stale${suffix}`,
+            '/console/admin/directory/?stale_before=2025-01-01',
+            width,
+            height + 400,
+            {
+              fixture: 'confirmed',
+              admin: true,
+            },
+          ),
+        )
+      }
+    }
   } else {
     for (const [name, route] of routes) {
       files.push(await capture(page, name, route, 1280, 1000))
@@ -681,6 +795,7 @@ try {
   if (dev && !dev.killed) dev.kill('SIGTERM')
   if (mock) await new Promise((r) => mock.close(r))
   if (savedIndex) await writeFile(indexPath, savedIndex)
+  if (savedAdminDirectory) await writeFile(adminDirectoryPath, savedAdminDirectory)
   if (savedLayout) await writeFile(layoutPath, savedLayout)
   if (phase === 'before' && savedCss) await writeFile(consoleCss, savedCss)
   if (savedDevVars) await copyFile(`${devVars}.capture-bak`, devVars).then(() => unlink(`${devVars}.capture-bak`))

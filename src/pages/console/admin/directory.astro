@@ -37,6 +37,10 @@ import {
   contactDisplayName,
 } from '~/utils/directory-admin-contact'
 import { resolveDirectoryOwnerEmails } from '~/utils/directory-admin-contact-server'
+import {
+  listingFreshnessAt,
+  listingIsStaleBefore,
+} from '~/utils/directory-listing-confirm'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
@@ -363,6 +367,25 @@ try {
   console.error('[DIRECTORY] Admin contact email lookup failed', emailError)
 }
 const refundQuery = Astro.url.searchParams.get('refund') || ''
+const staleBeforeRaw = Astro.url.searchParams.get('stale_before')?.trim() || ''
+const defaultStaleBefore = (() => {
+  const d = new Date()
+  d.setUTCDate(d.getUTCDate() - 90)
+  return d.toISOString().slice(0, 10)
+})()
+const staleBefore = /^\d{4}-\d{2}-\d{2}$/.test(staleBeforeRaw) ? staleBeforeRaw : defaultStaleBefore
+const staleBeforeIso = `${staleBefore}T00:00:00.000Z`
+const liveListings = listings.filter((l) => l.published != null)
+const staleListings = liveListings.filter((l) => listingIsStaleBefore(l, staleBeforeIso))
+const formatFreshness = (value: string | null) =>
+  value
+    ? new Date(value).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : 'Never'
 
 const fieldOrder = [
   'title',
@@ -601,4 +624,65 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
     })
   }
   {queue.length === 0 && !error && <p class="panel">You’re all caught up.</p>}
+
+  <section class="panel actions" data-admin-listing-freshness>
+    <h2>Listing confirmation</h2>
+    <p class="muted">
+      Last confirmed or updated date for live listings. Use the filter to find listings that have not been
+      confirmed or updated since a given date (for the 90-day removal review). Removal is manual — this page
+      only helps you find them.
+    </p>
+    <form method="GET" action="/console/admin/directory/" aria-label="Filter listings by last confirmation">
+      <div class="field">
+        <label for="stale_before">Not confirmed or updated since</label>
+        <input id="stale_before" name="stale_before" type="date" value={staleBefore} />
+      </div>
+      <button type="submit" class="button secondary">Apply filter</button>
+    </form>
+    <p class="muted" data-stale-count style="margin-top: 0.75rem;">
+      <strong>{staleListings.length}</strong> of {liveListings.length} live listings not confirmed or updated
+      since {formatFreshness(staleBeforeIso)}.
+    </p>
+  </section>
+
+  {
+    staleListings.map((listing) => {
+      const title = listing.published?.title || listing.draft.title || listing.id
+      const fresh = listingFreshnessAt(listing)
+      const confirmed = listing.last_confirmed_at
+      return (
+        <section class="panel" data-admin-stale-listing={listing.id}>
+          <div class="row">
+            <div>
+              <h3>{title}</h3>
+              <p class="muted" style="margin-top: 0.35rem;">
+                Last confirmed:{' '}
+                <strong data-admin-last-confirmed>{formatFreshness(confirmed || null)}</strong>
+                {' · '}
+                Last updated:{' '}
+                <strong data-admin-last-updated>{formatFreshness(listing.updated_at || null)}</strong>
+                {' · '}
+                Freshness:{' '}
+                <strong data-admin-freshness>{formatFreshness(fresh)}</strong>
+              </p>
+            </div>
+            <span class={`tag tag-${listing.status === 'approved' ? 'live' : 'pending'}`}>{listing.status}</span>
+          </div>
+          <p class="muted" style="margin-top: 0.5rem;">
+            <a class="link" href={`/console/directory-submission/?id=${listing.id}`}>
+              Open listing
+            </a>
+            {listing.legacy_id && (
+              <>
+                {' · '}
+                <a class="link" href={`/nomad_directory/#listing-${listing.legacy_id}`}>
+                  Public page
+                </a>
+              </>
+            )}
+          </p>
+        </section>
+      )
+    })
+  }
 </ConsoleLayout>

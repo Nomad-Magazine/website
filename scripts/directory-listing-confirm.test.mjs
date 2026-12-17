@@ -1,0 +1,149 @@
+import { describe, expect, test } from 'bun:test'
+import {
+  assertListingConfirmAction,
+  canConfirmListing,
+  formatConfirmedOn,
+  isListingConfirmId,
+  listingConfirmConsolePath,
+  listingConfirmSignInNext,
+  listingFreshnessAt,
+  listingIsStaleBefore,
+  listingMatchesConfirmParam,
+} from '../src/utils/directory-listing-confirm.ts'
+import { trackDirectoryListingConfirmed } from '../src/utils/directory-confirm-analytics.ts'
+import { directoryReturnTo } from '../src/utils/directory-votes.ts'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const OWNER = '00000000-0000-4000-8000-000000000001'
+const OTHER = '00000000-0000-4000-8000-000000000099'
+const LISTING_ID = '10000000-0000-4000-8000-000000000001'
+
+const liveListing = {
+  id: LISTING_ID,
+  owner_id: OWNER,
+  legacy_id: '655f34669bac86d0f943d777',
+  published: {
+    title: 'Harbor Coliving',
+    description: 'Bright rooms',
+    website: 'https://example.com/',
+    category: 'Coliving',
+    location: 'Lisbon',
+    special_offer: '',
+    image: '',
+  },
+  last_confirmed_at: null,
+  updated_at: '2025-01-01T00:00:00.000Z',
+  created_at: '2024-01-01T00:00:00.000Z',
+}
+
+describe('directory listing confirm ownership', () => {
+  test('rejects non-owners and unpublished listings', () => {
+    expect(canConfirmListing(liveListing, OTHER)).toEqual({
+      ok: false,
+      error: 'Listing unavailable.',
+      status: 403,
+    })
+    expect(canConfirmListing({ ...liveListing, published: null }, OWNER).status).toBe(400)
+    expect(assertListingConfirmAction(null, OWNER).status).toBe(403)
+  })
+
+  test('allows the owner of a live listing', () => {
+    expect(canConfirmListing(liveListing, OWNER)).toEqual({ ok: true, listing: liveListing })
+  })
+})
+
+describe('directory listing confirm deep link', () => {
+  test('matches managed id or legacy id', () => {
+    expect(listingMatchesConfirmParam(liveListing, LISTING_ID)).toBe(true)
+    expect(listingMatchesConfirmParam(liveListing, '655f34669bac86d0f943d777')).toBe(true)
+    expect(listingMatchesConfirmParam(liveListing, 'other')).toBe(false)
+    expect(listingMatchesConfirmParam(liveListing, '')).toBe(false)
+  })
+
+  test('console path and sign-in next preserve confirm query', () => {
+    expect(listingConfirmConsolePath(LISTING_ID)).toBe(`/console/?confirm=${LISTING_ID}`)
+    expect(listingConfirmConsolePath('655f34669bac86d0f943d777')).toBe(
+      '/console/?confirm=655f34669bac86d0f943d777',
+    )
+    expect(listingConfirmSignInNext(LISTING_ID)).toBe(`/console/?confirm=${LISTING_ID}`)
+    expect(directoryReturnTo(`/console/?confirm=${LISTING_ID}`)).toBe(`/console/?confirm=${LISTING_ID}`)
+    expect(directoryReturnTo('/console/?confirm=655f34669bac86d0f943d777')).toBe(
+      '/console/?confirm=655f34669bac86d0f943d777',
+    )
+  })
+
+  test('isListingConfirmId accepts uuids only for API body', () => {
+    expect(isListingConfirmId(LISTING_ID)).toBe(true)
+    expect(isListingConfirmId('655f34669bac86d0f943d777')).toBe(false)
+    expect(isListingConfirmId('')).toBe(false)
+  })
+})
+
+describe('directory listing confirm freshness', () => {
+  test('prefers last_confirmed_at then updated_at then created_at', () => {
+    expect(listingFreshnessAt(liveListing)).toBe('2025-01-01T00:00:00.000Z')
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
+        last_confirmed_at: '2026-06-01T12:00:00.000Z',
+      }),
+    ).toBe('2026-06-01T12:00:00.000Z')
+    expect(listingFreshnessAt({ last_confirmed_at: null, updated_at: null, created_at: null })).toBeNull()
+  })
+
+  test('stale filter uses freshness timestamp', () => {
+    expect(listingIsStaleBefore(liveListing, '2025-06-01T00:00:00.000Z')).toBe(true)
+    expect(listingIsStaleBefore(liveListing, '2024-06-01T00:00:00.000Z')).toBe(false)
+    expect(
+      listingIsStaleBefore(
+        { ...liveListing, last_confirmed_at: '2026-01-01T00:00:00.000Z' },
+        '2025-06-01T00:00:00.000Z',
+      ),
+    ).toBe(false)
+  })
+
+  test('formatConfirmedOn returns Confirmed on {date}', () => {
+    expect(formatConfirmedOn('2026-03-15T10:00:00.000Z')).toBe('Confirmed on 15 Mar 2026')
+    expect(formatConfirmedOn(null)).toBeNull()
+    expect(formatConfirmedOn('not-a-date')).toBeNull()
+  })
+})
+
+describe('directory listing confirm analytics', () => {
+  test('fires gtag directory_listing_confirmed without throwing', () => {
+    const events = []
+    globalThis.window = {
+      gtag: (cmd, name, params) => events.push({ cmd, name, params }),
+    }
+    trackDirectoryListingConfirmed({ listing_id: LISTING_ID })
+    expect(events).toEqual([
+      { cmd: 'event', name: 'directory_listing_confirmed', params: { listing_id: LISTING_ID } },
+    ])
+    delete globalThis.window
+  })
+
+  test('no-ops when gtag is missing', () => {
+    globalThis.window = {}
+    expect(() => trackDirectoryListingConfirmed({ listing_id: LISTING_ID })).not.toThrow()
+    delete globalThis.window
+  })
+})
+
+describe('directory listing confirm migration', () => {
+  test('adds nullable last_confirmed_at without backfill and owner-only RPC', () => {
+    const sql = readFileSync(
+      join(import.meta.dir, '../supabase/migrations/20261218000001_directory_listing_confirm.sql'),
+      'utf8',
+    )
+    expect(sql).toContain('add column if not exists last_confirmed_at timestamptz')
+    expect(sql).not.toMatch(/last_confirmed_at timestamptz not null/i)
+    expect(sql).not.toMatch(/last_confirmed_at timestamptz\s+default/i)
+    expect(sql).toMatch(/existing rows stay null/i)
+    expect(sql).toContain('create or replace function public.directory_confirm_listing')
+    expect(sql).toContain('and owner_id = auth.uid()')
+    expect(sql).toContain('and published is not null')
+    expect(sql).toContain('last_confirmed_at=now()')
+    expect(sql).toContain('grant execute on function public.directory_confirm_listing(uuid) to authenticated')
+  })
+})

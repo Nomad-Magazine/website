@@ -10,6 +10,10 @@ import {
   isListingPubliclyVisible,
   isListingOwnerHidden,
 } from '~/utils/directory-listing-visibility'
+import {
+  formatConfirmedOn,
+  listingMatchesConfirmParam,
+} from '~/utils/directory-listing-confirm'
 import { isSponsorshipActive, type DirectorySponsorship } from '~/utils/directory-sponsorship'
 import { isOverCapCanceledStatus } from '~/utils/directory-boost-cap'
 import { ADD_LISTING_BOOST_PLANS } from '~/utils/directory-add-listing'
@@ -86,6 +90,8 @@ const showStats = !(listings.length === 1 && publishedCount === 1 && awaitingRev
 const hasListings = listings.length > 0
 const visibilityFlash = Astro.url.searchParams.get('visibility')
 const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
+const confirmParam = Astro.url.searchParams.get('confirm')?.trim() || ''
+const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
 ---
 
 <ConsoleLayout title="My listings" currentPage="dashboard">
@@ -140,6 +146,13 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
       <p role="status" class="notice">
         Listing is visible in the Nomad Directory again.
         {smartsuiteFlash && ' SmartSuite was not updated — an admin was notified to fix the published flag.'}
+      </p>
+    )
+  }
+  {
+    confirmFlash && (
+      <p role="status" class="notice">
+        Thanks — we recorded that your listing is still accurate.
       </p>
     )
   }
@@ -203,14 +216,20 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
         !sponsorshipEnded
       const unpaidPlan = unpaidBoost && !sponsoredSoldOut ? ADD_LISTING_BOOST_PLANS[boostPlan as 'monthly' | 'yearly'] : null
       const showSoldOutNote = unpaidBoost && sponsoredSoldOut
+      const canConfirm = Boolean(listing.published)
+      const confirmedLabel = formatConfirmedOn(listing.last_confirmed_at)
+      const confirmTarget = listingMatchesConfirmParam(listing, confirmParam)
       return (
         <section
           class="panel listing-card"
           data-listing-id={listing.id}
+          data-listing-legacy-id={listing.legacy_id || ''}
           data-listing-version={listing.version}
           data-listing-name={name}
           data-owner-hidden={hidden ? 'true' : 'false'}
           data-boost-note={boostNote}
+          data-confirm-target={confirmTarget ? '1' : undefined}
+          id={confirmTarget ? `confirm-listing-${listing.id}` : undefined}
         >
           <div class="row">
             <span class={`tag tag-${chip.tone}`}>{chip.label}</span>
@@ -276,6 +295,29 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
             <a href={`/console/directory-submission/?id=${listing.id}`} class="button">
               Edit listing
             </a>
+            {canConfirm && (
+              <div
+                class="listing-confirm"
+                data-listing-confirm-wrap={listing.id}
+                id={`listing-confirm-${listing.id}`}
+              >
+                {confirmedLabel ? (
+                  <p class="muted listing-confirmed-on" role="status" data-listing-confirmed-on={listing.id}>
+                    {confirmedLabel}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  class="button secondary"
+                  data-confirm-listing
+                  data-listing-id={listing.id}
+                  data-listing-name={name}
+                  aria-label={`Confirm ${name} is still accurate`}
+                >
+                  This listing is still accurate
+                </button>
+              </div>
+            )}
             {publiclyVisible && (
               <a class="link" href={`/nomad_directory/#listing-${publicId}`}>
                 View listing
@@ -608,15 +650,104 @@ const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
       window.setTimeout(() => target.classList.remove('review-offer-highlight'), 4000)
     }
   }
+
+  const formatConfirmedLabel = (iso: string) => {
+    const date = new Date(iso)
+    if (Number.isNaN(date.getTime())) return 'Confirmed'
+    const label = date.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    })
+    return `Confirmed on ${label}`
+  }
+
+  const trackConfirm = (listingId: string) => {
+    try {
+      const gtag = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag
+      if (typeof gtag === 'function') gtag('event', 'directory_listing_confirmed', { listing_id: listingId })
+    } catch {
+      /* never block confirm */
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-confirm-listing]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const listingId = button.dataset.listingId || ''
+      if (!listingId) return
+      button.disabled = true
+      try {
+        const response = await fetch('/api/directory-listing-confirm/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ listing_id: listingId }),
+        })
+        const data = (await response.json().catch(() => ({}))) as {
+          error?: string
+          last_confirmed_at?: string
+        }
+        if (!response.ok) throw new Error(data.error || 'Could not confirm listing.')
+        trackConfirm(listingId)
+        const wrap = document.querySelector<HTMLElement>(
+          `[data-listing-confirm-wrap="${CSS.escape(listingId)}"]`,
+        )
+        const iso = data.last_confirmed_at || new Date().toISOString()
+        let confirmedEl = wrap?.querySelector<HTMLElement>('[data-listing-confirmed-on]') ?? null
+        if (wrap && !confirmedEl) {
+          confirmedEl = document.createElement('p')
+          confirmedEl.className = 'muted listing-confirmed-on'
+          confirmedEl.setAttribute('role', 'status')
+          confirmedEl.setAttribute('data-listing-confirmed-on', listingId)
+          wrap.insertBefore(confirmedEl, wrap.firstChild)
+        }
+        if (confirmedEl) confirmedEl.textContent = formatConfirmedLabel(iso)
+        const params = new URLSearchParams(window.location.search)
+        params.set('confirmed', '1')
+        params.delete('confirm')
+        window.location.assign(`/console/?${params.toString()}`)
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Could not confirm listing.')
+        button.disabled = false
+      }
+    })
+  })
+
+  // Email deep link: /console/?confirm=<listing id or legacy id> → focus confirm button.
+  const confirmListingParam = new URLSearchParams(window.location.search).get('confirm')?.trim()
+  if (confirmListingParam) {
+    const card =
+      document.querySelector<HTMLElement>(`[data-confirm-target="1"]`) ||
+      document.querySelector<HTMLElement>(`[data-listing-id="${CSS.escape(confirmListingParam)}"]`) ||
+      document.querySelector<HTMLElement>(`[data-listing-legacy-id="${CSS.escape(confirmListingParam)}"]`)
+    const confirmBtn = card?.querySelector<HTMLButtonElement>('[data-confirm-listing]')
+    if (card) {
+      card.classList.add('listing-confirm-highlight')
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      window.setTimeout(() => card.classList.remove('listing-confirm-highlight'), 4000)
+    }
+    confirmBtn?.focus()
+  }
 </script>
 
 <style is:global>
   .review-offer-highlight,
-  .review-offer-target.review-offer-highlight {
+  .review-offer-target.review-offer-highlight,
+  .listing-confirm-highlight {
     outline: 3px solid #facc15;
     outline-offset: 4px;
     border-radius: 16px;
     box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.25);
     transition: outline-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  .owner-console .listing-confirm {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+  .owner-console .listing-confirmed-on {
+    margin: 0;
+    font-size: 0.875rem;
   }
 </style>

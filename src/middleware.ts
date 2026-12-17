@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware'
 import { createSupabaseServerClient } from './utils/supabase-server'
+import { directoryReturnTo } from './utils/directory-votes'
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { request, cookies, redirect } = context
@@ -23,8 +24,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    if (pathname === '/console/badges/') return redirect(`/nomad-directory-edit/?${new URLSearchParams({ next: '/console/badges/' })}`)
-    return redirect('/nomad-directory-edit/')
+    // Preserve deep links such as /console/?confirm=<id> through sign-in / claim.
+    const nextPath = directoryReturnTo(pathname + url.search + url.hash)
+    return redirect(`/nomad-directory-edit/?${new URLSearchParams({ next: nextPath })}`)
   }
 
   // Review permissions come from the private database role table.
