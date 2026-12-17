@@ -195,28 +195,28 @@ describe('1 — publish_fee_subject grandfathering (mirrors DB)', () => {
     expect(gateSql).toContain('service_role')
   })
 
-  test('post-launch free draft switched to gated becomes a subject (closes RPC bypass)', () => {
+  test('post-launch free→gated switch marks subject for draft, pending, and rejected', () => {
     const launchAt = '2026-12-17T12:00:00.000Z'
     const postLaunch = '2026-12-17T15:00:00.000Z'
-    const preLaunch = '2026-12-10T10:00:00.000Z'
-
-    expect(
-      shouldBecomePublishFeeSubjectOnUpdate({
-        alreadySubject: false,
-        category: 'eSim',
-        hadPublished: false,
-        status: 'draft',
-        createdAt: postLaunch,
-        launchAt,
-        config: on,
-      }),
-    ).toBe(true)
-
+    for (const _status of ['draft', 'pending', 'rejected']) {
+      expect(
+        shouldBecomePublishFeeSubjectOnUpdate({
+          alreadySubject: false,
+          grandfathered: false,
+          category: 'eSim',
+          storedCategory: 'Coworking',
+          hadPublished: false,
+          createdAt: postLaunch,
+          launchAt,
+          config: on,
+        }),
+      ).toBe(true)
+    }
     const subject = publishFeeSubjectAfterUpdate({
       alreadySubject: false,
       category: 'eSim',
+      storedCategory: 'Coworking',
       hadPublished: false,
-      status: 'draft',
       createdAt: postLaunch,
       launchAt,
       config: on,
@@ -232,13 +232,13 @@ describe('1 — publish_fee_subject grandfathering (mirrors DB)', () => {
     ).toBe(false)
   })
 
-  test('pre-launch draft switched to gated stays exempt', () => {
+  test('pre-launch free→gated switch stays exempt', () => {
     expect(
       shouldBecomePublishFeeSubjectOnUpdate({
         alreadySubject: false,
         category: 'Software',
+        storedCategory: 'Coworking',
         hadPublished: false,
-        status: 'draft',
         createdAt: '2026-12-01T00:00:00.000Z',
         launchAt: '2026-12-17T12:00:00.000Z',
         config: on,
@@ -246,15 +246,15 @@ describe('1 — publish_fee_subject grandfathering (mirrors DB)', () => {
     ).toBe(false)
   })
 
-  test('already-submitted or published rows are not marked subject on category switch', () => {
+  test('already gated stored category or published stays exempt on category switch', () => {
     const launchAt = '2026-12-17T12:00:00.000Z'
     const postLaunch = '2026-12-17T15:00:00.000Z'
     expect(
       shouldBecomePublishFeeSubjectOnUpdate({
         alreadySubject: false,
         category: 'App',
+        storedCategory: 'Software',
         hadPublished: false,
-        status: 'pending',
         createdAt: postLaunch,
         launchAt,
         config: on,
@@ -264,19 +264,8 @@ describe('1 — publish_fee_subject grandfathering (mirrors DB)', () => {
       shouldBecomePublishFeeSubjectOnUpdate({
         alreadySubject: false,
         category: 'App',
-        hadPublished: false,
-        status: 'rejected',
-        createdAt: postLaunch,
-        launchAt,
-        config: on,
-      }),
-    ).toBe(false)
-    expect(
-      shouldBecomePublishFeeSubjectOnUpdate({
-        alreadySubject: false,
-        category: 'App',
+        storedCategory: 'Coworking',
         hadPublished: true,
-        status: 'draft',
         createdAt: postLaunch,
         launchAt,
         config: on,
@@ -284,19 +273,72 @@ describe('1 — publish_fee_subject grandfathering (mirrors DB)', () => {
     ).toBe(false)
   })
 
-  test('category-switch migration encodes launch_at + subject flip on update', () => {
-    const sql = readFileSync(
+  test('submitted while fee off (grandfathered) never becomes subject on resubmit', () => {
+    const launchAt = '2026-12-17T12:00:00.000Z'
+    const createdDuringGap = '2026-12-17T10:00:00.000Z'
+    expect(
+      shouldBecomePublishFeeSubjectOnUpdate({
+        alreadySubject: false,
+        grandfathered: true,
+        category: 'Software',
+        storedCategory: 'Software',
+        hadPublished: false,
+        createdAt: createdDuringGap,
+        launchAt,
+        config: on,
+      }),
+    ).toBe(false)
+    expect(
+      listingMayReachPendingWithoutPublishFee({
+        publishFeeSubject: false,
+        category: 'Software',
+        hasSatisfiedPublishFee: false,
+        config: on,
+      }),
+    ).toBe(true)
+  })
+
+  test('null launch_at (fee not yet enabled) never marks subject', () => {
+    expect(
+      shouldBecomePublishFeeSubjectOnUpdate({
+        alreadySubject: false,
+        category: 'eSim',
+        storedCategory: 'Coworking',
+        hadPublished: false,
+        createdAt: '2026-12-17T15:00:00.000Z',
+        launchAt: null,
+        config: on,
+      }),
+    ).toBe(false)
+  })
+
+  test('settings + grandfather migrations encode launch-on-enable, RLS, and free→gated flip', () => {
+    const settingsSql = readFileSync(
       path.join(
         import.meta.dir,
         '../supabase/migrations/20261217000004_directory_publish_fee_subject_on_category_switch.sql',
       ),
       'utf8',
     )
-    expect(sql).toContain('directory_publish_fee_settings')
-    expect(sql).toContain('directory_publish_fee_launch_at')
+    expect(settingsSql).toContain('directory_publish_fee_settings')
+    expect(settingsSql).toContain('enable row level security')
+    expect(settingsSql).toContain('revoke all on table public.directory_publish_fee_settings')
+    expect(settingsSql).toContain('anon, authenticated')
+
+    const sql = readFileSync(
+      path.join(
+        import.meta.dir,
+        '../supabase/migrations/20261217000005_directory_publish_fee_grandfather_and_category_switch.sql',
+      ),
+      'utf8',
+    )
+    expect(sql).toContain('publish_fee_grandfathered')
+    expect(sql).toContain('directory_publish_fee_ensure_launch_at')
+    expect(sql).toContain('directory_category_is_publish_fee_gated_label')
     expect(sql).toContain('row_created_at >= launch_at')
-    expect(sql).toContain("row_status = 'draft'")
+    expect(sql).toContain('not public.directory_category_is_publish_fee_gated_label(stored_category)')
     expect(sql).toContain('publish_fee_subject=subject')
+    expect(sql).toContain('enable row level security')
     expect(sql).toContain('service_role')
   })
 })

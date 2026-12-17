@@ -4,9 +4,10 @@ import type Stripe from 'stripe'
  * Test 1 — one-time publish fee for NEW listings in crowded categories.
  *
  * Master switch defaults OFF so merging this PR does not start charging.
- * To turn on (together with the SQL function directory_publish_fee_test_enabled → true):
+ * To turn on (together with SQL directory_publish_fee_test_enabled → true):
  *   1. Set Worker/env DIRECTORY_PUBLISH_FEE_ENABLED=true, and/or
  *   2. Set `enabled: true` below.
+ * First SQL enable stamps launch_at and grandfathers existing rows (ensure_launch_at).
  * Optional: DIRECTORY_PUBLISH_FEE_PRICE_ID for a Stripe Price; unset → inline €19 price_data.
  */
 export const DIRECTORY_PUBLISH_FEE_CONFIG = {
@@ -114,24 +115,43 @@ export function listingMayReachPendingWithoutPublishFee(options: {
 }
 
 /**
- * Mirrors SQL update path: a post-launch never-submitted draft that moves into a
- * gated category becomes a fee subject (closes free-create → gated-submit bypass).
- * Pre-launch rows (createdAt < launchAt) and anything already published/submitted stay exempt.
+ * Category label membership for the crowded set (ignores on/off switch).
+ * Mirrors SQL directory_category_is_publish_fee_gated_label.
+ */
+export function isPublishFeeGatedCategoryLabel(
+  category: string | null | undefined,
+  config: Pick<PublishFeeRuntimeConfig, 'gatedCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+): boolean {
+  const label = String(category || '').trim()
+  return (config.gatedCategories as readonly string[]).includes(label)
+}
+
+/**
+ * Mirrors SQL update path: a post-launch unpublished listing whose stored category
+ * was free becomes a fee subject when moving into a gated category (any status).
+ * Exempt: grandfathered, published/legacy, pre-launch, already submitted in a gated category.
  */
 export function shouldBecomePublishFeeSubjectOnUpdate(options: {
   alreadySubject: boolean
+  /** Submitted while fee was off, or existed when fee was first enabled. */
+  grandfathered?: boolean
+  /** New category on this save. */
   category: string | null | undefined
+  /** Stored draft/published category before this save. */
+  storedCategory?: string | null | undefined
   hadPublished: boolean
-  /** Current row status before this save. */
-  status: string | null | undefined
   createdAt: string | Date | null | undefined
+  /** Null until the fee is first enabled. */
   launchAt: string | Date | null | undefined
   config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
 }): boolean {
   if (options.alreadySubject) return false
+  if (options.grandfathered) return false
   if (!isPublishFeeGatedCategory(options.category, options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG)) return false
   if (options.hadPublished) return false
-  if (String(options.status || '').trim() !== 'draft') return false
+  if (isPublishFeeGatedCategoryLabel(options.storedCategory, options.config ?? DIRECTORY_PUBLISH_FEE_CONFIG)) {
+    return false
+  }
   if (!options.createdAt || !options.launchAt) return false
   const created = options.createdAt instanceof Date ? options.createdAt : new Date(options.createdAt)
   const launch = options.launchAt instanceof Date ? options.launchAt : new Date(options.launchAt)
@@ -140,19 +160,10 @@ export function shouldBecomePublishFeeSubjectOnUpdate(options: {
 }
 
 /** Effective subject after an update (existing subject OR newly marked). */
-export function publishFeeSubjectAfterUpdate(options: {
-  alreadySubject: boolean
-  category: string | null | undefined
-  hadPublished: boolean
-  status: string | null | undefined
-  createdAt: string | Date | null | undefined
-  launchAt: string | Date | null | undefined
-  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
-}): boolean {
-  return (
-    options.alreadySubject ||
-    shouldBecomePublishFeeSubjectOnUpdate(options)
-  )
+export function publishFeeSubjectAfterUpdate(
+  options: Parameters<typeof shouldBecomePublishFeeSubjectOnUpdate>[0],
+): boolean {
+  return options.alreadySubject || shouldBecomePublishFeeSubjectOnUpdate(options)
 }
 
 /** True when the test is on and this category label is gated. */
@@ -161,8 +172,7 @@ export function isPublishFeeGatedCategory(
   config: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
 ): boolean {
   if (!config.enabled) return false
-  const label = String(category || '').trim()
-  return (config.gatedCategories as readonly string[]).includes(label)
+  return isPublishFeeGatedCategoryLabel(category, config)
 }
 
 /**
