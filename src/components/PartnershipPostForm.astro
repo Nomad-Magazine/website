@@ -18,6 +18,26 @@ const route = '/console/partnerships/'
 const now = Date.now()
 ---
 
+<style is:global>
+  .owner-console label[data-partnership-type-label] {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0;
+  }
+  .owner-console input[data-partnership-type] {
+    display: inline-block !important;
+    width: auto !important;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .owner-console input[data-partnership-type]:focus {
+    box-shadow: none;
+    outline-offset: 2px;
+  }
+</style>
 <p class="eyebrow">Find partners in the directory</p>
 <h2>Post a partnership invite.</h2>
 <p class="muted">
@@ -56,14 +76,14 @@ const now = Date.now()
       </div>
       <fieldset class="field" style="border:0;padding:0;margin:0">
         <legend class="muted" style="margin-bottom:0.5rem">Invite type</legend>
-        <div class="actions" style="gap:1rem">
-          <label>
+        <div class="actions partnership-type-toggle" style="gap:1rem;flex-wrap:wrap">
+          <label data-partnership-type-label>
             <input type="radio" name="type" value="barter" checked={inviteType === 'barter'} data-partnership-type />
-            {' '}Barter
+            Barter
           </label>
-          <label>
+          <label data-partnership-type-label>
             <input type="radio" name="type" value="affiliate" checked={inviteType === 'affiliate'} data-partnership-type />
-            {' '}Affiliate
+            Affiliate
           </label>
         </div>
       </fieldset>
@@ -97,6 +117,11 @@ const now = Date.now()
         <input id="url" name="url" type="url" value={values.url || ''} placeholder="https://" maxlength="1000" />
         <p class="muted">Affiliate signup page or barter landing page. No contact details in the post text.</p>
       </div>
+      {selected?.status === 'approved' && (
+        <p class="notice" role="status">
+          Saving changes takes this invite off the board until we review it again.
+        </p>
+      )}
       <div class="actions">
         <button class="button" type="submit" name="intent" value="submit" data-partnership-submit>Submit for review</button>
         <button class="button secondary" type="submit" name="intent" value="draft">Save draft</button>
@@ -119,7 +144,7 @@ const now = Date.now()
   )
 }
 
-<section class="actions" style="display:block">
+<section class="actions" style="display:block" data-partnership-posts>
   <h3>Your partnership posts</h3>
   {posts.length === 0 && <p class="muted">No partnership invites yet.</p>}
   {
@@ -173,7 +198,7 @@ const now = Date.now()
   }
 </section>
 
-<section class="actions" style="display:block">
+<section class="actions" style="display:block" data-partnership-intros>
   <h3>Intro requests</h3>
   <p class="muted">Latest 20 requests for your partnership invites. Reply by email.</p>
   {intros.length === 0 && <p class="muted">No intro requests yet.</p>}

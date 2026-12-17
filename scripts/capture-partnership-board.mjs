@@ -126,8 +126,9 @@ const partnershipPosts = [
     review_notes: '',
     version: 2,
     updated_at: '2026-12-15T10:00:00Z',
-    created_at: '2026-12-01T10:00:00Z',
-    published_at: '2026-12-15T10:00:00Z',
+    created_at: '2026-10-01T10:00:00Z',
+    // Soon-expiring so the Renew button shows in console list screenshots.
+    published_at: '2026-10-02T12:00:00Z',
   },
 ]
 
@@ -156,8 +157,8 @@ const publicPartnerships = [
     category: 'Insurance',
     image: listing2.published.image,
     payload: partnershipPosts[1].published,
-    published_at: '2026-12-15T10:00:00Z',
-    expires_at: '2027-03-15T10:00:00Z',
+    published_at: '2026-10-02T12:00:00Z',
+    expires_at: '2026-12-31T12:00:00Z',
   },
 ]
 
@@ -439,15 +440,39 @@ try {
       await page.waitForTimeout(200)
       files.push(await shot(page, 'console-composer-affiliate', 1280, 1400))
       files.push(await shot(page, 'console-composer-affiliate', 390, 1600))
-      await page.evaluate(() => {
-        const heading = [...document.querySelectorAll('h3')].find((el) =>
-          /Your partnership posts/i.test(el.textContent || ''),
-        )
-        heading?.scrollIntoView({ block: 'start' })
-      })
-      await page.waitForTimeout(300)
-      files.push(await shot(page, 'console-list', 1280, 1400))
-      files.push(await shot(page, 'console-list', 390, 1600))
+      await page.waitForSelector('[data-partnership-posts]')
+      await page.waitForSelector('text=Renew')
+      for (const [width, height] of [
+        [1280, 1400],
+        [390, 1600],
+      ]) {
+        await page.setViewportSize({ width, height })
+        await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' }).catch(() => {})
+        await page.evaluate(() => {
+          document.querySelector('[data-partnership-posts]')?.scrollIntoView({ block: 'start' })
+        })
+        await page.waitForTimeout(200)
+        const posts = page.locator('[data-partnership-posts]')
+        const intros = page.locator('[data-partnership-intros]')
+        const boxPosts = await posts.boundingBox()
+        const boxIntros = await intros.boundingBox()
+        if (!boxPosts || !boxIntros) throw new Error('Expected partnership posts and intros sections')
+        const out = path.join(outDir, `${phase}-console-list-${width}.png`)
+        const x = Math.min(boxPosts.x, boxIntros.x)
+        const y = boxPosts.y
+        const clipWidth = Math.max(boxPosts.width, boxIntros.width)
+        const clipHeight = boxIntros.y + boxIntros.height - boxPosts.y + 16
+        await page.screenshot({
+          path: out,
+          clip: {
+            x: Math.max(0, x - 8),
+            y: Math.max(0, y - 8),
+            width: Math.min(width - 8, clipWidth + 16),
+            height: Math.min(height, clipHeight + 16),
+          },
+        })
+        files.push(out)
+      }
       await context.close()
     }
 
@@ -523,12 +548,49 @@ try {
         pill = page.locator('[data-capture-pill], a:text("Open to partnerships")').first()
       }
       await page.evaluate(() => {
-        const el = document.querySelector('[data-capture-pill]') || [...document.querySelectorAll('a')].find((a) => /Open to partnerships/i.test(a.textContent || ''))
+        const el =
+          document.querySelector('[data-capture-pill]') ||
+          [...document.querySelectorAll('a')].find((a) => /Open to partnerships/i.test(a.textContent || ''))
         el?.scrollIntoView({ block: 'center' })
       })
       await page.waitForTimeout(300)
-      files.push(await shot(page, 'directory-pill', 1280, 1200))
-      files.push(await shot(page, 'directory-pill', 390, 1400))
+      // Clip a tight strip around the pill (full-page directory shots are too large for the PR).
+      for (const [width, height] of [
+        [1280, 1200],
+        [390, 1400],
+      ]) {
+        await page.setViewportSize({ width, height })
+        await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' }).catch(() => {})
+        await page.waitForTimeout(100)
+        const box = await page.evaluate(() => {
+          const el =
+            document.querySelector('[data-capture-pill]') ||
+            [...document.querySelectorAll('a')].find((a) => /Open to partnerships/i.test(a.textContent || ''))
+          if (!(el instanceof HTMLElement)) return null
+          el.scrollIntoView({ block: 'center' })
+          const card =
+            el.closest('[data-entry]') ||
+            el.closest('article') ||
+            el.closest('li') ||
+            el.parentElement
+          const rect = (card instanceof HTMLElement ? card : el).getBoundingClientRect()
+          if (rect.width < 8 || rect.height < 8) return null
+          return {
+            x: Math.max(0, rect.left - 8),
+            y: Math.max(0, rect.top - 8),
+            width: Math.min(window.innerWidth - Math.max(0, rect.left - 8), rect.width + 16),
+            height: Math.min(window.innerHeight - Math.max(0, rect.top - 8), Math.min(rect.height + 16, 220)),
+          }
+        })
+        const out = path.join(outDir, `${phase}-directory-pill-${width}.png`)
+        if (box && box.width > 40 && box.height > 40) {
+          await page.screenshot({ path: out, clip: box })
+        } else {
+          // Keep prior cropped assets if the live directory DOM did not yield a usable card.
+          console.warn(`directory-pill ${width}: skip overwrite (no usable clip)`)
+        }
+        files.push(out)
+      }
       await context.close()
     }
   }

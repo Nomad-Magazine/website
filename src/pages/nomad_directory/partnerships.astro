@@ -204,7 +204,11 @@ function chipHref(nextType: string, nextCategory = categoryFilter) {
                     </label>
                     <textarea id={`message-${post.id}`} name="message" required minlength="20" maxlength="1000" rows="4" class="w-full rounded border border-white/20 bg-transparent px-3 py-2"></textarea>
                   </div>
-                  <div class="cf-turnstile mb-3" data-sitekey={DIRECTORY_TURNSTILE_SITE_KEY} data-theme="dark" data-size="normal"></div>
+                  <div
+                    class="mb-3 min-h-[65px]"
+                    data-turnstile-mount
+                    data-turnstile-sitekey={DIRECTORY_TURNSTILE_SITE_KEY}
+                  ></div>
                   <p class="directory-muted text-sm mb-3" data-intro-status role="status"></p>
                   <button type="submit" class="directory-button">Send intro request</button>
                 </form>
@@ -236,7 +240,7 @@ function chipHref(nextType: string, nextCategory = categoryFilter) {
   </div>
 </Layout>
 
-<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <script is:inline>
   function track(name, params) {
     try {
@@ -246,8 +250,76 @@ function chipHref(nextType: string, nextCategory = categoryFilter) {
     }
   }
 
-  document.querySelectorAll('[data-filter-type]').forEach((link) => {
-    link.addEventListener('click', () => {
+  var turnstileWidgets = {}
+
+  function turnstileApi() {
+    return window.turnstile
+  }
+
+  function loadTurnstile() {
+    return new Promise(function (resolve, reject) {
+      if (turnstileApi()) {
+        resolve()
+        return
+      }
+      var existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]')
+      if (existing) {
+        existing.addEventListener('load', function () {
+          resolve()
+        })
+        existing.addEventListener('error', function () {
+          reject(new Error('Human verification is unavailable. Please try again.'))
+        })
+        return
+      }
+      var script = document.createElement('script')
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+      script.async = true
+      script.onload = function () {
+        resolve()
+      }
+      script.onerror = function () {
+        reject(new Error('Human verification is unavailable. Please try again.'))
+      }
+      document.head.appendChild(script)
+    })
+  }
+
+  function ensureTurnstile(form) {
+    var postId = form.getAttribute('data-post-id') || ''
+    var mount = form.querySelector('[data-turnstile-mount]')
+    if (!(mount instanceof HTMLElement) || !postId) return Promise.resolve(null)
+    if (turnstileWidgets[postId]) return Promise.resolve(turnstileWidgets[postId])
+    var sitekey = mount.getAttribute('data-turnstile-sitekey') || ''
+    if (!sitekey) return Promise.resolve(null)
+    return loadTurnstile().then(function () {
+      var api = turnstileApi()
+      if (!api || typeof api.render !== 'function') return null
+      var widgetId = api.render(mount, {
+        sitekey: sitekey,
+        theme: 'dark',
+        size: 'normal',
+      })
+      turnstileWidgets[postId] = widgetId
+      return widgetId
+    })
+  }
+
+  function resetTurnstile(form) {
+    var postId = form.getAttribute('data-post-id') || ''
+    var widgetId = turnstileWidgets[postId]
+    var api = turnstileApi()
+    if (api && widgetId != null && typeof api.reset === 'function') {
+      try {
+        api.reset(widgetId)
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-filter-type]').forEach(function (link) {
+    link.addEventListener('click', function () {
       track('partnership_feed_filter', {
         type: link.getAttribute('data-filter-type') || 'all',
         category: new URLSearchParams(location.search).get('category') || 'all',
@@ -255,8 +327,8 @@ function chipHref(nextType: string, nextCategory = categoryFilter) {
     })
   })
 
-  document.getElementById('category')?.addEventListener('change', (event) => {
-    const select = event.target
+  document.getElementById('category')?.addEventListener('change', function (event) {
+    var select = event.target
     if (!(select instanceof HTMLSelectElement)) return
     track('partnership_feed_filter', {
       type: new URLSearchParams(location.search).get('type') || 'all',
@@ -264,33 +336,44 @@ function chipHref(nextType: string, nextCategory = categoryFilter) {
     })
   })
 
-  document.querySelectorAll('[data-intro-open]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const postId = button.getAttribute('data-post-id')
-      const inviteType = button.getAttribute('data-invite-type') || 'barter'
-      const form = document.querySelector(`[data-intro-form][data-post-id="${postId}"]`)
+  document.querySelectorAll('[data-intro-open]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var postId = button.getAttribute('data-post-id')
+      var inviteType = button.getAttribute('data-invite-type') || 'barter'
+      var form = document.querySelector('[data-intro-form][data-post-id="' + postId + '"]')
       if (!(form instanceof HTMLElement) || !(button instanceof HTMLButtonElement)) return
-      const open = form.classList.toggle('hidden') === false
+      var open = form.classList.toggle('hidden') === false
       button.setAttribute('aria-expanded', open ? 'true' : 'false')
-      if (open) track('partnership_intro_open', { type: inviteType })
+      if (open) {
+        track('partnership_intro_open', { type: inviteType })
+        ensureTurnstile(form).catch(function () {
+          /* widget optional until submit */
+        })
+      }
     })
   })
 
-  document.querySelectorAll('[data-intro-form]').forEach((form) => {
+  document.querySelectorAll('[data-intro-form]').forEach(function (form) {
     if (!(form instanceof HTMLFormElement)) return
-    form.addEventListener('submit', async (event) => {
+    form.addEventListener('submit', async function (event) {
       event.preventDefault()
-      const status = form.querySelector('[data-intro-status]')
-      const submit = form.querySelector('button[type="submit"]')
-      const card = form.closest('[data-partnership-card]')
-      const inviteType = card?.getAttribute('data-type') || 'barter'
-      const turnstileEl = form.querySelector('[name="cf-turnstile-response"]')
-      const token = turnstileEl && 'value' in turnstileEl ? String(turnstileEl.value || '') : ''
-      const valueOf = (field) => {
-        const el = form.querySelector('[name="' + field + '"]')
+      var status = form.querySelector('[data-intro-status]')
+      var submit = form.querySelector('button[type="submit"]')
+      var card = form.closest('[data-partnership-card]')
+      var inviteType = (card && card.getAttribute('data-type')) || 'barter'
+      try {
+        await ensureTurnstile(form)
+      } catch {
+        if (status) status.textContent = 'Human verification is unavailable. Please try again.'
+        return
+      }
+      var turnstileEl = form.querySelector('[name="cf-turnstile-response"]')
+      var token = turnstileEl && 'value' in turnstileEl ? String(turnstileEl.value || '') : ''
+      var valueOf = function (field) {
+        var el = form.querySelector('[name="' + field + '"]')
         return el && 'value' in el ? String(el.value || '') : ''
       }
-      const payload = {
+      var payload = {
         post_id: valueOf('post_id'),
         name: valueOf('name'),
         email: valueOf('email'),
@@ -302,12 +385,14 @@ function chipHref(nextType: string, nextCategory = categoryFilter) {
       if (status) status.textContent = 'Sending…'
       if (submit instanceof HTMLButtonElement) submit.disabled = true
       try {
-        const response = await fetch('/api/directory-partnership-intro/', {
+        var response = await fetch('/api/directory-partnership-intro/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         })
-        const data = (await response.json().catch(() => ({}))) || {}
+        var data = (await response.json().catch(function () {
+          return {}
+        })) || {}
         if (!response.ok || !data.ok) {
           if (status) status.textContent = data.error || 'Could not send. Please try again.'
           return
@@ -318,6 +403,7 @@ function chipHref(nextType: string, nextCategory = categoryFilter) {
       } catch {
         if (status) status.textContent = 'Could not send. Please try again.'
       } finally {
+        resetTurnstile(form)
         if (submit instanceof HTMLButtonElement) submit.disabled = false
       }
     })

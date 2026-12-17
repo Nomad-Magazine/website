@@ -92,7 +92,7 @@ export async function submitPartnershipIntro(
       .from('directory_partnership_intros')
       .select('id', { count: 'exact', head: true })
       .eq('post_id', payload.post_id)
-      .ilike('requester_email', payload.email),
+      .eq('requester_email', payload.email),
   ])
 
   if (introRateLimited({ ipToday: ipToday ?? 0, emailOnPost: emailOnPost ?? 0 })) {
