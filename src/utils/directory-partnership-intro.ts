@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { serviceClient } from './directory-vote-cast'
-import { hashClientNetwork, verifyTurnstileToken } from './directory-vote-network'
+import { hashClientNetwork } from './directory-vote-network'
 import { requireWorkerSecret, workerPartnershipLimiter } from './directory-vote-secrets'
 import {
   buildPartnershipIntroEmail,
@@ -39,20 +39,20 @@ type LivePost = {
 export async function submitPartnershipIntro(
   request: Request,
   payload: PartnershipIntroPayload,
-  origin?: string,
+  options: {
+    requesterUserId: string
+    requesterEmail: string
+    origin?: string
+  },
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-  const secret = requireWorkerSecret('TURNSTILE_SECRET_KEY')
   const salt = requireWorkerSecret('DIRECTORY_IP_HASH_SALT')
   requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
 
   const ip = request.headers.get('cf-connecting-ip')
-  if (!(await verifyTurnstileToken(secret, payload.turnstile_token, ip))) {
-    return { ok: false, status: 401, error: 'Human verification failed. Please try again.' }
-  }
-
   const limiter = workerPartnershipLimiter()
   if (limiter) {
-    const { success } = await limiter.limit({ key: `partnership-intro:${ip ?? 'unknown'}` })
+    const key = `partnership-intro:${options.requesterUserId || ip || 'unknown'}`
+    const { success } = await limiter.limit({ key })
     if (!success) return { ok: false, status: 429, error: 'Too many requests. Please wait a moment and try again.' }
   }
 
@@ -73,6 +73,9 @@ export async function submitPartnershipIntro(
   }
 
   const row = post as unknown as LivePost
+  if (row.owner_id === options.requesterUserId) {
+    return { ok: false, status: 403, error: 'You cannot request an intro on your own invite.' }
+  }
   if (!row.published || !row.published_at || row.listing?.owner_hidden || !row.listing?.published) {
     return { ok: false, status: 404, error: 'This partnership invite is not available.' }
   }
@@ -82,7 +85,7 @@ export async function submitPartnershipIntro(
   }
 
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-  const [{ count: ipToday }, { count: emailOnPost }] = await Promise.all([
+  const [{ count: ipToday }, { count: emailOnPost }, { count: userToday }] = await Promise.all([
     client
       .from('directory_partnership_intros')
       .select('id', { count: 'exact', head: true })
@@ -92,20 +95,27 @@ export async function submitPartnershipIntro(
       .from('directory_partnership_intros')
       .select('id', { count: 'exact', head: true })
       .eq('post_id', payload.post_id)
-      .eq('requester_email', payload.email),
+      .eq('requester_email', options.requesterEmail),
+    client
+      .from('directory_partnership_intros')
+      .select('id', { count: 'exact', head: true })
+      .eq('requester_user_id', options.requesterUserId)
+      .gte('created_at', dayAgo),
   ])
 
-  if (introRateLimited({ ipToday: ipToday ?? 0, emailOnPost: emailOnPost ?? 0 })) {
+  const requesterToday = Math.max(ipToday ?? 0, userToday ?? 0)
+  if (introRateLimited({ ipToday: requesterToday, emailOnPost: emailOnPost ?? 0 })) {
     return { ok: false, status: 429, error: 'Too many requests. Please try again tomorrow.' }
   }
 
   const { error: insertError } = await client.from('directory_partnership_intros').insert({
     post_id: payload.post_id,
     requester_name: payload.name,
-    requester_email: payload.email,
+    requester_email: options.requesterEmail,
     requester_company: payload.company,
     message: payload.message,
     ip_hash: ipHash,
+    requester_user_id: options.requesterUserId,
   })
   if (insertError) {
     console.error('[partnership-intro] insert failed', { message: insertError.message })
@@ -115,13 +125,13 @@ export async function submitPartnershipIntro(
   const inviteType = (row.published.type === 'affiliate' ? 'affiliate' : 'barter') as PartnershipInviteType
   const headline = String(row.published.headline || 'Partnership invite')
   const listingTitle = String(row.listing.published?.title || 'Your listing')
-  const site = (origin || 'https://nomad-magazine.com').replace(/\/$/, '')
+  const site = (options.origin || 'https://nomad-magazine.com').replace(/\/$/, '')
   const content = buildPartnershipIntroEmail({
     headline,
     listingTitle,
     inviteType,
     requesterName: payload.name,
-    requesterEmail: payload.email,
+    requesterEmail: options.requesterEmail,
     requesterCompany: payload.company,
     message: payload.message,
     consoleUrl: `${site}/console/partnerships/`,
@@ -132,7 +142,7 @@ export async function submitPartnershipIntro(
     if (ownerError || !ownerData.user?.email) {
       console.error('[partnership-intro] owner lookup failed', { code: ownerError?.code })
     } else {
-      await sendIntroEmail(ownerData.user.email, payload.email, content)
+      await sendIntroEmail(ownerData.user.email, options.requesterEmail, content)
     }
   } catch (err) {
     console.error('[partnership-intro] email error', { message: err instanceof Error ? err.message : 'unknown' })

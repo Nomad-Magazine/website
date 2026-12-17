@@ -1,7 +1,8 @@
 begin;
 
--- Public partnership board: barter + affiliate invites on directory_owner_posts (kind=partnership).
+-- Console-only partnership feed for Nomad Directory members (barter + affiliate invites).
 -- Extends existing clean/save/review RPCs; never revokes prior grants.
+-- Not a public board: feed is authenticated members only via directory_member_partnerships().
 
 alter table public.directory_owner_posts
   drop constraint if exists directory_owner_posts_kind_check;
@@ -11,9 +12,9 @@ alter table public.directory_owner_posts
   check (kind in ('update', 'affiliate', 'partnership'));
 
 comment on table public.directory_owner_posts is
-  'Owner posts: public updates, private affiliate programmes, and public partnership invites (barter/affiliate) after admin approval.';
+  'Owner posts: public updates, private affiliate programmes, and member-only partnership invites (barter/affiliate) after admin approval.';
 
--- Reject contact channels in public partnership copy (intros carry contact privately).
+-- Reject contact channels in partnership copy (intros carry contact privately).
 create or replace function public.directory_partnership_rejects_contact(p_value text)
 returns boolean
 language sql
@@ -91,6 +92,30 @@ $$;
 
 revoke all on function public.directory_clean_payload(text, jsonb) from public, anon, authenticated;
 
+-- Member = owns at least one published listing; admins always count as members.
+create or replace function public.directory_is_member()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    public.directory_is_admin()
+    or (
+      auth.uid() is not null
+      and exists (
+        select 1
+        from public.directory_managed_listings
+        where owner_id = auth.uid()
+          and published is not null
+      )
+    );
+$$;
+
+revoke all on function public.directory_is_member() from public, anon;
+grant execute on function public.directory_is_member() to authenticated;
+
 create or replace function public.directory_save_post(
   p_id uuid,
   p_listing_id uuid,
@@ -117,6 +142,19 @@ begin
     raise exception 'Listing unavailable';
   end if;
   if p_kind not in ('update', 'affiliate', 'partnership') then raise exception 'Invalid submission type'; end if;
+
+  -- Partnership invites are for Nomad Directory members (published listing) only; admins exempt.
+  if p_kind = 'partnership' and not public.directory_is_admin() then
+    if not exists (
+      select 1
+      from public.directory_managed_listings
+      where owner_id = auth.uid()
+        and published is not null
+    ) then
+      raise exception 'Partnership invites are for Nomad Directory members. Publish a listing first.';
+    end if;
+  end if;
+
   clean := public.directory_clean_payload(p_kind, p_payload);
 
   if p_kind = 'partnership' and p_submit then
@@ -240,7 +278,8 @@ $$;
 revoke all on function public.directory_review(text, uuid, boolean, text, integer) from public, anon;
 grant execute on function public.directory_review(text, uuid, boolean, text, integer) to authenticated;
 
-create or replace function public.directory_public_partnerships()
+-- Member feed: approved, unexpired partnership posts. Empty for non-members. No anon access.
+create or replace function public.directory_member_partnerships()
 returns table(
   id uuid,
   listing_id text,
@@ -249,7 +288,8 @@ returns table(
   image text,
   payload jsonb,
   published_at timestamptz,
-  expires_at timestamptz
+  expires_at timestamptz,
+  is_own boolean
 )
 language sql
 stable
@@ -264,10 +304,12 @@ as $$
     coalesce(l.published->>'image', ''),
     p.published,
     p.published_at,
-    p.published_at + interval '90 days'
+    p.published_at + interval '90 days',
+    p.owner_id = auth.uid()
   from public.directory_owner_posts p
   join public.directory_managed_listings l on l.id = p.listing_id
-  where p.kind = 'partnership'
+  where public.directory_is_member()
+    and p.kind = 'partnership'
     and p.status = 'approved'
     and p.published is not null
     and p.published_at is not null
@@ -278,8 +320,8 @@ as $$
   limit 200;
 $$;
 
-revoke all on function public.directory_public_partnerships() from public;
-grant execute on function public.directory_public_partnerships() to anon, authenticated;
+revoke all on function public.directory_member_partnerships() from public, anon;
+grant execute on function public.directory_member_partnerships() to authenticated;
 
 create table if not exists public.directory_partnership_intros (
   id uuid primary key default gen_random_uuid(),
@@ -296,12 +338,18 @@ create table if not exists public.directory_partnership_intros (
   constraint directory_partnership_intros_message_len check (char_length(message) between 20 and 1000)
 );
 
+-- Optional: bind intros to the signed-in member who requested them.
+alter table public.directory_partnership_intros
+  add column if not exists requester_user_id uuid references auth.users(id) on delete set null;
+
 create index if not exists directory_partnership_intros_post
   on public.directory_partnership_intros(post_id, created_at desc);
 create index if not exists directory_partnership_intros_ip_day
   on public.directory_partnership_intros(ip_hash, created_at desc);
 create index if not exists directory_partnership_intros_email_post
   on public.directory_partnership_intros(lower(requester_email), post_id);
+create index if not exists directory_partnership_intros_user_day
+  on public.directory_partnership_intros(requester_user_id, created_at desc);
 
 alter table public.directory_partnership_intros enable row level security;
 revoke all on public.directory_partnership_intros from anon, authenticated;
@@ -325,6 +373,6 @@ create policy "Owners and admins read partnership intros"
 grant select, insert on public.directory_partnership_intros to service_role;
 
 comment on table public.directory_partnership_intros is
-  'Private intro requests for partnership board posts. Insert via service role only; owners/admins may select.';
+  'Private intro requests for member partnership invites. Insert via service role only; owners/admins may select.';
 
 commit;

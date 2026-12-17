@@ -17,8 +17,6 @@ interface Props {
   section?: string
   tags?: string[]
   noIndex?: boolean
-  /** Overrides the default robots meta when set (e.g. noindex, follow). */
-  robots?: string
 }
 
 const {
@@ -36,7 +34,6 @@ const {
   section,
   tags = [],
   noIndex = false,
-  robots,
 } = Astro.props
 
 // Truncate description for meta tags
@@ -88,7 +85,7 @@ const pageSchema = ldJSON ?? createWebPageSchema({ name: title, description, url
 <meta property="og:image" content={socialImage} />
 <meta property="og:image:type" content="image/webp" />
 <meta property="article:author" content={author} />
-<meta name="robots" content={robots || (noIndex || !isSearchLandingPage(Astro.url.pathname) ? "noindex, nofollow" : "index, follow")} />
+<meta name="robots" content={noIndex || !isSearchLandingPage(Astro.url.pathname) ? "noindex, nofollow" : "index, follow"} />
 
 {
   audio && (

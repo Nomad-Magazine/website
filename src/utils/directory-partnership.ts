@@ -1,5 +1,5 @@
 /**
- * Partnership board helpers: payload validation, expiry, outbound link rels, intro validation.
+ * Console partnership feed helpers: payload validation, expiry, outbound link rels, intro validation.
  * Pure functions — safe for bun tests without Cloudflare bindings.
  */
 
@@ -17,7 +17,7 @@ export type PartnershipPayload = {
   url: string
 }
 
-export type PublicPartnership = {
+export type MemberPartnership = {
   id: string
   listing_id: string
   listing_title: string
@@ -26,15 +26,17 @@ export type PublicPartnership = {
   payload: PartnershipPayload
   published_at: string
   expires_at: string
+  is_own?: boolean
 }
+
+/** @deprecated Use MemberPartnership — kept as alias for older call sites. */
+export type PublicPartnership = MemberPartnership
 
 export type PartnershipIntroPayload = {
   post_id: string
   name: string
-  email: string
   company: string
   message: string
-  turnstile_token: string
   website?: string
 }
 
@@ -89,16 +91,16 @@ export function partnershipCanRenew(
   return partnershipIsExpired(publishedAt, now) || partnershipSoonExpiring(status, publishedAt, now)
 }
 
-/** Outbound rel for partnership board links. Affiliate signup → sponsored; barter → ugc nofollow. */
+/** Outbound rel for partnership feed links. Affiliate signup → sponsored; barter → ugc nofollow. */
 export function partnershipOutboundRel(type: PartnershipInviteType): string {
   if (type === 'affiliate') return 'sponsored ugc noopener noreferrer'
   return 'ugc nofollow noopener noreferrer'
 }
 
-export function filterPublicPartnerships(
-  rows: PublicPartnership[],
+export function filterMemberPartnerships(
+  rows: MemberPartnership[],
   options: { type?: string; category?: string; now?: number } = {},
-): PublicPartnership[] {
+): MemberPartnership[] {
   const now = options.now ?? Date.now()
   const type = (options.type || 'all').toLowerCase()
   const category = (options.category || 'all').trim().toLowerCase()
@@ -109,6 +111,18 @@ export function filterPublicPartnerships(
     if (category !== 'all' && String(row.category || '').toLowerCase() !== category) return false
     return true
   })
+}
+
+/** @deprecated Use filterMemberPartnerships. */
+export const filterPublicPartnerships = filterMemberPartnerships
+
+/** Mirror of SQL directory_is_member (admins always; else owns a published listing). */
+export function isDirectoryMember(options: {
+  isAdmin: boolean
+  listings: Array<{ published: unknown | null }>
+}): boolean {
+  if (options.isAdmin) return true
+  return options.listings.some((listing) => listing.published != null)
 }
 
 export function daysAgoLabel(publishedAt: string, now = Date.now()): string {
@@ -173,20 +187,22 @@ export function validatePartnershipIntroPayload(
 
   const post_id = typeof body.post_id === 'string' ? body.post_id.trim() : ''
   const name = typeof body.name === 'string' ? body.name.trim() : ''
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const company = typeof body.company === 'string' ? body.company.trim() : ''
   const message = typeof body.message === 'string' ? body.message.trim() : ''
-  const turnstile_token = typeof body.turnstile_token === 'string' ? body.turnstile_token.trim() : ''
 
   if (!UUID_RE.test(post_id)) return { ok: false, status: 400, error: 'Invalid request.' }
   if (name.length < 2 || name.length > 120) return { ok: false, status: 400, error: 'Enter your name.' }
-  if (!EMAIL_VALID.test(email) || email.length > 254) return { ok: false, status: 400, error: 'Enter a valid email.' }
   if (company.length > 200) return { ok: false, status: 400, error: 'Company or website is too long.' }
   if (message.length < 20 || message.length > 1000) {
     return { ok: false, status: 400, error: 'Message must be 20–1000 characters.' }
   }
-  if (!turnstile_token) return { ok: false, status: 401, error: 'Human verification failed. Please try again.' }
-  return { ok: true, payload: { post_id, name, email, company, message, turnstile_token } }
+  return { ok: true, payload: { post_id, name, company, message } }
+}
+
+export function bindRequesterEmail(accountEmail: string | null | undefined): string | null {
+  const email = String(accountEmail || '').trim().toLowerCase()
+  if (!EMAIL_VALID.test(email) || email.length > 254) return null
+  return email
 }
 
 export const INTRO_IP_DAILY_CAP = 5
@@ -194,10 +210,6 @@ export const INTRO_EMAIL_PER_POST_CAP = 3
 
 export function introRateLimited(counts: { ipToday: number; emailOnPost: number }): boolean {
   return counts.ipToday >= INTRO_IP_DAILY_CAP || counts.emailOnPost >= INTRO_EMAIL_PER_POST_CAP
-}
-
-export function partnershipRobotsDirective(approvedLiveCount: number): string {
-  return approvedLiveCount >= 10 ? 'index, follow' : 'noindex, follow'
 }
 
 export function buildPartnershipIntroEmail(options: {
@@ -217,7 +229,7 @@ export function buildPartnershipIntroEmail(options: {
     ? `Company / website: ${options.requesterCompany.trim()}`
     : 'Company / website: (not provided)'
   const typeLabel = options.inviteType === 'affiliate' ? 'Affiliate' : 'Barter'
-  const text = `You received a partnership intro on the Nomad Directory board.
+  const text = `You received a partnership intro from a Nomad Directory member.
 
 Listing: ${options.listingTitle}
 Invite: ${typeLabel} — ${headline}
@@ -233,7 +245,7 @@ Reply to this email to respond directly.
 Manage invites: ${options.consoleUrl}
 
 — Nomad Magazine`
-  const html = `<p>You received a partnership intro on the Nomad Directory board.</p>
+  const html = `<p>You received a partnership intro from a Nomad Directory member.</p>
 <p><strong>Listing:</strong> ${escapeHtml(options.listingTitle)}<br />
 <strong>Invite:</strong> ${escapeHtml(typeLabel)} — ${escapeHtml(headline)}</p>
 <p><strong>From:</strong> ${escapeHtml(options.requesterName)}<br />

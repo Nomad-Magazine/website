@@ -1,5 +1,5 @@
 /**
- * GA4 events for the public partnership board. Never PostHog.
+ * GA4 events for the console partnership feed. Never PostHog.
  */
 
 export type PartnershipAnalyticsEvent =

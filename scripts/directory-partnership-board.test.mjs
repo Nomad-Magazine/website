@@ -1,16 +1,17 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  bindRequesterEmail,
   cleanPartnershipPayload,
-  filterPublicPartnerships,
+  filterMemberPartnerships,
   introRateLimited,
   INTRO_EMAIL_PER_POST_CAP,
   INTRO_IP_DAILY_CAP,
+  isDirectoryMember,
   partnershipCanRenew,
   partnershipIsExpired,
   partnershipIsLive,
   partnershipOutboundRel,
   partnershipRejectsContact,
-  partnershipRobotsDirective,
   validatePartnershipIntroPayload,
 } from '../src/utils/directory-partnership.ts'
 
@@ -82,7 +83,7 @@ describe('partnership payload validation', () => {
   })
 })
 
-describe('partnership feed filtering and expiry', () => {
+describe('console member model and feed filtering', () => {
   const now = Date.parse('2026-12-18T12:00:00Z')
   const rows = [
     {
@@ -101,6 +102,7 @@ describe('partnership feed filtering and expiry', () => {
       },
       published_at: '2026-11-01T12:00:00Z',
       expires_at: '2027-01-30T12:00:00Z',
+      is_own: false,
     },
     {
       id: '2',
@@ -118,15 +120,22 @@ describe('partnership feed filtering and expiry', () => {
       },
       published_at: '2026-08-01T12:00:00Z',
       expires_at: '2026-10-30T12:00:00Z',
+      is_own: true,
     },
   ]
 
+  test('membership: published listing or admin', () => {
+    expect(isDirectoryMember({ isAdmin: true, listings: [] })).toBe(true)
+    expect(isDirectoryMember({ isAdmin: false, listings: [{ published: null }] })).toBe(false)
+    expect(isDirectoryMember({ isAdmin: false, listings: [{ published: { title: 'Live' } }] })).toBe(true)
+  })
+
   test('drops expired posts and filters by type/category', () => {
-    expect(filterPublicPartnerships(rows, { now }).map((r) => r.id)).toEqual(['1'])
-    expect(filterPublicPartnerships(rows, { now: Date.parse('2026-09-01T12:00:00Z'), type: 'affiliate' }).map((r) => r.id)).toEqual([
+    expect(filterMemberPartnerships(rows, { now }).map((r) => r.id)).toEqual(['1'])
+    expect(filterMemberPartnerships(rows, { now: Date.parse('2026-09-01T12:00:00Z'), type: 'affiliate' }).map((r) => r.id)).toEqual([
       '2',
     ])
-    expect(filterPublicPartnerships(rows, { now, category: 'Coliving' }).map((r) => r.id)).toEqual(['1'])
+    expect(filterMemberPartnerships(rows, { now, category: 'Coliving' }).map((r) => r.id)).toEqual(['1'])
   })
 
   test('live / renew helpers', () => {
@@ -146,26 +155,26 @@ describe('partnership outbound rel attributes', () => {
   })
 })
 
-describe('partnership intro validation and rate limits', () => {
-  test('validates intro fields and honeypot', () => {
+describe('partnership intro validation (member console, no Turnstile)', () => {
+  test('validates intro fields and honeypot without turnstile or client email', () => {
     const ok = validatePartnershipIntroPayload({
       post_id: '11111111-1111-4111-8111-111111111111',
       name: 'Alex Rider',
-      email: 'alex@example.com',
       company: 'https://example.com/',
       message: 'We run a coliving in Bali and would love to swap member perks for a month.',
-      turnstile_token: 'token',
       website: '',
     })
     expect(ok.ok).toBe(true)
+    if (ok.ok) {
+      expect(ok.payload).not.toHaveProperty('email')
+      expect(ok.payload).not.toHaveProperty('turnstile_token')
+    }
 
     const honeypot = validatePartnershipIntroPayload({
       post_id: '11111111-1111-4111-8111-111111111111',
       name: 'Bot',
-      email: 'bot@example.com',
       company: '',
       message: 'We run a coliving in Bali and would love to swap member perks for a month.',
-      turnstile_token: 'token',
       website: 'https://spam.example/',
     })
     expect(honeypot.ok).toBe(false)
@@ -174,21 +183,20 @@ describe('partnership intro validation and rate limits', () => {
     const short = validatePartnershipIntroPayload({
       post_id: '11111111-1111-4111-8111-111111111111',
       name: 'Alex',
-      email: 'alex@example.com',
       message: 'Too short',
-      turnstile_token: 'token',
     })
     expect(short.ok).toBe(false)
+  })
+
+  test('binds requester email from the signed-in account', () => {
+    expect(bindRequesterEmail('Alex@Example.COM')).toBe('alex@example.com')
+    expect(bindRequesterEmail('not-an-email')).toBeNull()
+    expect(bindRequesterEmail('')).toBeNull()
   })
 
   test('rate-limit caps', () => {
     expect(introRateLimited({ ipToday: INTRO_IP_DAILY_CAP, emailOnPost: 0 })).toBe(true)
     expect(introRateLimited({ ipToday: 0, emailOnPost: INTRO_EMAIL_PER_POST_CAP })).toBe(true)
     expect(introRateLimited({ ipToday: INTRO_IP_DAILY_CAP - 1, emailOnPost: INTRO_EMAIL_PER_POST_CAP - 1 })).toBe(false)
-  })
-
-  test('robots switches after 10 live posts', () => {
-    expect(partnershipRobotsDirective(9)).toBe('noindex, follow')
-    expect(partnershipRobotsDirective(10)).toBe('index, follow')
   })
 })

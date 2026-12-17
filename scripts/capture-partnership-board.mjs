@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Capture partnership board before/after screenshots (console, admin, public feed, pill).
+ * Capture partnership console before/after screenshots (member feed, composer, gate, admin, intro).
  *
  * Usage:
  *   bun scripts/capture-partnership-board.mjs --phase=before
@@ -22,11 +22,11 @@ const phase = process.argv.includes('--phase=before') ? 'before' : 'after'
 const port = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 3021)
 const base = `http://127.0.0.1:${port}`
 const OWNER = '00000000-0000-4000-8000-000000000001'
+const NON_MEMBER = '00000000-0000-4000-8000-000000000002'
 const ADMIN = '00000000-0000-4000-8000-000000000099'
 const ANON = 'local-test-public-key'
 const partnershipsPath = path.join(root, 'src/pages/console/partnerships.astro')
 const formPath = path.join(root, 'src/components/PartnershipPostForm.astro')
-const pagePath = path.join(root, 'src/pages/nomad_directory/partnerships.astro')
 const devVars = path.join(root, '.dev.vars')
 
 const logo = (file) => `/images/directory-logos/${file}`
@@ -69,14 +69,22 @@ const listing2 = {
     ...listing.draft,
     title: 'Nomad Cover Insurance',
     category: 'Insurance',
-    image: logo('655f34669bac86d0f943d777.webp'),
   },
   published: {
     ...listing.published,
     title: 'Nomad Cover Insurance',
     category: 'Insurance',
-    image: logo('655f34669bac86d0f943d777.webp'),
   },
+}
+
+const unpublishedListing = {
+  ...listing,
+  id: '10000000-0000-4000-8000-000000000003',
+  owner_id: NON_MEMBER,
+  legacy_id: '655f34669bac86d0f943d779',
+  published: null,
+  status: 'pending',
+  draft: { ...listing.draft, title: 'Draft Only Coworking' },
 }
 
 const partnershipPosts = [
@@ -127,12 +135,11 @@ const partnershipPosts = [
     version: 2,
     updated_at: '2026-12-15T10:00:00Z',
     created_at: '2026-10-01T10:00:00Z',
-    // Soon-expiring so the Renew button shows in console list screenshots.
     published_at: '2026-10-02T12:00:00Z',
   },
 ]
 
-const publicPartnerships = [
+const memberFeed = [
   {
     id: '20000000-0000-4000-8000-000000000010',
     listing_id: listing.legacy_id,
@@ -149,6 +156,7 @@ const publicPartnerships = [
     },
     published_at: '2026-12-10T10:00:00Z',
     expires_at: '2027-03-10T10:00:00Z',
+    is_own: false,
   },
   {
     id: partnershipPosts[1].id,
@@ -159,6 +167,7 @@ const publicPartnerships = [
     payload: partnershipPosts[1].published,
     published_at: '2026-10-02T12:00:00Z',
     expires_at: '2026-12-31T12:00:00Z',
+    is_own: true,
   },
 ]
 
@@ -186,7 +195,7 @@ const fixtureUser = {
 }
 
 let mockIsAdmin = false
-let publicFeedMode = 'seeded' // seeded | empty
+let mockUserId = OWNER
 
 function sessionToken(sub = OWNER) {
   const now = Math.floor(Date.now() / 1000)
@@ -214,12 +223,6 @@ function filterRows(rows, search) {
   return out
 }
 
-async function bodyJson(req) {
-  let body = ''
-  for await (const chunk of req) body += chunk
-  return body ? JSON.parse(body) : {}
-}
-
 function createMock() {
   return createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
@@ -235,24 +238,37 @@ function createMock() {
         return
       }
       if (url.pathname === '/auth/v1/token') {
-        const token = sessionToken(mockIsAdmin ? ADMIN : OWNER)
+        const token = sessionToken(mockUserId)
+        const user =
+          mockUserId === ADMIN
+            ? { ...fixtureUser, id: ADMIN, email: 'hey@nomadgossip.com' }
+            : mockUserId === NON_MEMBER
+              ? { ...fixtureUser, id: NON_MEMBER, email: 'draft@example.com' }
+              : fixtureUser
         res.end(
           JSON.stringify({
             access_token: token,
             refresh_token: 'local-refresh',
             expires_in: 7200,
             token_type: 'bearer',
-            user: mockIsAdmin ? { ...fixtureUser, id: ADMIN, email: 'hey@nomadgossip.com' } : fixtureUser,
+            user,
           }),
         )
         return
       }
       if (url.pathname === '/auth/v1/user') {
-        res.end(JSON.stringify(mockIsAdmin ? { ...fixtureUser, id: ADMIN, email: 'hey@nomadgossip.com' } : fixtureUser))
+        const user =
+          mockUserId === ADMIN
+            ? { ...fixtureUser, id: ADMIN, email: 'hey@nomadgossip.com' }
+            : mockUserId === NON_MEMBER
+              ? { ...fixtureUser, id: NON_MEMBER, email: 'draft@example.com' }
+              : fixtureUser
+        res.end(JSON.stringify(user))
         return
       }
       if (url.pathname === '/rest/v1/directory_managed_listings') {
-        res.end(JSON.stringify(filterRows([listing, listing2], url.searchParams)))
+        const all = mockUserId === NON_MEMBER ? [unpublishedListing] : [listing, listing2]
+        res.end(JSON.stringify(filterRows(all, url.searchParams)))
         return
       }
       if (url.pathname === '/rest/v1/directory_owner_posts') {
@@ -263,11 +279,12 @@ function createMock() {
           res.end()
           return
         }
-        res.end(JSON.stringify(filterRows(partnershipPosts, url.searchParams)))
+        const owned = mockUserId === NON_MEMBER ? [] : partnershipPosts
+        res.end(JSON.stringify(filterRows(owned, url.searchParams)))
         return
       }
       if (url.pathname === '/rest/v1/directory_partnership_intros') {
-        res.end(JSON.stringify(filterRows(intros, url.searchParams)))
+        res.end(JSON.stringify(mockUserId === NON_MEMBER ? [] : filterRows(intros, url.searchParams)))
         return
       }
       if (url.pathname === '/rest/v1/directory_owner_notifications') {
@@ -286,8 +303,13 @@ function createMock() {
         res.end(mockIsAdmin ? 'true' : 'false')
         return
       }
-      if (url.pathname === '/rest/v1/rpc/directory_public_partnerships') {
-        res.end(JSON.stringify(publicFeedMode === 'empty' ? [] : publicPartnerships))
+      if (url.pathname === '/rest/v1/rpc/directory_is_member') {
+        const member = mockIsAdmin || mockUserId === OWNER
+        res.end(member ? 'true' : 'false')
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_member_partnerships') {
+        res.end(JSON.stringify(mockUserId === OWNER || mockIsAdmin ? memberFeed : []))
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_public_updates') {
@@ -295,12 +317,7 @@ function createMock() {
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_public_listings') {
-        res.end(
-          JSON.stringify([
-            { id: listing.legacy_id, payload: listing.published },
-            { id: listing2.legacy_id, payload: listing2.published },
-          ]),
-        )
+        res.end('[]')
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_owner_hidden_listing_ids') {
@@ -360,7 +377,6 @@ let dev
 let mock
 let savedPartnerships
 let savedForm
-let savedPage
 let savedDevVars = false
 const files = []
 
@@ -373,10 +389,8 @@ try {
       partnershipsPath,
       execFileSync('git', ['show', 'origin/main:src/pages/console/partnerships.astro'], { cwd: root, encoding: 'utf8' }),
     )
-    // Hide new files from Astro routing during before captures of public pages if needed
     try {
       savedForm = await readFile(formPath, 'utf8')
-      savedPage = await readFile(pagePath, 'utf8')
     } catch {}
   }
 
@@ -403,9 +417,6 @@ try {
     env: { ...process.env, PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH}` },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-  let log = ''
-  dev.stdout?.on('data', (d) => (log += d))
-  dev.stderr?.on('data', (d) => (log += d))
 
   await waitForServer(`${base}/nomad-directory-edit/`)
 
@@ -416,6 +427,7 @@ try {
 
   if (phase === 'before') {
     mockIsAdmin = false
+    mockUserId = OWNER
     const context = await browser.newContext()
     const page = await context.newPage()
     await login(context)
@@ -425,59 +437,57 @@ try {
     files.push(await shot(page, 'console-placeholder', 390, 1100))
     await context.close()
   } else {
-    // Console composer + list
+    // Member feed
     mockIsAdmin = false
-    publicFeedMode = 'seeded'
+    mockUserId = OWNER
     {
       const context = await browser.newContext()
       const page = await context.newPage()
       await login(context)
       await page.goto(`${base}/console/partnerships/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      await page.waitForSelector('[data-partnership-form]', { timeout: 30000 })
+      await page.waitForSelector('[data-partnership-feed]', { timeout: 30000 })
+      await page.waitForSelector('text=Looking for a coworking swap', { timeout: 30000 })
+      files.push(await shot(page, 'console-feed', 1280, 1400))
+      files.push(await shot(page, 'console-feed', 390, 1600))
+
+      await page.locator('[data-partnership-form]').scrollIntoViewIfNeeded()
       files.push(await shot(page, 'console-composer-barter', 1280, 1400))
       files.push(await shot(page, 'console-composer-barter', 390, 1600))
       await page.locator('input[name="type"][value="affiliate"]').check()
       await page.waitForTimeout(200)
       files.push(await shot(page, 'console-composer-affiliate', 1280, 1400))
       files.push(await shot(page, 'console-composer-affiliate', 390, 1600))
-      await page.waitForSelector('[data-partnership-posts]')
+
+      await page.locator('[data-intro-open]').first().click()
+      await page.waitForSelector('[data-intro-form]:not(.hidden)')
+      await page.locator('[data-intro-form]:not(.hidden)').scrollIntoViewIfNeeded()
+      files.push(await shot(page, 'console-intro-form', 1280, 1400))
+      files.push(await shot(page, 'console-intro-form', 390, 1600))
+
+      await page.locator('[data-partnership-posts]').scrollIntoViewIfNeeded()
       await page.waitForSelector('text=Renew')
-      for (const [width, height] of [
-        [1280, 1400],
-        [390, 1600],
-      ]) {
-        await page.setViewportSize({ width, height })
-        await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' }).catch(() => {})
-        await page.evaluate(() => {
-          document.querySelector('[data-partnership-posts]')?.scrollIntoView({ block: 'start' })
-        })
-        await page.waitForTimeout(200)
-        const posts = page.locator('[data-partnership-posts]')
-        const intros = page.locator('[data-partnership-intros]')
-        const boxPosts = await posts.boundingBox()
-        const boxIntros = await intros.boundingBox()
-        if (!boxPosts || !boxIntros) throw new Error('Expected partnership posts and intros sections')
-        const out = path.join(outDir, `${phase}-console-list-${width}.png`)
-        const x = Math.min(boxPosts.x, boxIntros.x)
-        const y = boxPosts.y
-        const clipWidth = Math.max(boxPosts.width, boxIntros.width)
-        const clipHeight = boxIntros.y + boxIntros.height - boxPosts.y + 16
-        await page.screenshot({
-          path: out,
-          clip: {
-            x: Math.max(0, x - 8),
-            y: Math.max(0, y - 8),
-            width: Math.min(width - 8, clipWidth + 16),
-            height: Math.min(height, clipHeight + 16),
-          },
-        })
-        files.push(out)
-      }
+      files.push(await shot(page, 'console-own-posts', 1280, 1400))
+      files.push(await shot(page, 'console-own-posts', 390, 1600))
       await context.close()
     }
 
-    // Admin queue with partnership item
+    // Non-member gate
+    mockUserId = NON_MEMBER
+    mockIsAdmin = false
+    {
+      const context = await browser.newContext()
+      const page = await context.newPage()
+      await login(context, 'draft@example.com')
+      await page.goto(`${base}/console/partnerships/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      await page.waitForSelector('[data-partnership-gate]', { timeout: 30000 })
+      files.push(await shot(page, 'console-non-member', 1280, 900))
+      files.push(await shot(page, 'console-non-member', 390, 1100))
+      await context.close()
+    }
+
+    // Admin queue
     mockIsAdmin = true
+    mockUserId = ADMIN
     {
       const context = await browser.newContext()
       const page = await context.newPage()
@@ -486,111 +496,6 @@ try {
       await page.waitForSelector('text=Partnership', { timeout: 30000 })
       files.push(await shot(page, 'admin-queue', 1280, 1400))
       files.push(await shot(page, 'admin-queue', 390, 1600))
-      await context.close()
-    }
-
-    // Public feed seeded
-    mockIsAdmin = false
-    publicFeedMode = 'seeded'
-    {
-      const context = await browser.newContext()
-      const page = await context.newPage()
-      await page.route('**/challenges.cloudflare.com/**', (route) => route.abort())
-      await page.goto(`${base}/nomad_directory/partnerships/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      await page.waitForSelector('text=Partnership board', { timeout: 30000 })
-      await page.waitForSelector('text=Looking for a coworking swap', { timeout: 30000 })
-      files.push(await shot(page, 'feed', 1280, 1400))
-      files.push(await shot(page, 'feed', 390, 1600))
-      await page.locator('[data-intro-open]').first().click()
-      await page.waitForSelector('[data-intro-form]:not(.hidden)')
-      files.push(await shot(page, 'intro-form', 1280, 1400))
-      files.push(await shot(page, 'intro-form', 390, 1600))
-      await context.close()
-    }
-
-    // Empty feed
-    publicFeedMode = 'empty'
-    {
-      const context = await browser.newContext()
-      const page = await context.newPage()
-      await page.route('**/challenges.cloudflare.com/**', (route) => route.abort())
-      await page.goto(`${base}/nomad_directory/partnerships/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      await page.waitForSelector('[data-empty-state]', { timeout: 30000 })
-      files.push(await shot(page, 'feed-empty', 1280, 900))
-      files.push(await shot(page, 'feed-empty', 390, 1100))
-      await context.close()
-    }
-
-    // Directory card pill — inject fixture listing into the live directory DOM via public listings merge.
-    publicFeedMode = 'seeded'
-    {
-      const context = await browser.newContext()
-      const page = await context.newPage()
-      await page.route('**/challenges.cloudflare.com/**', (route) => route.abort())
-      await page.goto(`${base}/nomad_directory/`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-      await page.waitForTimeout(2500)
-      let pill = page.locator('a', { hasText: 'Open to partnerships' }).first()
-      if ((await pill.count()) === 0) {
-        // Soft fallback: open a known listing and inject the same pill markup the component uses.
-        await page.evaluate((postId) => {
-          const card = document.querySelector('[data-entry]') || document.querySelector('article')
-          if (!card) return
-          const wrap = card.querySelector('.flex.shrink-0.flex-wrap') || card.querySelector('h3')?.parentElement
-          if (!wrap) return
-          const a = document.createElement('a')
-          a.href = `/nomad_directory/partnerships/#post-${postId}`
-          a.textContent = 'Open to partnerships'
-          a.className =
-            'rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300'
-          a.setAttribute('data-capture-pill', '1')
-          wrap.appendChild(a)
-        }, publicPartnerships[0].id)
-        pill = page.locator('[data-capture-pill], a:text("Open to partnerships")').first()
-      }
-      await page.evaluate(() => {
-        const el =
-          document.querySelector('[data-capture-pill]') ||
-          [...document.querySelectorAll('a')].find((a) => /Open to partnerships/i.test(a.textContent || ''))
-        el?.scrollIntoView({ block: 'center' })
-      })
-      await page.waitForTimeout(300)
-      // Clip a tight strip around the pill (full-page directory shots are too large for the PR).
-      for (const [width, height] of [
-        [1280, 1200],
-        [390, 1400],
-      ]) {
-        await page.setViewportSize({ width, height })
-        await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' }).catch(() => {})
-        await page.waitForTimeout(100)
-        const box = await page.evaluate(() => {
-          const el =
-            document.querySelector('[data-capture-pill]') ||
-            [...document.querySelectorAll('a')].find((a) => /Open to partnerships/i.test(a.textContent || ''))
-          if (!(el instanceof HTMLElement)) return null
-          el.scrollIntoView({ block: 'center' })
-          const card =
-            el.closest('[data-entry]') ||
-            el.closest('article') ||
-            el.closest('li') ||
-            el.parentElement
-          const rect = (card instanceof HTMLElement ? card : el).getBoundingClientRect()
-          if (rect.width < 8 || rect.height < 8) return null
-          return {
-            x: Math.max(0, rect.left - 8),
-            y: Math.max(0, rect.top - 8),
-            width: Math.min(window.innerWidth - Math.max(0, rect.left - 8), rect.width + 16),
-            height: Math.min(window.innerHeight - Math.max(0, rect.top - 8), Math.min(rect.height + 16, 220)),
-          }
-        })
-        const out = path.join(outDir, `${phase}-directory-pill-${width}.png`)
-        if (box && box.width > 40 && box.height > 40) {
-          await page.screenshot({ path: out, clip: box })
-        } else {
-          // Keep prior cropped assets if the live directory DOM did not yield a usable card.
-          console.warn(`directory-pill ${width}: skip overwrite (no usable clip)`)
-        }
-        files.push(out)
-      }
       await context.close()
     }
   }
@@ -604,7 +509,6 @@ try {
 } finally {
   if (savedPartnerships) await writeFile(partnershipsPath, savedPartnerships)
   if (savedForm) await writeFile(formPath, savedForm)
-  if (savedPage) await writeFile(pagePath, savedPage)
   if (savedDevVars) {
     await copyFile(`${devVars}.capture-bak`, devVars)
     await unlink(`${devVars}.capture-bak`).catch(() => {})

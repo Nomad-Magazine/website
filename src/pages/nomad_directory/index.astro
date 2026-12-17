@@ -1,7 +1,6 @@
 ---
 export const prerender = false
 import { readPublicDirectory, type PublicUpdate } from '~/utils/directory-public'
-import type { PublicPartnership } from '~/utils/directory-partnership'
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import DirectoryEntryCard from '~/components/DirectoryEntryCard.astro'
 import { DIRECTORY_VOTING_PAGES } from '~/const/directoryVoting'
@@ -12,12 +11,10 @@ import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
 
-const [managedRecords, updates, partnerships] = await Promise.all([
+const [managedRecords, updates] = await Promise.all([
   getPublishedDirectoryRecords().catch(() => null),
   readPublicDirectory<PublicUpdate>('directory_public_updates').catch(() => []),
-  readPublicDirectory<PublicPartnership>('directory_public_partnerships').catch(() => []),
 ])
-const partnershipByListing = new Map(partnerships.map((post) => [post.listing_id, post]))
 const records = managedRecords ?? (await fetchReportRecords('6857167d82358a0f5e038c3f')).records
 const entries = getDirectoryEntriesFromRecords(records)
 const recordsById = new Map(records.map((record) => [String(record.id), record as Record<string, unknown>]))
@@ -93,11 +90,6 @@ const seo: SEOProps = {
             Edit listing
           </a>
         </div>
-        <p class="mt-4 text-sm text-gray-400">
-          <a href="/nomad_directory/updates/" class="text-gray-300 underline hover:text-white">Business updates</a>
-          <span class="mx-2 text-gray-600">·</span>
-          <a href="/nomad_directory/partnerships/" class="text-gray-300 underline hover:text-white">Partnership board</a>
-        </p>
       </div>
     </section>
 
@@ -246,7 +238,7 @@ const seo: SEOProps = {
             </div>
 
             <!-- Cards -->
-            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} partnershipPost={partnershipByListing.get(entry.id) || null} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
+            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
 
             <!-- Empty state -->
             <div id="empty-state" class="hidden text-center py-20">

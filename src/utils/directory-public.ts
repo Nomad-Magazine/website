@@ -7,7 +7,6 @@ export async function readPublicDirectory<T>(
   name:
     | 'directory_public_listings'
     | 'directory_public_updates'
-    | 'directory_public_partnerships'
     | 'directory_vote_counts'
     | 'directory_public_awards'
     | 'directory_award_leaderboard'
