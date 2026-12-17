@@ -373,6 +373,27 @@ async function shot(page, name, width, height) {
   return out
 }
 
+async function clipShot(page, selector, name, width, height) {
+  await page.setViewportSize({ width, height })
+  await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' }).catch(() => {})
+  const loc = page.locator(selector).first()
+  await loc.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(150)
+  const box = await loc.boundingBox()
+  if (!box) throw new Error(`Missing clip target: ${selector}`)
+  const out = path.join(outDir, `${phase}-${name}-${width}.png`)
+  await page.screenshot({
+    path: out,
+    clip: {
+      x: Math.max(0, box.x - 8),
+      y: Math.max(0, box.y - 8),
+      width: Math.min(width - 8, box.width + 16),
+      height: Math.min(height - 40, box.height + 16),
+    },
+  })
+  return out
+}
+
 let dev
 let mock
 let savedPartnerships
@@ -447,27 +468,31 @@ try {
       await page.goto(`${base}/console/partnerships/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
       await page.waitForSelector('[data-partnership-feed]', { timeout: 30000 })
       await page.waitForSelector('text=Looking for a coworking swap', { timeout: 30000 })
-      files.push(await shot(page, 'console-feed', 1280, 1400))
-      files.push(await shot(page, 'console-feed', 390, 1600))
-
-      await page.locator('[data-partnership-form]').scrollIntoViewIfNeeded()
-      files.push(await shot(page, 'console-composer-barter', 1280, 1400))
-      files.push(await shot(page, 'console-composer-barter', 390, 1600))
-      await page.locator('input[name="type"][value="affiliate"]').check()
-      await page.waitForTimeout(200)
-      files.push(await shot(page, 'console-composer-affiliate', 1280, 1400))
-      files.push(await shot(page, 'console-composer-affiliate', 390, 1600))
-
-      await page.locator('[data-intro-open]').first().click()
-      await page.waitForSelector('[data-intro-form]:not(.hidden)')
-      await page.locator('[data-intro-form]:not(.hidden)').scrollIntoViewIfNeeded()
-      files.push(await shot(page, 'console-intro-form', 1280, 1400))
-      files.push(await shot(page, 'console-intro-form', 390, 1600))
-
-      await page.locator('[data-partnership-posts]').scrollIntoViewIfNeeded()
-      await page.waitForSelector('text=Renew')
-      files.push(await shot(page, 'console-own-posts', 1280, 1400))
-      files.push(await shot(page, 'console-own-posts', 390, 1600))
+      for (const [width, height] of [
+        [1280, 1400],
+        [390, 1800],
+      ]) {
+        files.push(await clipShot(page, '[data-partnership-feed]', 'console-feed', width, height))
+        files.push(await clipShot(page, '[data-partnership-form]', 'console-composer-barter', width, height))
+        await page.locator('input[name="type"][value="affiliate"]').check()
+        await page.waitForTimeout(150)
+        files.push(await clipShot(page, '[data-partnership-form]', 'console-composer-affiliate', width, height))
+        await page.locator('input[name="type"][value="barter"]').check()
+        await page.locator('[data-intro-open]').first().click()
+        await page.waitForSelector('[data-intro-form]:not(.hidden)')
+        files.push(
+          await clipShot(
+            page,
+            '[data-partnership-card]:has([data-intro-form]:not(.hidden))',
+            'console-intro-form',
+            width,
+            height,
+          ),
+        )
+        await page.locator('[data-intro-form]:not(.hidden)').evaluate((el) => el.classList.add('hidden'))
+        await page.waitForSelector('text=Renew')
+        files.push(await clipShot(page, '[data-partnership-posts]', 'console-own-posts', width, height))
+      }
       await context.close()
     }
 
