@@ -9,6 +9,7 @@ import {
 import {
   filterMemberPartnerships,
   isDirectoryMember,
+  isPartnershipNewForVisit,
   partnershipCanRenew,
   type MemberPartnership,
   type PartnershipPayload,
@@ -105,11 +106,26 @@ export async function partnershipPostPage(client: SupabaseClient, request: Reque
     listingId = selected?.listing_id || listingId || listings[0]?.id || ''
 
     if (isMember) {
+      let lastSeenAt: string | null = null
+      const { data: readRow, error: readError } = await client
+        .from('directory_partnership_reads')
+        .select('last_seen_at')
+        .eq('user_id', user.id)
+        .maybeSingle()
+      if (readError) {
+        console.error('[partnership] reads load failed', { message: readError.message })
+      } else {
+        lastSeenAt = readRow?.last_seen_at ? String(readRow.last_seen_at) : null
+      }
+
       const { data: feedRows, error: feedError } = await client.rpc('directory_member_partnerships')
       if (feedError) {
         console.error('[partnership] feed load failed', { message: feedError.message })
       } else {
-        allFeed = normalizeFeedRows((feedRows as unknown[]) || [])
+        allFeed = normalizeFeedRows((feedRows as unknown[]) || []).map((row) => ({
+          ...row,
+          is_new: isPartnershipNewForVisit(row, lastSeenAt),
+        }))
         feed = filterMemberPartnerships(allFeed, {
           type: feedType,
           category: feedCategory,
@@ -128,6 +144,14 @@ export async function partnershipPostPage(client: SupabaseClient, request: Reque
           console.error('[partnership] intros load failed', { message: introError.message })
         } else {
           intros = (introRows as PartnershipIntroRow[]) || []
+        }
+      }
+
+      // Mark seen after capturing which items were new for this visit.
+      if (request.method !== 'POST') {
+        const { error: markError } = await client.rpc('directory_partnership_mark_seen')
+        if (markError) {
+          console.error('[partnership] mark seen failed', { message: markError.message })
         }
       }
     }

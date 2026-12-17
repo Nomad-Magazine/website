@@ -3,10 +3,12 @@ import {
   bindRequesterEmail,
   cleanPartnershipPayload,
   filterMemberPartnerships,
+  formatPartnershipUnreadBadge,
   introRateLimited,
   INTRO_EMAIL_PER_POST_CAP,
   INTRO_IP_DAILY_CAP,
   isDirectoryMember,
+  isPartnershipNewForVisit,
   partnershipCanRenew,
   partnershipIsExpired,
   partnershipIsLive,
@@ -128,6 +130,30 @@ describe('console member model and feed filtering', () => {
     expect(isDirectoryMember({ isAdmin: true, listings: [] })).toBe(true)
     expect(isDirectoryMember({ isAdmin: false, listings: [{ published: null }] })).toBe(false)
     expect(isDirectoryMember({ isAdmin: false, listings: [{ published: { title: 'Live' } }] })).toBe(true)
+  })
+
+  test('unread badge formatting', () => {
+    expect(formatPartnershipUnreadBadge(0)).toBeNull()
+    expect(formatPartnershipUnreadBadge(3)).toBe('3')
+    expect(formatPartnershipUnreadBadge(9)).toBe('9')
+    expect(formatPartnershipUnreadBadge(12)).toBe('9+')
+  })
+
+  test('new-for-visit uses last_seen cursor and skips own posts', () => {
+    expect(isPartnershipNewForVisit({ published_at: '2026-12-10T10:00:00Z', is_own: true }, null)).toBe(false)
+    expect(isPartnershipNewForVisit({ published_at: '2026-12-10T10:00:00Z', is_own: false }, null)).toBe(true)
+    expect(
+      isPartnershipNewForVisit(
+        { published_at: '2026-12-10T10:00:00Z', is_own: false },
+        '2026-12-09T10:00:00Z',
+      ),
+    ).toBe(true)
+    expect(
+      isPartnershipNewForVisit(
+        { published_at: '2026-12-10T10:00:00Z', is_own: false },
+        '2026-12-11T10:00:00Z',
+      ),
+    ).toBe(false)
   })
 
   test('drops expired posts and filters by type/category', () => {

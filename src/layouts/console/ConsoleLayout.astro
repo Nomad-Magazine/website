@@ -57,9 +57,25 @@ if (isAdmin) {
     })
   }
 }
+let partnershipUnreadCount = 0
+if (user) {
+  try {
+    const { data, error } = await supabase.rpc('directory_partnership_unread_count')
+    if (error) {
+      console.error('[partnership-unread] count failed', { message: error.message })
+    } else {
+      partnershipUnreadCount = Math.max(0, Number(data) || 0)
+    }
+  } catch (err) {
+    console.error('[partnership-unread] count error', {
+      message: err instanceof Error ? err.message : 'unknown',
+    })
+  }
+}
 const unreadCount = notifications.filter((n) => !n.read_at).length
 const unreadLabel = unreadCount > 9 ? '9+' : String(unreadCount)
 const reviewQueueLabel = reviewQueueCount > 9 ? '9+' : String(reviewQueueCount)
+const partnershipUnreadLabel = partnershipUnreadCount > 9 ? '9+' : String(partnershipUnreadCount)
 const nowMs = Date.now()
 const panelItems = notifications.map((n) => ({
   id: n.id,
@@ -104,11 +120,32 @@ const nav = isAdmin
         <a href="/console/" class="console-brand"><img loading="lazy" decoding="async" src="/logo.svg" alt="Nomad Magazine" width="110" height="30" /><span>Directory owner workspace</span></a>
         <nav aria-label="Console navigation">
           {
-            nav.map((item) => (
-              <a href={item.href} aria-current={currentPage === item.id ? 'page' : undefined}>
-                {item.label}
-              </a>
-            ))
+            nav.map((item) =>
+              item.id === 'partnerships' ? (
+                <a
+                  href={item.href}
+                  class="console-nav-with-count"
+                  aria-current={currentPage === item.id ? 'page' : undefined}
+                  aria-label={
+                    partnershipUnreadCount > 0
+                      ? `Partnerships, ${partnershipUnreadCount} new partnership invites`
+                      : 'Partnerships'
+                  }
+                  data-partnership-nav
+                >
+                  <span>Partnerships</span>
+                  {partnershipUnreadCount > 0 && (
+                    <span class="console-nav-count" aria-hidden="true" data-partnership-unread>
+                      {partnershipUnreadLabel}
+                    </span>
+                  )}
+                </a>
+              ) : (
+                <a href={item.href} aria-current={currentPage === item.id ? 'page' : undefined}>
+                  {item.label}
+                </a>
+              ),
+            )
           }{
             isAdmin && (
               <><a

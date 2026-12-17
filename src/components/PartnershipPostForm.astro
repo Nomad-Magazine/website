@@ -217,7 +217,10 @@ function feedHref(nextType: string, nextCategory: string) {
                 <div style="min-width:0;flex:1">
                   <div class="row">
                     <h3 style="margin:0">{post.listing_title || 'Directory listing'}</h3>
-                    <span class="tag">{typeLabel}</span>
+                    <div class="actions" style="gap:0.35rem;margin:0">
+                      {post.is_new && <span class="tag tag-live" data-partnership-new>New</span>}
+                      <span class="tag">{typeLabel}</span>
+                    </div>
                   </div>
                   <p class="muted" style="margin:0.25rem 0 0">
                     {post.category || 'Uncategorised'}

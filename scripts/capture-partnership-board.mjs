@@ -287,6 +287,11 @@ function createMock() {
         res.end(JSON.stringify(mockUserId === NON_MEMBER ? [] : filterRows(intros, url.searchParams)))
         return
       }
+      if (url.pathname === '/rest/v1/directory_partnership_reads') {
+        // No prior cursor → all others' invites count as new / unread.
+        res.end('[]')
+        return
+      }
       if (url.pathname === '/rest/v1/directory_owner_notifications') {
         res.end('[]')
         return
@@ -310,6 +315,16 @@ function createMock() {
       }
       if (url.pathname === '/rest/v1/rpc/directory_member_partnerships') {
         res.end(JSON.stringify(mockUserId === OWNER || mockIsAdmin ? memberFeed : []))
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_partnership_unread_count') {
+        // One unread other-member invite in the seeded feed.
+        const unread = mockUserId === OWNER || mockIsAdmin ? 1 : 0
+        res.end(String(unread))
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_partnership_mark_seen') {
+        res.end('null')
         return
       }
       if (url.pathname === '/rest/v1/rpc/directory_public_updates') {
@@ -458,7 +473,25 @@ try {
     files.push(await shot(page, 'console-placeholder', 390, 1100))
     await context.close()
   } else {
-    // Member feed
+    // Unread badge on console nav (/console/)
+    mockIsAdmin = false
+    mockUserId = OWNER
+    {
+      const context = await browser.newContext()
+      const page = await context.newPage()
+      await login(context)
+      await page.goto(`${base}/console/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      await page.waitForSelector('[data-partnership-unread]', { timeout: 30000 })
+      for (const [width, height] of [
+        [1280, 900],
+        [390, 1100],
+      ]) {
+        files.push(await shot(page, 'console-nav-badge', width, height))
+      }
+      await context.close()
+    }
+
+    // Member feed (includes New tags when last_seen is empty)
     mockIsAdmin = false
     mockUserId = OWNER
     {
@@ -467,6 +500,7 @@ try {
       await login(context)
       await page.goto(`${base}/console/partnerships/`, { waitUntil: 'domcontentloaded', timeout: 60000 })
       await page.waitForSelector('[data-partnership-feed]', { timeout: 30000 })
+      await page.waitForSelector('[data-partnership-new]', { timeout: 30000 })
       await page.waitForSelector('text=Looking for a coworking swap', { timeout: 30000 })
       for (const [width, height] of [
         [1280, 1400],

@@ -27,6 +27,7 @@ export type MemberPartnership = {
   published_at: string
   expires_at: string
   is_own?: boolean
+  is_new?: boolean
 }
 
 /** @deprecated Use MemberPartnership — kept as alias for older call sites. */
@@ -123,6 +124,25 @@ export function isDirectoryMember(options: {
 }): boolean {
   if (options.isAdmin) return true
   return options.listings.some((listing) => listing.published != null)
+}
+
+/** Nav badge label: hide at 0, cap display at 9+. */
+export function formatPartnershipUnreadBadge(count: number): string | null {
+  const n = Math.max(0, Math.floor(Number(count) || 0))
+  if (n <= 0) return null
+  if (n > 9) return '9+'
+  return String(n)
+}
+
+/** Mark feed items newer than the member's last_seen cursor (excluding own posts). */
+export function isPartnershipNewForVisit(
+  row: Pick<MemberPartnership, 'published_at' | 'is_own'>,
+  lastSeenAt: string | null | undefined,
+): boolean {
+  if (row.is_own) return false
+  if (!row.published_at) return false
+  if (!lastSeenAt) return true
+  return new Date(row.published_at).getTime() > new Date(lastSeenAt).getTime()
 }
 
 export function daysAgoLabel(publishedAt: string, now = Date.now()): string {

@@ -375,4 +375,76 @@ grant select, insert on public.directory_partnership_intros to service_role;
 comment on table public.directory_partnership_intros is
   'Private intro requests for member partnership invites. Insert via service role only; owners/admins may select.';
 
+-- Per-member "last seen" cursor for unread partnership feed badges.
+create table if not exists public.directory_partnership_reads (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  last_seen_at timestamptz not null default now()
+);
+
+alter table public.directory_partnership_reads enable row level security;
+revoke all on public.directory_partnership_reads from anon, authenticated;
+grant select on public.directory_partnership_reads to authenticated;
+grant select, insert, update on public.directory_partnership_reads to service_role;
+
+drop policy if exists "Members read own partnership cursor" on public.directory_partnership_reads;
+create policy "Members read own partnership cursor"
+  on public.directory_partnership_reads
+  for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+comment on table public.directory_partnership_reads is
+  'Per-member last-seen timestamp for the console partnership feed unread badge.';
+
+create or replace function public.directory_partnership_unread_count()
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when not public.directory_is_member() then 0
+    else (
+      select count(*)::integer
+      from public.directory_owner_posts p
+      join public.directory_managed_listings l on l.id = p.listing_id
+      left join public.directory_partnership_reads r
+        on r.user_id = auth.uid()
+      where p.kind = 'partnership'
+        and p.status = 'approved'
+        and p.published is not null
+        and p.published_at is not null
+        and p.published_at > now() - interval '90 days'
+        and l.published is not null
+        and not l.owner_hidden
+        and p.owner_id <> auth.uid()
+        and (r.last_seen_at is null or p.published_at > r.last_seen_at)
+    )
+  end;
+$$;
+
+revoke all on function public.directory_partnership_unread_count() from public, anon;
+grant execute on function public.directory_partnership_unread_count() to authenticated;
+
+create or replace function public.directory_partnership_mark_seen()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or not public.directory_is_member() then
+    return;
+  end if;
+  insert into public.directory_partnership_reads(user_id, last_seen_at)
+  values (auth.uid(), now())
+  on conflict (user_id) do update
+    set last_seen_at = excluded.last_seen_at;
+end;
+$$;
+
+revoke all on function public.directory_partnership_mark_seen() from public, anon;
+grant execute on function public.directory_partnership_mark_seen() to authenticated;
+
 commit;
