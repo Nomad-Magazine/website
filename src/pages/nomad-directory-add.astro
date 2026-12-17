@@ -94,8 +94,8 @@ const linkButton =
         <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8">
           <section data-step="business" class="space-y-5">
             <div>
-              <h2 class="text-2xl font-bold text-gray-900">Your business</h2>
-              <p class="text-gray-600 text-sm mt-1">The basics nomads need to find you.</p>
+              <h2 class="text-2xl font-bold text-gray-900">What's your company called?</h2>
+              <p class="text-gray-600 text-sm mt-1">And where can nomads find you online?</p>
             </div>
             <div>
               <label for="title" class={labelClass}>Business name</label>
@@ -119,8 +119,8 @@ const linkButton =
 
           <section data-step="about" class="space-y-5" hidden>
             <div>
-              <h2 class="text-2xl font-bold text-gray-900">Tell nomads about it</h2>
-              <p class="text-gray-600 text-sm mt-1">What you offer and why remote workers will love it.</p>
+              <h2 class="text-2xl font-bold text-gray-900">How would you describe it to a nomad?</h2>
+              <p class="text-gray-600 text-sm mt-1">Where you're based, and any special offer for our readers.</p>
             </div>
             <div>
               <label for="description" class={labelClass}>Short description</label>
@@ -135,7 +135,7 @@ const linkButton =
               <p id="location-error" class:list={[errorClass, 'hidden']}></p>
             </div>
             <details id="offer-details" class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
-              <summary class="cursor-pointer text-sm font-semibold text-gray-900">Add a special offer for Nomad Magazine readers (optional)</summary>
+              <summary class="cursor-pointer text-sm font-semibold text-gray-900">Any special offer for our readers? (optional)</summary>
               <div class="mt-3">
                 <label for="special_offer" class={labelClass}>Member offer</label>
                 <textarea id="special_offer" name="special_offer" rows="3" maxlength="4000" placeholder="e.g. 10% off the first month with code NOMAD10" class={fieldClass} aria-describedby="special_offer-error"></textarea>
@@ -146,8 +146,8 @@ const linkButton =
 
           <section data-step="logo" class="space-y-5" hidden>
             <div>
-              <h2 class="text-2xl font-bold text-gray-900">Add your logo</h2>
-              <p class="text-gray-600 text-sm mt-1">Upload a clear mark for your listing card, or paste a link to one.</p>
+              <h2 class="text-2xl font-bold text-gray-900">What should we show as your logo?</h2>
+              <p class="text-gray-600 text-sm mt-1">Upload a clear mark, or paste a link to one.</p>
             </div>
             <div class="flex items-start gap-5">
               <div class="shrink-0">
@@ -258,8 +258,8 @@ const linkButton =
 
           <section data-step="verify" class="space-y-5" hidden>
             <div>
-              <h2 class="text-2xl font-bold text-gray-900">Verify your email</h2>
-              <p id="verify-intro" class="text-gray-600 text-sm mt-1">Last step. We'll email you a link and a 6-digit code. Confirm it's you and send your listing for review.</p>
+              <h2 class="text-2xl font-bold text-gray-900">What's your contact email?</h2>
+              <p id="verify-intro" class="text-gray-600 text-sm mt-1">Last step — we'll send a code so we know it's you.</p>
               <p id="verify-paid-hint" class="hidden mt-2 text-sm font-semibold text-gray-900">Confirm your email, then pay securely with Stripe.</p>
             </div>
             <div id="verify-email-field">
@@ -282,7 +282,7 @@ const linkButton =
             </div>
             <div class="rounded-lg border border-gray-200 bg-white p-4">
               <label class="flex items-start gap-3 cursor-pointer group">
-                <input id="newsletter_opt_in" name="newsletter_opt_in" type="checkbox" class="mt-1 w-4 h-4 accent-yellow-400 rounded border-gray-300 focus-visible:ring-2 focus-visible:ring-yellow-400/50" />
+                <input id="newsletter_opt_in" name="newsletter_opt_in" type="checkbox" checked class="mt-1 w-4 h-4 accent-yellow-400 rounded border-gray-300 focus-visible:ring-2 focus-visible:ring-yellow-400/50" />
                 <div class="flex-1">
                   <span class="font-semibold text-gray-900 group-hover:text-gray-700">Yes, I'd like to sign up for the newsletter.</span>
                   <p class="text-sm text-gray-600 mt-1">We also include new Nomad Directory listings in the newsletter, and your company may appear there as well.</p>
@@ -390,6 +390,7 @@ const linkButton =
     ADD_LISTING_BOOST_PLANS,
     ADD_LISTING_STEPS,
     emptyAddListing,
+    mergeAddListingDraft,
     normalizeEmailOtp,
     validateAddListing,
     type AddListingErrors,
@@ -432,7 +433,7 @@ const linkButton =
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as Partial<Saved> | null
       if (saved && typeof saved === 'object') {
         return {
-          values: { ...emptyAddListing, ...(saved.values || {}) },
+          values: mergeAddListingDraft(saved.values || {}),
           step: Math.min(Math.max(Number(saved.step) || 0, 0), ADD_LISTING_STEPS.length - 1),
           logo: typeof saved.logo === 'string' ? saved.logo : '',
           sentTo: typeof saved.sentTo === 'string' ? saved.sentTo : '',
@@ -441,7 +442,7 @@ const linkButton =
     } catch {
       /* Private mode or corrupted data: start fresh. */
     }
-    return { values: { ...emptyAddListing }, step: 0, logo: '', sentTo: '' }
+    return { values: mergeAddListingDraft(), step: 0, logo: '', sentTo: '' }
   }
   const state = load()
   let logoSaveFailed = false
@@ -687,12 +688,12 @@ const linkButton =
       byId('verify-signed-in-email').textContent = signedInEmail
       if (signedInEmail) {
         byId('verify-intro').textContent = isPaidBoost()
-          ? 'Last step. Enter your name, submit for review, then pay securely with Stripe.'
-          : 'Last step. Enter your name and send your listing for review.'
+          ? 'Last step — add your name, then pay securely with Stripe.'
+          : 'Last step — add your name and send your listing for review.'
       } else {
         byId('verify-intro').textContent = isPaidBoost()
-          ? "Last step. We'll email a 6-digit code (and a link). Confirm your email, then pay securely with Stripe."
-          : "Last step. We'll email a 6-digit code (and a link). Enter the code here to confirm it's you and send your listing for review."
+          ? "Last step — we'll send a code so we know it's you, then you can pay with Stripe."
+          : "Last step — we'll send a code so we know it's you."
       }
       updatePaidHints()
     }
@@ -1390,7 +1391,7 @@ const linkButton =
   })
   function startOverListing() {
     clearSaved()
-    Object.assign(state, { values: { ...emptyAddListing }, step: 0, logo: '', sentTo: '' })
+    Object.assign(state, { values: mergeAddListingDraft(), step: 0, logo: '', sentTo: '' })
     history.replaceState(null, '', '/nomad-directory-add/')
     fillForm()
     showView('wizard')

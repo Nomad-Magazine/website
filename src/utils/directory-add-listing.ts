@@ -38,7 +38,16 @@ export const emptyAddListing: AddListingValues = {
   email: '',
   contact_first_name: '',
   contact_last_name: '',
-  newsletter_opt_in: false,
+  // Public add form defaults to opted-in; users can still uncheck.
+  newsletter_opt_in: true,
+}
+
+/**
+ * Merge a localStorage draft onto empty defaults.
+ * Missing `newsletter_opt_in` stays true (default checked). An explicit `false` is kept.
+ */
+export function mergeAddListingDraft(saved?: Partial<AddListingValues> | null): AddListingValues {
+  return { ...emptyAddListing, ...(saved || {}) }
 }
 
 /** Options shown on the upsell step; paid prices match Stripe Boost (console /console/boost/). */
