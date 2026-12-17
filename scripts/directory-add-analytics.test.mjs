@@ -1,9 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import {
   resetDirectoryAddBoostSelectedDedupe,
+  resetDirectoryAddPublishFeeNoticeDedupe,
   trackDirectoryAddBoostSelected,
   trackDirectoryAddError,
   trackDirectoryAddEvent,
+  trackDirectoryAddPublishFeeCheckout,
+  trackDirectoryAddPublishFeeNotice,
+  trackDirectoryAddPublishFeePaid,
   trackDirectoryAddStepComplete,
   trackDirectoryAddStepView,
 } from '../src/utils/directory-add-analytics'
@@ -67,5 +71,26 @@ describe('directory add GA4 funnel helpers', () => {
   test('no-ops when gtag is missing', () => {
     globalThis.window = {}
     expect(() => trackDirectoryAddStepView('logo', 3)).not.toThrow()
+  })
+
+  test('publish fee events include category and dedupe the notice', () => {
+    resetDirectoryAddPublishFeeNoticeDedupe()
+    const events = []
+    globalThis.window = {
+      gtag: (command, name, params) => {
+        events.push({ command, name, params })
+      },
+    }
+    trackDirectoryAddPublishFeeNotice('eSim')
+    trackDirectoryAddPublishFeeNotice('eSim')
+    trackDirectoryAddPublishFeeCheckout('eSim')
+    trackDirectoryAddPublishFeePaid('TravelTech')
+    expect(events.map((e) => e.name)).toEqual([
+      'directory_add_publish_fee_notice',
+      'directory_add_publish_fee_checkout',
+      'directory_add_publish_fee_paid',
+    ])
+    expect(events[0].params).toEqual({ category: 'eSim' })
+    expect(events[2].params).toEqual({ category: 'TravelTech' })
   })
 })

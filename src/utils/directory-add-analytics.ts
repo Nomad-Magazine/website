@@ -13,6 +13,9 @@ export type DirectoryAddFunnelEvent =
   | 'directory_add_email_verified'
   | 'directory_add_submitted'
   | 'directory_add_checkout_redirect'
+  | 'directory_add_publish_fee_notice'
+  | 'directory_add_publish_fee_checkout'
+  | 'directory_add_publish_fee_paid'
   | 'directory_add_error'
 
 export type DirectoryAddErrorType = 'validation_step' | 'cross_browser_fallback'
@@ -60,4 +63,27 @@ export function trackDirectoryAddError(errorType: DirectoryAddErrorType, stepNam
     error_type: errorType,
     ...(stepName ? { step_name: stepName } : {}),
   })
+}
+
+let lastPublishFeeNoticeCategory: string | null = null
+
+/** Fire once per gated category while the fee notice is visible. */
+export function trackDirectoryAddPublishFeeNotice(category: string): void {
+  const label = String(category || '').trim()
+  if (!label || lastPublishFeeNoticeCategory === label) return
+  lastPublishFeeNoticeCategory = label
+  trackDirectoryAddEvent('directory_add_publish_fee_notice', { category: label })
+}
+
+/** Test helper — resets the fee-notice dedupe latch. */
+export function resetDirectoryAddPublishFeeNoticeDedupe(): void {
+  lastPublishFeeNoticeCategory = null
+}
+
+export function trackDirectoryAddPublishFeeCheckout(category: string): void {
+  trackDirectoryAddEvent('directory_add_publish_fee_checkout', { category: String(category || '').trim() })
+}
+
+export function trackDirectoryAddPublishFeePaid(category: string): void {
+  trackDirectoryAddEvent('directory_add_publish_fee_paid', { category: String(category || '').trim() })
 }

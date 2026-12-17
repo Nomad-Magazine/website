@@ -6,8 +6,10 @@ import {
   syncDirectorySponsorshipSubscription,
 } from '~/utils/directory-sponsorship-stripe-sync'
 import { syncDirectoryReviewCheckout } from '~/utils/directory-review-stripe-sync'
+import { syncDirectoryPublishFeeCheckout } from '~/utils/directory-publish-fee-stripe-sync'
 import { isDirectorySponsorshipMetadata } from '~/utils/directory-sponsorship'
 import { isDirectoryReviewMetadata } from '~/utils/directory-review-offer'
+import { isDirectoryPublishFeeMetadata } from '~/utils/directory-publish-fee'
 import { requireWorkerSecret } from '~/utils/directory-vote-secrets'
 import { activateNextPendingReviewFeatured } from '~/utils/directory-review-store'
 
@@ -93,6 +95,9 @@ export const POST: APIRoute = async ({ request }) => {
         } else if (isDirectoryReviewMetadata(session.metadata)) {
           requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
           await syncDirectoryReviewCheckout(stripe, session)
+        } else if (isDirectoryPublishFeeMetadata(session.metadata)) {
+          requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
+          await syncDirectoryPublishFeeCheckout(stripe, session)
         } else {
           await handleCheckoutSessionCompleted(session, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         }

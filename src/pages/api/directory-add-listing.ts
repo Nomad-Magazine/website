@@ -25,6 +25,8 @@ import {
 } from '~/utils/directory-smartsuite-sync'
 import { attachLegacyIdAsService } from '~/utils/directory-smartsuite-publish'
 import { subscribeToNewsletter } from '~/utils/bento'
+import { requiresPublishFee } from '~/utils/directory-publish-fee'
+import { setListingAwaitingPublishFee } from '~/utils/directory-publish-fee-store'
 
 export const prerender = false
 
@@ -111,6 +113,13 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const payload = addListingPayload(values, image)
       const contactFirstName = values.contact_first_name.trim()
       const contactLastName = values.contact_last_name.trim()
+      // Gated crowded categories: save as draft until the one-time publish fee is paid.
+      const needsPublishFee = requiresPublishFee({
+        category: values.category,
+        isNewListing: true,
+        hadPublished: false,
+      })
+      const submitForReview = !needsPublishFee
 
       // Prefer full RPC signature; fall back through older overloads still present in some environments.
       let listingId: string | null = null
@@ -119,7 +128,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const fullRpc = await supabase.rpc('directory_save_listing', {
         p_id: null,
         p_payload: payload,
-        p_submit: true,
+        p_submit: submitForReview,
         p_version: 0,
         p_contact_first_name: contactFirstName,
         p_contact_last_name: contactLastName,
@@ -131,7 +140,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         const midRpc = await supabase.rpc('directory_save_listing', {
           p_id: null,
           p_payload: payload,
-          p_submit: true,
+          p_submit: submitForReview,
           p_version: 0,
           p_contact_first_name: contactFirstName,
           p_contact_last_name: contactLastName,
@@ -141,7 +150,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
           const contactRpc = await supabase.rpc('directory_save_listing', {
             p_id: null,
             p_payload: payload,
-            p_submit: true,
+            p_submit: submitForReview,
             p_version: 0,
             p_contact_first_name: contactFirstName,
             p_contact_last_name: contactLastName,
@@ -150,7 +159,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
             const oldRpc = await supabase.rpc('directory_save_listing', {
               p_id: null,
               p_payload: payload,
-              p_submit: true,
+              p_submit: submitForReview,
               p_version: 0,
             })
             listingId = oldRpc.data
@@ -169,6 +178,15 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       }
 
       if (saveError) throw saveError
+
+      if (needsPublishFee && listingId) {
+        try {
+          await setListingAwaitingPublishFee(listingId, true)
+        } catch (flagError) {
+          console.error('[DIRECTORY] Failed to set awaiting_publish_fee', listingId, flagError)
+          return json({ error: 'Could not prepare publish fee checkout. Please try again.' }, 500)
+        }
+      }
 
       if (values.newsletter_opt_in && user.email) {
         try {
@@ -272,15 +290,23 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
           })
         }
       }
-      await notifyAdminListingSubmitted({
-        title: payload.title,
-        isNewListing: true,
-        origin: url.origin,
-        note: adminNote,
-        ownerId: user.id,
-        managedListingId: listingId ?? undefined,
+      // Unpaid gated drafts must not email/admin-queue until Stripe confirms payment.
+      if (!needsPublishFee) {
+        await notifyAdminListingSubmitted({
+          title: payload.title,
+          isNewListing: true,
+          origin: url.origin,
+          note: adminNote,
+          ownerId: user.id,
+          managedListingId: listingId ?? undefined,
+        })
+      }
+      return json({
+        ok: true,
+        id: listingId,
+        requires_publish_fee: needsPublishFee,
+        category: values.category,
       })
-      return json({ ok: true, id: listingId })
     } catch (err) {
       return json({ error: workspaceError(err) }, 400)
     }

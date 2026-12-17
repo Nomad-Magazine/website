@@ -35,6 +35,10 @@ if (Astro.request.method === 'POST' && !error) {
     const uploaded = await uploadListingLogo(client, user.id, form.get('logo'))
     values.image = uploaded || values.image
     const submitting = form.get('intent') === 'submit'
+    // Never charge edits. Unpaid gated drafts must pay from console home before pending review.
+    if (submitting && listing?.awaiting_publish_fee && !listing.published) {
+      return Astro.redirect(`/console/?publish_fee=canceled&listing_id=${listing.id}`, 303)
+    }
     const { data, error: saveError } = await client.rpc('directory_save_listing', {
       p_id: listing?.id || null,
       p_payload: values,
