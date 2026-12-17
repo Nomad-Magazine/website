@@ -1,0 +1,325 @@
+---
+export const prerender = false
+import Layout, { type SEOProps } from '~/layouts/Layout.astro'
+import { directoryImageUrl, readPublicDirectory } from '~/utils/directory-public'
+import {
+  daysAgoLabel,
+  filterPublicPartnerships,
+  partnershipOutboundRel,
+  partnershipRobotsDirective,
+  type PublicPartnership,
+} from '~/utils/directory-partnership'
+import { DIRECTORY_TURNSTILE_SITE_KEY } from '~/const/directoryVoting'
+import '~/styles/directory.css'
+
+let partnerships: PublicPartnership[] = []
+let unavailable = false
+try {
+  partnerships = await readPublicDirectory<PublicPartnership>('directory_public_partnerships')
+} catch {
+  unavailable = true
+  Astro.response.status = 503
+  Astro.response.headers.set('Retry-After', '60')
+}
+
+const typeFilter = (Astro.url.searchParams.get('type') || 'all').toLowerCase()
+const categoryFilter = (Astro.url.searchParams.get('category') || 'all').trim()
+const filtered = filterPublicPartnerships(partnerships, { type: typeFilter, category: categoryFilter })
+const categories = [...new Set(partnerships.map((p) => p.category).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b),
+)
+const robots = partnershipRobotsDirective(partnerships.length)
+const canonical = `${Astro.site}nomad_directory/partnerships/`
+const description =
+  'Browse barter deals and affiliate programmes from Nomad Directory businesses. Team-reviewed invites; request an intro by email without public contacts.'
+const seo: SEOProps = {
+  title: 'Nomad Directory Partnership Board and Barter Deals',
+  description,
+  canonical,
+  image: `${Astro.site}images/Nomad-directory.webp`,
+  keywords: 'nomad directory partnerships, barter partnership, affiliate programme, digital nomad businesses',
+  robots: robots,
+  ldJSON: {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Nomad Directory partnership board',
+    description,
+    url: canonical,
+    publisher: { '@type': 'Organization', name: 'Nomad Magazine', url: `${Astro.site}` },
+  },
+}
+
+function chipHref(nextType: string, nextCategory = categoryFilter) {
+  const params = new URLSearchParams()
+  if (nextType && nextType !== 'all') params.set('type', nextType)
+  if (nextCategory && nextCategory !== 'all') params.set('category', nextCategory)
+  const q = params.toString()
+  return q ? `/nomad_directory/partnerships/?${q}` : '/nomad_directory/partnerships/'
+}
+---
+
+<Layout seo={seo}>
+  <div class="directory-theme">
+    <section class="directory-wrap py-16">
+      <p class="directory-eyebrow">Directory partners</p>
+      <h1 class="my-6 text-4xl font-bold">Partnership board</h1>
+      <p class="directory-muted mb-6 max-w-3xl">
+        Barter deals and affiliate programmes from businesses in the Nomad Directory, reviewed by our team.
+      </p>
+      <div class="flex flex-wrap gap-4 mb-8">
+        <a class="directory-text-link" href="/nomad_directory/">Explore the directory ↗</a>
+        <a class="directory-text-link" href="/nomad_directory/updates/">Business updates ↗</a>
+        <a class="directory-text-link" href="/console/partnerships/">Post an invite ↗</a>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 mb-4" data-partnership-filters role="group" aria-label="Filter by invite type">
+        {
+          [
+            ['all', 'All'],
+            ['barter', 'Barter'],
+            ['affiliate', 'Affiliate'],
+          ].map(([value, label]) => (
+            <a
+              href={chipHref(value)}
+              class:list={[
+                'rounded-full border px-3 py-1 text-sm',
+                typeFilter === value ? 'border-yellow-400 bg-yellow-400/20 text-yellow-300' : 'border-white/20 text-gray-300',
+              ]}
+              aria-current={typeFilter === value ? 'page' : undefined}
+              data-filter-type={value}
+            >
+              {label}
+            </a>
+          ))
+        }
+      </div>
+      <form method="get" action="/nomad_directory/partnerships/" class="mb-8" aria-label="Filter by category">
+        {typeFilter !== 'all' && <input type="hidden" name="type" value={typeFilter} />}
+        <label for="category" class="directory-muted text-sm">Category</label>
+        <select id="category" name="category" class="ml-2 rounded border border-white/20 bg-transparent px-2 py-1" onchange="this.form.submit()">
+          <option value="all" selected={categoryFilter === 'all'}>All categories</option>
+          {categories.map((cat) => (
+            <option value={cat} selected={categoryFilter === cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
+      </form>
+
+      <div class="directory-grid mt-4">
+        {
+          filtered.map((post) => {
+            const inviteType = post.payload?.type === 'affiliate' ? 'affiliate' : 'barter'
+            const image = post.image ? directoryImageUrl(post.image) : ''
+            return (
+              <article class="directory-card" id={`post-${post.id}`} data-partnership-card data-type={inviteType} data-category={post.category}>
+                <div class="flex items-start gap-3">
+                  <div class="shrink-0 h-12 w-12 rounded-lg overflow-hidden bg-white/10 flex items-center justify-center">
+                    {image ? (
+                      <img src={image} alt={`${post.listing_title} logo`} width="48" height="48" loading="lazy" decoding="async" class="h-12 w-12 object-contain" />
+                    ) : (
+                      <span aria-hidden="true" class="text-lg font-bold text-yellow-400">
+                        {post.listing_title?.charAt(0) || '?'}
+                      </span>
+                    )}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <a href={`/nomad_directory/#listing-${post.listing_id}`} class="directory-text-link">
+                      {post.listing_title}
+                    </a>
+                    <span class="ml-2 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-2 py-0.5 text-xs text-yellow-300">
+                      {inviteType === 'affiliate' ? 'Affiliate' : 'Barter'}
+                    </span>
+                    {post.category && <span class="ml-1 text-xs text-gray-400">{post.category}</span>}
+                  </div>
+                </div>
+                <h2 class="text-xl font-bold my-4">{post.payload.headline}</h2>
+                <p class="directory-muted whitespace-pre-line break-words">{post.payload.offer}</p>
+                {inviteType === 'barter' && post.payload.looking_for && (
+                  <p class="directory-muted mt-3 whitespace-pre-line break-words">
+                    <span class="text-white font-medium">Looking for:</span> {post.payload.looking_for}
+                  </p>
+                )}
+                {inviteType === 'affiliate' && post.payload.commission && (
+                  <p class="directory-muted mt-3">
+                    <span class="text-white font-medium">Commission:</span> {post.payload.commission}
+                  </p>
+                )}
+                <time datetime={post.published_at} class="directory-muted mt-4 block">
+                  {daysAgoLabel(post.published_at)}
+                </time>
+                <div class="flex flex-wrap gap-3 mt-4">
+                  {post.payload.url && (
+                    <a
+                      href={post.payload.url}
+                      target="_blank"
+                      rel={partnershipOutboundRel(inviteType)}
+                      aria-label={`Open link for ${post.payload.headline} (opens in new tab)`}
+                      class="directory-text-link"
+                    >
+                      Visit link ↗
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    class="directory-button"
+                    data-intro-open
+                    data-post-id={post.id}
+                    data-invite-type={inviteType}
+                    aria-haspopup="dialog"
+                    aria-expanded="false"
+                  >
+                    Request intro
+                  </button>
+                </div>
+                <form
+                  class="mt-4 hidden border-t border-white/10 pt-4"
+                  data-intro-form
+                  data-post-id={post.id}
+                  aria-label={`Request intro for ${post.payload.headline}`}
+                >
+                  <input type="hidden" name="post_id" value={post.id} />
+                  <input type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true" />
+                  <div class="field mb-3">
+                    <label for={`name-${post.id}`} class="block text-sm mb-1">
+                      Your name
+                    </label>
+                    <input id={`name-${post.id}`} name="name" required minlength="2" maxlength="120" class="w-full rounded border border-white/20 bg-transparent px-3 py-2" />
+                  </div>
+                  <div class="field mb-3">
+                    <label for={`email-${post.id}`} class="block text-sm mb-1">
+                      Email
+                    </label>
+                    <input id={`email-${post.id}`} name="email" type="email" required maxlength="254" class="w-full rounded border border-white/20 bg-transparent px-3 py-2" />
+                  </div>
+                  <div class="field mb-3">
+                    <label for={`company-${post.id}`} class="block text-sm mb-1">
+                      Company or website
+                    </label>
+                    <input id={`company-${post.id}`} name="company" maxlength="200" class="w-full rounded border border-white/20 bg-transparent px-3 py-2" />
+                  </div>
+                  <div class="field mb-3">
+                    <label for={`message-${post.id}`} class="block text-sm mb-1">
+                      Message
+                    </label>
+                    <textarea id={`message-${post.id}`} name="message" required minlength="20" maxlength="1000" rows="4" class="w-full rounded border border-white/20 bg-transparent px-3 py-2"></textarea>
+                  </div>
+                  <div class="cf-turnstile mb-3" data-sitekey={DIRECTORY_TURNSTILE_SITE_KEY} data-theme="dark" data-size="normal"></div>
+                  <p class="directory-muted text-sm mb-3" data-intro-status role="status"></p>
+                  <button type="submit" class="directory-button">Send intro request</button>
+                </form>
+              </article>
+            )
+          })
+        }
+      </div>
+
+      {
+        !filtered.length && (
+          <div class="mt-10 panel" data-empty-state>
+            <p class="directory-muted">
+              {unavailable
+                ? 'Partnerships are temporarily unavailable. Please try again shortly.'
+                : partnerships.length
+                  ? 'No invites match these filters.'
+                  : 'No partnership invites are live yet.'}
+            </p>
+            {!unavailable && (
+              <a href="/console/partnerships/" class="directory-button mt-4 inline-flex">
+                Post an invite
+              </a>
+            )}
+          </div>
+        )
+      }
+    </section>
+  </div>
+</Layout>
+
+<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script is:inline>
+  function track(name, params) {
+    try {
+      if (typeof window.gtag === 'function') window.gtag('event', name, params || {})
+    } catch {
+      /* ignore */
+    }
+  }
+
+  document.querySelectorAll('[data-filter-type]').forEach((link) => {
+    link.addEventListener('click', () => {
+      track('partnership_feed_filter', {
+        type: link.getAttribute('data-filter-type') || 'all',
+        category: new URLSearchParams(location.search).get('category') || 'all',
+      })
+    })
+  })
+
+  document.getElementById('category')?.addEventListener('change', (event) => {
+    const select = event.target
+    if (!(select instanceof HTMLSelectElement)) return
+    track('partnership_feed_filter', {
+      type: new URLSearchParams(location.search).get('type') || 'all',
+      category: select.value || 'all',
+    })
+  })
+
+  document.querySelectorAll('[data-intro-open]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const postId = button.getAttribute('data-post-id')
+      const inviteType = button.getAttribute('data-invite-type') || 'barter'
+      const form = document.querySelector(`[data-intro-form][data-post-id="${postId}"]`)
+      if (!(form instanceof HTMLElement) || !(button instanceof HTMLButtonElement)) return
+      const open = form.classList.toggle('hidden') === false
+      button.setAttribute('aria-expanded', open ? 'true' : 'false')
+      if (open) track('partnership_intro_open', { type: inviteType })
+    })
+  })
+
+  document.querySelectorAll('[data-intro-form]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault()
+      const status = form.querySelector('[data-intro-status]')
+      const submit = form.querySelector('button[type="submit"]')
+      const card = form.closest('[data-partnership-card]')
+      const inviteType = card?.getAttribute('data-type') || 'barter'
+      const turnstileEl = form.querySelector('[name="cf-turnstile-response"]')
+      const token = turnstileEl && 'value' in turnstileEl ? String(turnstileEl.value || '') : ''
+      const valueOf = (field) => {
+        const el = form.querySelector('[name="' + field + '"]')
+        return el && 'value' in el ? String(el.value || '') : ''
+      }
+      const payload = {
+        post_id: valueOf('post_id'),
+        name: valueOf('name'),
+        email: valueOf('email'),
+        company: valueOf('company'),
+        message: valueOf('message'),
+        website: valueOf('website'),
+        turnstile_token: token,
+      }
+      if (status) status.textContent = 'Sending…'
+      if (submit instanceof HTMLButtonElement) submit.disabled = true
+      try {
+        const response = await fetch('/api/directory-partnership-intro/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        const data = (await response.json().catch(() => ({}))) || {}
+        if (!response.ok || !data.ok) {
+          if (status) status.textContent = data.error || 'Could not send. Please try again.'
+          return
+        }
+        track('partnership_intro_submit', { type: inviteType })
+        if (status) status.textContent = 'Sent. The business will reply by email if interested.'
+        form.reset()
+      } catch {
+        if (status) status.textContent = 'Could not send. Please try again.'
+      } finally {
+        if (submit instanceof HTMLButtonElement) submit.disabled = false
+      }
+    })
+  })
+</script>

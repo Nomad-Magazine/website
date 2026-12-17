@@ -1,18 +1,20 @@
 ---
 import type { PublicUpdate } from '~/utils/directory-public'
 import type { DirectoryEntry } from '~/utils/directory'
+import type { PublicPartnership } from '~/utils/directory-partnership'
 import DirectoryVote from './DirectoryVote.astro'
 import { directoryLogoBoxClass, directoryLogoImageClassFor, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 interface Props {
   entry: DirectoryEntry
   updates?: PublicUpdate[]
+  partnershipPost?: PublicPartnership | null
   votes?: number
   country?: string
   locationLabel?: string
   browseCard?: boolean
   openWebsiteOnCardClick?: boolean
 }
-const { entry, updates = [], votes, country = '', locationLabel = '', browseCard = false, openWebsiteOnCardClick = false } = Astro.props
+const { entry, updates = [], partnershipPost = null, votes, country = '', locationLabel = '', browseCard = false, openWebsiteOnCardClick = false } = Astro.props
 const description = entry.description?.trim() || (browseCard ? 'Description not available' : entry.description)
 const resolvedCountry = country || entry.country
 const searchBlob = `${entry.title} ${entry.description} ${entry.category} ${entry.offer} ${entry.location} ${resolvedCountry} ${locationLabel}`.toLowerCase()
@@ -52,6 +54,15 @@ const searchBlob = `${entry.title} ${entry.description} ${entry.category} ${entr
         <h3 class="text-base leading-tight font-bold text-white transition-colors group-hover:text-yellow-400">{entry.title}</h3>
         <div class="flex shrink-0 flex-wrap items-center gap-1.5">
           <span class="rounded-full border border-yellow-400/30 bg-yellow-400/20 px-2.5 py-0.5 text-xs font-medium text-yellow-400">{entry.category}</span>
+          {partnershipPost && (
+            <a
+              href={`/nomad_directory/partnerships/#post-${partnershipPost.id}`}
+              class="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300 hover:bg-emerald-400/25"
+              aria-label={`${entry.title} is open to partnerships`}
+            >
+              Open to partnerships
+            </a>
+          )}
           {browseCard && locationLabel && (
             <span class="rounded-full border border-blue-600/30 bg-blue-600/20 px-2.5 py-0.5 text-xs font-medium text-blue-400">{locationLabel}</span>
           )}
