@@ -1,0 +1,219 @@
+import { describe, expect, test } from 'bun:test'
+import {
+  assertListingConfirmAction,
+  adminFreshnessAt,
+  adminRowIsStaleBefore,
+  canConfirmListing,
+  formatConfirmedOn,
+  isCoworkingOrColivingCategory,
+  isListingConfirmId,
+  listingConfirmConsolePath,
+  listingConfirmSignInNext,
+  listingDraftDiffersFromPublished,
+  listingFreshnessAt,
+  listingIsStaleBefore,
+  listingMatchesConfirmParam,
+} from '../src/utils/directory-listing-confirm.ts'
+import { trackDirectoryListingConfirmed } from '../src/utils/directory-confirm-analytics.ts'
+import { directoryReturnTo } from '../src/utils/directory-votes.ts'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const OWNER = '00000000-0000-4000-8000-000000000001'
+const OTHER = '00000000-0000-4000-8000-000000000099'
+const LISTING_ID = '10000000-0000-4000-8000-000000000001'
+
+const publishedPayload = {
+  title: 'Harbor Coliving',
+  description: 'Bright rooms',
+  website: 'https://example.com/',
+  category: 'Coliving',
+  location: 'Lisbon',
+  special_offer: '',
+  image: '',
+}
+const liveListing = {
+  id: LISTING_ID,
+  owner_id: OWNER,
+  legacy_id: '655f34669bac86d0f943d777',
+  draft: { ...publishedPayload },
+  published: publishedPayload,
+  last_confirmed_at: null,
+  updated_at: '2025-01-01T00:00:00.000Z',
+  created_at: '2024-01-01T00:00:00.000Z',
+  version: 1,
+}
+
+describe('directory listing confirm ownership', () => {
+  test('rejects non-owners and unpublished listings', () => {
+    expect(canConfirmListing(liveListing, OTHER)).toEqual({
+      ok: false,
+      error: 'Listing unavailable.',
+      status: 403,
+    })
+    expect(canConfirmListing({ ...liveListing, published: null }, OWNER).status).toBe(400)
+    expect(assertListingConfirmAction(null, OWNER).status).toBe(403)
+  })
+
+  test('allows the owner of a live listing', () => {
+    expect(canConfirmListing(liveListing, OWNER)).toEqual({ ok: true, listing: liveListing })
+  })
+})
+
+describe('directory listing confirm deep link', () => {
+  test('matches managed id or legacy id', () => {
+    expect(listingMatchesConfirmParam(liveListing, LISTING_ID)).toBe(true)
+    expect(listingMatchesConfirmParam(liveListing, '655f34669bac86d0f943d777')).toBe(true)
+    expect(listingMatchesConfirmParam(liveListing, 'other')).toBe(false)
+    expect(listingMatchesConfirmParam(liveListing, '')).toBe(false)
+  })
+
+  test('console path and sign-in next preserve confirm query', () => {
+    expect(listingConfirmConsolePath(LISTING_ID)).toBe(`/console/?confirm=${LISTING_ID}`)
+    expect(listingConfirmConsolePath('655f34669bac86d0f943d777')).toBe(
+      '/console/?confirm=655f34669bac86d0f943d777',
+    )
+    expect(listingConfirmSignInNext(LISTING_ID)).toBe(`/console/?confirm=${LISTING_ID}`)
+    expect(directoryReturnTo(`/console/?confirm=${LISTING_ID}`)).toBe(`/console/?confirm=${LISTING_ID}`)
+    expect(directoryReturnTo('/console/?confirm=655f34669bac86d0f943d777')).toBe(
+      '/console/?confirm=655f34669bac86d0f943d777',
+    )
+  })
+
+  test('isListingConfirmId accepts uuids only for API body', () => {
+    expect(isListingConfirmId(LISTING_ID)).toBe(true)
+    expect(isListingConfirmId('655f34669bac86d0f943d777')).toBe(false)
+    expect(isListingConfirmId('')).toBe(false)
+  })
+})
+
+describe('directory listing confirm freshness', () => {
+  test('claimed legacy with draft === published and no confirm is not fresh (claim-time ignored)', () => {
+    expect(listingDraftDiffersFromPublished(liveListing.draft, liveListing.published)).toBe(false)
+    expect(listingFreshnessAt(liveListing)).toBeNull()
+    expect(listingIsStaleBefore(liveListing, '2025-06-01T00:00:00.000Z')).toBe(true)
+  })
+
+  test('version bumps alone (hide/review) do not make claimed legacy fresh', () => {
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
+        version: 5,
+        updated_at: '2026-02-01T00:00:00.000Z',
+      }),
+    ).toBeNull()
+  })
+
+  test('claimed legacy becomes fresh after draft edit or confirm', () => {
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
+        draft: { ...publishedPayload, title: 'Harbor Coliving edited' },
+        updated_at: '2026-02-01T00:00:00.000Z',
+      }),
+    ).toBe('2026-02-01T00:00:00.000Z')
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
+        last_confirmed_at: '2026-06-01T12:00:00.000Z',
+      }),
+    ).toBe('2026-06-01T12:00:00.000Z')
+  })
+
+  test('non-legacy managed uses updated/created when never confirmed', () => {
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
+        legacy_id: null,
+      }),
+    ).toBe('2025-01-01T00:00:00.000Z')
+  })
+
+  test('unclaimed legacy admin rows are always stale until confirmed', () => {
+    const row = {
+      row_key: 'legacy:abc',
+      source: 'legacy_unclaimed',
+      managed_id: null,
+      legacy_id: 'abc',
+      title: 'Old Café',
+      category: 'Café',
+      contact_email: 'owner@example.com',
+      claimed: false,
+      status: 'unclaimed',
+      version: 0,
+      last_confirmed_at: null,
+      updated_at: null,
+      created_at: null,
+      freshness_at: null,
+    }
+    expect(adminFreshnessAt(row)).toBeNull()
+    expect(adminRowIsStaleBefore(row, '2025-01-01T00:00:00.000Z')).toBe(true)
+  })
+
+  test('formatConfirmedOn returns Confirmed on {date}', () => {
+    expect(formatConfirmedOn('2026-03-15T10:00:00.000Z')).toBe('Confirmed on 15 Mar 2026')
+    expect(formatConfirmedOn(null)).toBeNull()
+    expect(formatConfirmedOn('not-a-date')).toBeNull()
+  })
+
+  test('coworking/coliving category helper', () => {
+    expect(isCoworkingOrColivingCategory('Coworking')).toBe(true)
+    expect(isCoworkingOrColivingCategory('Coliving')).toBe(true)
+    expect(isCoworkingOrColivingCategory('Café')).toBe(false)
+  })
+})
+
+describe('directory listing confirm analytics', () => {
+  test('fires gtag directory_listing_confirmed without throwing', () => {
+    const events = []
+    globalThis.window = {
+      gtag: (cmd, name, params) => events.push({ cmd, name, params }),
+    }
+    trackDirectoryListingConfirmed({ listing_id: LISTING_ID })
+    expect(events).toEqual([
+      { cmd: 'event', name: 'directory_listing_confirmed', params: { listing_id: LISTING_ID } },
+    ])
+    delete globalThis.window
+  })
+
+  test('no-ops when gtag is missing', () => {
+    globalThis.window = {}
+    expect(() => trackDirectoryListingConfirmed({ listing_id: LISTING_ID })).not.toThrow()
+    delete globalThis.window
+  })
+})
+
+describe('directory listing confirm migration', () => {
+  test('adds nullable last_confirmed_at without recreating directory_save_listing', () => {
+    const sql = readFileSync(
+      join(import.meta.dir, '../supabase/migrations/20261218000001_directory_listing_confirm.sql'),
+      'utf8',
+    )
+    expect(sql).toContain('add column if not exists last_confirmed_at timestamptz')
+    expect(sql).not.toMatch(/last_confirmed_at timestamptz not null/i)
+    expect(sql).not.toMatch(/last_confirmed_at timestamptz\s+default/i)
+    expect(sql).toMatch(/existing rows stay null/i)
+    expect(sql).not.toMatch(/drop function if exists public\.directory_save_listing/i)
+    expect(sql).not.toMatch(/create function public\.directory_save_listing/i)
+    expect(sql).toContain('directory_touch_last_confirmed_on_draft_edit')
+    expect(sql).toContain('create or replace function public.directory_confirm_listing')
+    expect(sql).toContain('and owner_id = auth.uid()')
+    expect(sql).toContain('and published is not null')
+    expect(sql).toContain(
+      'grant execute on function public.directory_confirm_listing(uuid) to authenticated, service_role',
+    )
+    expect(sql).toContain('directory_admin_listing_freshness')
+    expect(sql).toContain('directory_legacy_claims')
+    expect(sql).toContain('p_exclude_coworking_coliving')
+    expect(sql).toContain('l.draft is distinct from l.published')
+    expect(sql).not.toMatch(/l\.version\s*>\s*1/)
+    expect(sql).toMatch(/either order is safe/i)
+  })
+
+  test('middleware only preserves next for confirm deep links and badges', () => {
+    const middleware = readFileSync(join(import.meta.dir, '../src/middleware.ts'), 'utf8')
+    expect(middleware).toContain("url.searchParams.get('confirm')")
+    expect(middleware).toContain('/console/badges/')
+    expect(middleware).toContain("return redirect('/nomad-directory-edit/')")
+  })
+})

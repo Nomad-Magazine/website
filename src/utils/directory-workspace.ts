@@ -13,6 +13,7 @@ export type WorkspaceListing = {
   updated_at: string
   created_at?: string
   owner_hidden?: boolean | null
+  last_confirmed_at?: string | null
   contact_first_name?: string | null
   contact_last_name?: string | null
   newsletter_opt_in?: boolean | null

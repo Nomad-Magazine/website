@@ -45,6 +45,11 @@ import {
   contactDisplayName,
 } from '~/utils/directory-admin-contact'
 import { resolveDirectoryOwnerEmails } from '~/utils/directory-admin-contact-server'
+import {
+  adminFreshnessAt,
+  adminRowIsStaleBefore,
+  type AdminFreshnessRow,
+} from '~/utils/directory-listing-confirm'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
@@ -409,6 +414,40 @@ try {
   console.error('[DIRECTORY] Admin contact email lookup failed', emailError)
 }
 const refundQuery = Astro.url.searchParams.get('refund') || ''
+const staleBeforeRaw = Astro.url.searchParams.get('stale_before')?.trim() || ''
+const excludeCoworkingVals = Astro.url.searchParams.getAll('exclude_coworking')
+const excludeCoworking = excludeCoworkingVals.length
+  ? excludeCoworkingVals[excludeCoworkingVals.length - 1] !== '0'
+  : true
+const defaultStaleBefore = (() => {
+  const d = new Date()
+  d.setUTCDate(d.getUTCDate() - 90)
+  return d.toISOString().slice(0, 10)
+})()
+const staleBefore = /^\d{4}-\d{2}-\d{2}$/.test(staleBeforeRaw) ? staleBeforeRaw : defaultStaleBefore
+const staleBeforeIso = `${staleBefore}T00:00:00.000Z`
+let freshnessRows: AdminFreshnessRow[] = []
+let freshnessError = ''
+try {
+  const { data, error: freshnessRpcError } = await client.rpc('directory_admin_listing_freshness', {
+    p_exclude_coworking_coliving: excludeCoworking,
+  })
+  if (freshnessRpcError) throw freshnessRpcError
+  freshnessRows = (data as AdminFreshnessRow[] | null) ?? []
+} catch (freshnessErr) {
+  freshnessError = workspaceError(freshnessErr)
+  console.error('[DIRECTORY] Admin listing freshness failed', freshnessErr)
+}
+const staleFreshnessRows = freshnessRows.filter((row) => adminRowIsStaleBefore(row, staleBeforeIso))
+const formatFreshness = (value: string | null) =>
+  value
+    ? new Date(value).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : 'Never'
 
 const fieldOrder = [
   'title',
@@ -678,4 +717,105 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
     })
   }
   {queue.length === 0 && !error && <p class="panel">You’re all caught up.</p>}
+
+  <section class="panel actions" data-admin-listing-freshness>
+    <h2>Listing confirmation</h2>
+    <p class="muted">
+      Live managed listings plus unclaimed published legacy claims (for the 90-day email review). Claim-time
+      timestamps do not count as freshness — only a confirm or a real owner edit after claim. Coworking and
+      Coliving are excluded by default to match the email audience. Removal is manual.
+    </p>
+    {
+      freshnessError && (
+        <p class="notice error" role="alert">
+          {freshnessError}
+        </p>
+      )
+    }
+    <form method="GET" action="/console/admin/directory/" aria-label="Filter listings by last confirmation">
+      <div class="field">
+        <label for="stale_before">Not confirmed or updated since</label>
+        <input id="stale_before" name="stale_before" type="date" value={staleBefore} />
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <input type="hidden" name="exclude_coworking" value="0" />
+        <label>
+          <input type="checkbox" name="exclude_coworking" value="1" checked={excludeCoworking} />
+          {' '}Exclude Coworking and Coliving
+        </label>
+      </div>
+      <button type="submit" class="button secondary" style="margin-top: 0.75rem;">Apply filter</button>
+    </form>
+    <p class="muted" data-stale-count style="margin-top: 0.75rem;">
+      <strong>{staleFreshnessRows.length}</strong> of {freshnessRows.length} listings not confirmed or updated
+      since {formatFreshness(staleBeforeIso)}
+      {excludeCoworking ? ' (Coworking/Coliving excluded)' : ''}.
+    </p>
+  </section>
+
+  {
+    staleFreshnessRows.map((row) => {
+      const fresh = adminFreshnessAt(row)
+      const publicId = row.legacy_id || row.managed_id
+      return (
+        <section
+          class="panel"
+          data-admin-stale-listing={row.row_key}
+          data-freshness-source={row.source}
+          data-claimed={row.claimed ? '1' : '0'}
+        >
+          <div class="row">
+            <div>
+              <h3>{row.title}</h3>
+              <p class="muted" style="margin-top: 0.35rem;">
+                {row.category || 'Uncategorised'}
+                {row.legacy_id && (
+                  <>
+                    {' · '}Legacy id: <strong data-admin-legacy-id>{row.legacy_id}</strong>
+                  </>
+                )}
+              </p>
+              <p class="muted" style="margin-top: 0.35rem;">
+                {row.claimed ? 'Claimed' : 'Unclaimed'}
+                {row.contact_email && (
+                  <>
+                    {' · '}Owner email:{' '}
+                    <strong data-admin-contact-email>
+                      <a href={`mailto:${row.contact_email}`}>{row.contact_email}</a>
+                    </strong>
+                  </>
+                )}
+              </p>
+              <p class="muted" style="margin-top: 0.35rem;">
+                Last confirmed:{' '}
+                <strong data-admin-last-confirmed>{formatFreshness(row.last_confirmed_at)}</strong>
+                {' · '}
+                Last updated:{' '}
+                <strong data-admin-last-updated>{formatFreshness(row.updated_at)}</strong>
+                {' · '}
+                Freshness:{' '}
+                <strong data-admin-freshness>{formatFreshness(fresh)}</strong>
+              </p>
+            </div>
+            <span class={`tag ${row.claimed ? (row.status === 'approved' ? 'tag-live' : 'tag-pending') : 'tag-draft'}`}>
+              {row.claimed ? row.status : 'Unclaimed'}
+            </span>
+          </div>
+          <p class="muted" style="margin-top: 0.5rem;">
+            {row.managed_id && (
+              <a class="link" href={`/console/directory-submission/?id=${row.managed_id}`}>
+                Open listing
+              </a>
+            )}
+            {row.managed_id && publicId && ' · '}
+            {publicId && (
+              <a class="link" href={`/nomad_directory/#listing-${publicId}`}>
+                Public page
+              </a>
+            )}
+          </p>
+        </section>
+      )
+    })
+  }
 </ConsoleLayout>

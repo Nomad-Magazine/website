@@ -163,6 +163,9 @@ describe('add-listing wizard', () => {
   test('magic link may return to console Sponsored Spotlight', () => {
     expect(directoryReturnTo('/console/boost/')).toBe('/console/boost/')
     expect(directoryReturnTo('/console/')).toBe('/console/')
+    expect(directoryReturnTo('/console/?confirm=10000000-0000-4000-8000-000000000001')).toBe(
+      '/console/?confirm=10000000-0000-4000-8000-000000000001',
+    )
     expect(directoryReturnTo('/console/evil/')).toBe('/console/')
   })
 })
