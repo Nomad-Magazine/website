@@ -5,6 +5,7 @@ import {
   adminRowIsStaleBefore,
   canConfirmListing,
   formatConfirmedOn,
+  groupAdminStaleFreshnessRows,
   isCoworkingOrColivingCategory,
   isListingConfirmId,
   listingConfirmConsolePath,
@@ -160,6 +161,80 @@ describe('directory listing confirm freshness', () => {
     expect(isCoworkingOrColivingCategory('Coworking')).toBe(true)
     expect(isCoworkingOrColivingCategory('Coliving')).toBe(true)
     expect(isCoworkingOrColivingCategory('Café')).toBe(false)
+  })
+})
+
+describe('groupAdminStaleFreshnessRows', () => {
+  const claimedA = {
+    row_key: 'managed:a',
+    source: 'managed',
+    title: 'Claimed A',
+    category: 'Café',
+    claimed: true,
+    status: 'approved',
+  }
+  const claimedB = {
+    row_key: 'managed:b',
+    source: 'managed',
+    title: 'Claimed B',
+    category: 'Coworking',
+    claimed: true,
+    status: 'approved',
+  }
+  const unclaimedA = {
+    row_key: 'legacy:u1',
+    source: 'legacy_unclaimed',
+    title: 'Unclaimed Café',
+    category: 'Café',
+    claimed: false,
+    status: 'unclaimed',
+  }
+  const unclaimedB = {
+    row_key: 'legacy:u2',
+    source: 'legacy_unclaimed',
+    title: 'Old Coliving',
+    category: 'Coliving',
+    claimed: false,
+    status: 'unclaimed',
+  }
+
+  test('splits claimed vs unclaimed and preserves input order', () => {
+    const grouped = groupAdminStaleFreshnessRows([unclaimedA, claimedA, unclaimedB, claimedB])
+    expect(grouped.claimed.map((r) => r.row_key)).toEqual(['managed:a', 'managed:b'])
+    expect(grouped.unclaimed.map((r) => r.row_key)).toEqual(['legacy:u1', 'legacy:u2'])
+  })
+
+  test('returns empty groups when there are no rows', () => {
+    expect(groupAdminStaleFreshnessRows([])).toEqual({ claimed: [], unclaimed: [] })
+  })
+
+  test('returns an empty unclaimed group when every row is claimed', () => {
+    const grouped = groupAdminStaleFreshnessRows([claimedA, claimedB])
+    expect(grouped.claimed).toHaveLength(2)
+    expect(grouped.unclaimed).toEqual([])
+  })
+
+  test('returns an empty claimed group when every row is unclaimed', () => {
+    const grouped = groupAdminStaleFreshnessRows([unclaimedA, unclaimedB])
+    expect(grouped.claimed).toEqual([])
+    expect(grouped.unclaimed).toHaveLength(2)
+  })
+
+  test('groups remaining rows after coworking/coliving exclusion', () => {
+    const filtered = [claimedA, claimedB, unclaimedA, unclaimedB].filter(
+      (row) => !isCoworkingOrColivingCategory(row.category),
+    )
+    const grouped = groupAdminStaleFreshnessRows(filtered)
+    expect(grouped.claimed.map((r) => r.row_key)).toEqual(['managed:a'])
+    expect(grouped.unclaimed.map((r) => r.row_key)).toEqual(['legacy:u1'])
+  })
+
+  test('treats claimed=true as managed even when source is not legacy_unclaimed', () => {
+    const row = { ...claimedA, source: 'managed' }
+    expect(groupAdminStaleFreshnessRows([row]).claimed).toEqual([row])
+    expect(groupAdminStaleFreshnessRows([{ ...unclaimedA }]).unclaimed[0].source).toBe(
+      'legacy_unclaimed',
+    )
   })
 })
 
