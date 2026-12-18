@@ -3,6 +3,7 @@ import type { PublicUpdate } from '~/utils/directory-public'
 import type { DirectoryEntry } from '~/utils/directory'
 import DirectoryVote from './DirectoryVote.astro'
 import { directoryLogoBoxClass, directoryLogoImageClassFor, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
+import { directoryOutboundRel } from '~/utils/directory-outbound-rel'
 interface Props {
   entry: DirectoryEntry
   updates?: PublicUpdate[]
@@ -11,11 +12,13 @@ interface Props {
   locationLabel?: string
   browseCard?: boolean
   openWebsiteOnCardClick?: boolean
+  sponsoredListing?: boolean
 }
-const { entry, updates = [], votes, country = '', locationLabel = '', browseCard = false, openWebsiteOnCardClick = false } = Astro.props
+const { entry, updates = [], votes, country = '', locationLabel = '', browseCard = false, openWebsiteOnCardClick = false, sponsoredListing = false } = Astro.props
 const description = entry.description?.trim() || (browseCard ? 'Description not available' : entry.description)
 const resolvedCountry = country || entry.country
 const searchBlob = `${entry.title} ${entry.description} ${entry.category} ${entry.offer} ${entry.location} ${resolvedCountry} ${locationLabel}`.toLowerCase()
+const visitRel = directoryOutboundRel(entry.website, { sponsoredListing })
 ---
 
 <article
@@ -87,7 +90,7 @@ const searchBlob = `${entry.title} ${entry.description} ${entry.category} ${entr
                 <a
                   href={update.payload.url}
                   target="_blank"
-                  rel="ugc noopener noreferrer"
+                  rel={directoryOutboundRel(update.payload.url, { sponsoredListing })}
                   aria-label={`Read ${update.payload.title} (opens in new tab)`}
                   class="text-blue-300 underline"
                 >
@@ -104,7 +107,7 @@ const searchBlob = `${entry.title} ${entry.description} ${entry.category} ${entr
             <a
               href={entry.website}
               target="_blank"
-              rel="ugc noopener noreferrer"
+              rel={visitRel}
               aria-label={`Visit ${entry.title} (opens in new tab)`}
               class="text-xs text-blue-300 underline hover:text-blue-200"
             >
