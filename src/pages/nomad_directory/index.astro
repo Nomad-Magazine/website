@@ -11,14 +11,18 @@ import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
 
-const [managedRecords, updates] = await Promise.all([
+const [managedRecords, updates, activeSponsorRows] = await Promise.all([
   getPublishedDirectoryRecords().catch(() => null),
   readPublicDirectory<PublicUpdate>('directory_public_updates').catch(() => []),
+  readPublicDirectory<{ listing_id: string }>('directory_public_active_sponsorships').catch(() => []),
 ])
 const records = managedRecords ?? (await fetchReportRecords('6857167d82358a0f5e038c3f')).records
 const entries = getDirectoryEntriesFromRecords(records)
 const recordsById = new Map(records.map((record) => [String(record.id), record as Record<string, unknown>]))
 const spotlightListings = buildSpotlightListings(entries, recordsById)
+const sponsoredListingIds = new Set(
+  activeSponsorRows.map((row) => row.listing_id).filter(Boolean),
+)
 const showVotesOnMain = DIRECTORY_VOTING_PAGES.main
 if (managedRecords === null && !entries.length) {
   Astro.response.status = 503
@@ -238,7 +242,7 @@ const seo: SEOProps = {
             </div>
 
             <!-- Cards -->
-            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
+            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} sponsoredListing={sponsoredListingIds.has(entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
 
             <!-- Empty state -->
             <div id="empty-state" class="hidden text-center py-20">

@@ -14,12 +14,16 @@ import type { VoteCount } from '~/utils/directory-votes'
 import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
 
 const { records: originalRecords } = await fetchReportRecords('6857167d82358a0f5e038c3f')
-const [managedRecords, voteRows] = await Promise.all([
+const [managedRecords, voteRows, activeSponsorRows] = await Promise.all([
   getPublishedDirectoryRecords().catch(() => null),
   readPublicDirectory<VoteCount>('directory_vote_counts').catch(() => null),
+  readPublicDirectory<{ listing_id: string }>('directory_public_active_sponsorships').catch(() => []),
 ])
 const records = managedRecords ?? originalRecords
 const voteCounts = new Map(voteRows?.map(vote => [vote.listing_id, Number(vote.vote_count)]))
+const sponsoredListingIds = new Set(
+  activeSponsorRows.map((row) => row.listing_id).filter(Boolean),
+)
 Astro.response.headers.set('Cache-Control','public, max-age=0, must-revalidate')
 const route = directoryRoutes([...originalRecords,...records]).find(route => route.slug === Astro.params.slug)
 if (!route && managedRecords === null) {
@@ -399,6 +403,7 @@ const seo: SEOProps = {
                     country={extractCountry(loc)}
                     locationLabel={locationLabel}
                     openWebsiteOnCardClick
+                    sponsoredListing={sponsoredListingIds.has(entry.id)}
                   />
                 )
               })}
