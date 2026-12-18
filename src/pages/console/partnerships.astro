@@ -1,11 +1,29 @@
 ---
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
+import PartnershipPostForm from '~/components/PartnershipPostForm.astro'
+import { createSupabaseServerClient } from '~/utils/supabase-server'
+import { partnershipPostPage } from '~/utils/partnership-post-page'
+const state = await partnershipPostPage(createSupabaseServerClient(Astro.request, Astro.cookies), Astro.request)
+if (state.redirect) return Astro.redirect(state.redirect, 303)
 ---
 
 <ConsoleLayout title="Partnerships" currentPage="partnerships">
-  <p class="eyebrow">Grow together</p>
-  <h2>Partnership requests, coming soon.</h2>
-  <section class="panel">
-    <p class="muted">Send partnership requests to other businesses in the Nomad Directory, coming soon.</p>
-  </section>
+  <PartnershipPostForm
+    listings={state.listings}
+    posts={state.posts}
+    selected={state.selected}
+    listingId={state.listingId}
+    values={state.values}
+    error={state.error}
+    saved={state.saved}
+    intros={state.intros}
+    feed={state.feed}
+    feedType={state.feedType}
+    feedCategory={state.feedCategory}
+    feedCategories={state.feedCategories}
+    isMember={state.isMember}
+    accountEmail={state.accountEmail}
+    defaultRequesterName={state.defaultRequesterName}
+    memberGateMessage={state.memberGateMessage}
+  />
 </ConsoleLayout>

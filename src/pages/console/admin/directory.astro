@@ -140,6 +140,10 @@ if (Astro.request.method === 'POST') {
     }
   }
   let skipReview = false
+  if (kind === 'partnership' && !approve && !notes) {
+    error = 'Add a short note for the owner before rejecting a partnership invite.'
+    skipReview = true
+  }
   if (approve && kind === 'listing' && listingReview) {
     try {
       const { data: sponsorship } = await serviceClient()
@@ -460,6 +464,11 @@ const fieldOrder = [
   'body',
   'url',
   'program_url',
+  'type',
+  'headline',
+  'offer',
+  'looking_for',
+  'commission',
 ]
 const fieldLabels: Record<string, string> = {
   title: 'Title',
@@ -472,6 +481,11 @@ const fieldLabels: Record<string, string> = {
   body: 'Update',
   url: 'Link',
   program_url: 'Affiliate programme URL',
+  type: 'Invite type',
+  headline: 'Headline',
+  offer: 'Offer',
+  looking_for: 'Looking for',
+  commission: 'Commission',
 }
 const fieldLabel = (key: string) => fieldLabels[key] ?? key.replaceAll('_', ' ')
 const fieldValue = (key: string, value: unknown) => {
@@ -479,6 +493,21 @@ const fieldValue = (key: string, value: unknown) => {
   return key === 'image' && text ? { image: directoryImageUrl(text), text } : { image: '', text }
 }
 const fieldHref = (key: string, text: string) => (isReviewQueueLinkField(key) ? safeHttpUrl(text) : null)
+function reviewQueueTitle(
+  item: { kind: string; draft: Record<string, unknown>; listing_id?: string },
+  listingRows: WorkspaceListing[],
+): string {
+  const draft = item.draft || {}
+  const headline = String(draft.headline || '').trim()
+  const title = String(draft.title || '').trim()
+  if (headline) return headline
+  if (title) return title
+  if (item.listing_id) {
+    const listingTitle = listingRows.find((row) => row.id === item.listing_id)?.draft.title
+    if (listingTitle) return listingTitle
+  }
+  return 'Affiliate programme'
+}
 // Compare the submitted draft with the live version so reviewers see exactly what changed.
 function reviewSummary(item: { kind: string; draft: Record<string, unknown>; published: Record<string, unknown> | null }) {
   const draft = item.draft ?? {}
@@ -491,7 +520,15 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
   const changed = isNew ? [] : keys.filter((key) => !same(key))
   const shown = keys.filter((key) => String(draft[key] ?? '').trim() && (isNew || same(key)))
   const name = item.kind === 'listing' ? 'listing' : 'update'
-  const label = item.kind === 'affiliate' ? 'Affiliate programme' : isNew ? `New ${name}` : `${name[0].toUpperCase()}${name.slice(1)} edit`
+  const partnershipType = String(draft.type || '').toLowerCase() === 'affiliate' ? 'Affiliate' : 'Barter'
+  const label =
+    item.kind === 'affiliate'
+      ? 'Affiliate programme'
+      : item.kind === 'partnership'
+        ? `Partnership · ${partnershipType}`
+        : isNew
+          ? `New ${name}`
+          : `${name[0].toUpperCase()}${name.slice(1)} edit`
   return { isNew, changed, shown, label, draft, published: published ?? {} }
 }
 ---
@@ -536,9 +573,10 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
         item.kind === 'listing' &&
         badge === 'paid' &&
         approvingWouldExceedLiveSponsoredCap(liveSponsoredCount, true, SPOTLIGHT_MAX_SPONSORED)
+      const reviewTitle = reviewQueueTitle(item, listings)
       return (
       <section class="panel">
-        <div class="row"><h3>{item.draft.title || ('listing_id' in item && listings.find(l => l.id === item.listing_id)?.draft.title) || 'Affiliate programme'}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
+        <div class="row"><h3>{reviewTitle}</h3><span class={`tag ${summary.isNew ? 'tag-new' : 'tag-edit'}`}>{summary.label}</span></div>
         {submittedLabel && <p class="muted" style="margin-top: 0.5rem;">{submittedLabel}</p>}
         {listingContact && (contactName || listingContact.email) && (
           <div class="admin-contact" data-admin-contact="listing" style="margin-top: 0.5rem;">
@@ -700,6 +738,9 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
                 <button name="decision" value="approve" class="button" disabled={approveBlocked} title={approveBlocked ? `All ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots are taken` : undefined}>
                   {item.kind === 'affiliate' ? 'Accept programme' : 'Approve and publish'}
                 </button>
+                {item.kind === 'partnership' && (
+                  <span class="sr-only">Partnership invites go to the member feed in the console for 90 days.</span>
+                )}
                 <button name="decision" value="changes" class="button secondary">
                   Request changes
                 </button>

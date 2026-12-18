@@ -23,7 +23,7 @@ export type WorkspaceListing = {
 export type WorkspacePost = {
   id: string
   listing_id: string
-  kind: 'update' | 'affiliate'
+  kind: 'update' | 'affiliate' | 'partnership'
   draft: Record<string, string>
   published: Record<string, string> | null
   status: string
@@ -31,6 +31,7 @@ export type WorkspacePost = {
   version: number
   updated_at: string
   created_at?: string
+  published_at?: string | null
 }
 export type ListingStatusChip = { label: string; tone: 'live' | 'pending' | 'draft' | 'changes' | 'hidden' }
 /** Owner-facing status for a listing: never show the raw database status. */

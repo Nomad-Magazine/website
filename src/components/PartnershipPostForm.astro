@@ -1,0 +1,624 @@
+---
+import type { WorkspaceListing, WorkspacePost } from '~/utils/directory-workspace'
+import type { PartnershipIntroRow } from '~/utils/partnership-post-page'
+import { directoryImageUrl } from '~/utils/directory-public'
+import {
+  daysAgoLabel,
+  partnershipCanRenew,
+  partnershipExpiresAt,
+  partnershipOutboundRel,
+  type MemberPartnership,
+} from '~/utils/directory-partnership'
+interface Props {
+  listings: WorkspaceListing[]
+  posts: WorkspacePost[]
+  selected?: WorkspacePost
+  listingId: string
+  values: Record<string, string>
+  error: string
+  saved: boolean
+  intros: PartnershipIntroRow[]
+  feed: MemberPartnership[]
+  feedType: string
+  feedCategory: string
+  feedCategories: string[]
+  isMember: boolean
+  accountEmail: string
+  defaultRequesterName: string
+  memberGateMessage: string
+}
+const {
+  listings,
+  posts,
+  selected,
+  listingId,
+  values,
+  error,
+  saved,
+  intros,
+  feed,
+  feedType,
+  feedCategory,
+  feedCategories,
+  isMember,
+  accountEmail,
+  defaultRequesterName,
+  memberGateMessage,
+} = Astro.props
+const inviteType = values.type === 'affiliate' ? 'affiliate' : 'barter'
+const route = '/console/partnerships/'
+const now = Date.now()
+
+function feedHref(nextType: string, nextCategory: string) {
+  const params = new URLSearchParams()
+  if (nextType && nextType !== 'all') params.set('type', nextType)
+  if (nextCategory && nextCategory !== 'all') params.set('category', nextCategory)
+  const q = params.toString()
+  return q ? `${route}?${q}#partnership-feed` : `${route}#partnership-feed`
+}
+---
+
+<style is:global>
+  .owner-console label[data-partnership-type-label] {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0;
+  }
+  .owner-console input[data-partnership-type] {
+    display: inline-block !important;
+    width: auto !important;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .owner-console input[data-partnership-type]:focus {
+    box-shadow: none;
+    outline-offset: 2px;
+  }
+  .owner-console .partnership-feed-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .owner-console .partnership-feed-filters a[aria-current='page'] {
+    background: #111;
+    color: #fff;
+    border-color: #111;
+  }
+  .owner-console .partnership-feed-card {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .owner-console .partnership-feed-head {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+  .owner-console .partnership-feed-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #f3f3f3;
+    flex-shrink: 0;
+  }
+  .owner-console .partnership-intro-form.hidden {
+    display: none !important;
+  }
+</style>
+
+<p class="eyebrow">Find partners in the directory</p>
+<h2>Partnership feed</h2>
+<p class="muted">
+  Barter deals and affiliate programmes from Nomad Directory members. Replies stay private — intros go to the owner’s
+  account email.
+</p>
+
+{error && (
+  <p class="notice error actions" role="alert">
+    {error}
+  </p>
+)}
+{saved && isMember && (
+  <p class="notice actions" role="status">
+    Saved. Check the status below to see whether your invite is a draft or in review.
+  </p>
+)}
+
+{
+  !isMember ? (
+    <div class="panel actions" data-partnership-gate>
+      <h3>Members only</h3>
+      <p class="muted">{memberGateMessage}</p>
+      <a href="/console/" class="button">
+        Go to my listings
+      </a>
+    </div>
+  ) : (
+    <>
+      <nav class="actions" aria-label="Partnership sections" style="display:flex;flex-wrap:wrap;gap:0.75rem">
+        <a class="link" href="#partnership-feed">
+          Feed
+        </a>
+        <a class="link" href="#partnership-composer">
+          Post an invite
+        </a>
+        <a class="link" href="#partnership-posts">
+          Your posts
+        </a>
+        <a class="link" href="#partnership-intros">
+          Intro requests
+        </a>
+      </nav>
+
+      <section class="actions" style="display:block" id="partnership-feed" data-partnership-feed>
+        <div class="row">
+          <h3>Live invites</h3>
+        </div>
+        <div class="partnership-feed-filters actions" style="margin-bottom:1rem">
+          <a
+            class="button secondary"
+            href={feedHref('all', feedCategory)}
+            aria-current={feedType === 'all' ? 'page' : undefined}
+            data-filter-type="all"
+          >
+            All
+          </a>
+          <a
+            class="button secondary"
+            href={feedHref('barter', feedCategory)}
+            aria-current={feedType === 'barter' ? 'page' : undefined}
+            data-filter-type="barter"
+          >
+            Barter
+          </a>
+          <a
+            class="button secondary"
+            href={feedHref('affiliate', feedCategory)}
+            aria-current={feedType === 'affiliate' ? 'page' : undefined}
+            data-filter-type="affiliate"
+          >
+            Affiliate
+          </a>
+          <form method="get" action={route} aria-label="Filter partnership feed by category" style="margin:0">
+            {feedType !== 'all' && <input type="hidden" name="type" value={feedType} />}
+            <label for="partnership-category" class="muted" style="margin-right:0.4rem">
+              Category
+            </label>
+            <select id="partnership-category" name="category" onchange="this.form.submit()">
+              <option value="all" selected={feedCategory === 'all'}>
+                All categories
+              </option>
+              {feedCategories.map((category) => (
+                <option value={category} selected={feedCategory === category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+          </form>
+        </div>
+
+        {feed.length === 0 && <p class="muted">No live partnership invites match these filters.</p>}
+        {feed.map((post) => {
+          const type = post.payload.type === 'affiliate' ? 'affiliate' : 'barter'
+          const typeLabel = type === 'affiliate' ? 'Affiliate' : 'Barter'
+          const logo = post.image ? directoryImageUrl(post.image) : ''
+          return (
+            <article class="panel partnership-feed-card" data-partnership-card data-type={type} data-post-id={post.id}>
+              <div class="partnership-feed-head">
+                {logo ? (
+                  <img class="partnership-feed-logo" src={logo} alt="" width="48" height="48" loading="lazy" decoding="async" />
+                ) : (
+                  <div class="partnership-feed-logo" aria-hidden="true" />
+                )}
+                <div style="min-width:0;flex:1">
+                  <div class="row">
+                    <h3 style="margin:0">{post.listing_title || 'Directory listing'}</h3>
+                    <div class="actions" style="gap:0.35rem;margin:0">
+                      {post.is_new && <span class="tag tag-live" data-partnership-new>New</span>}
+                      <span class="tag">{typeLabel}</span>
+                    </div>
+                  </div>
+                  <p class="muted" style="margin:0.25rem 0 0">
+                    {post.category || 'Uncategorised'}
+                    {post.is_own ? ' · Your invite' : ''}
+                  </p>
+                </div>
+              </div>
+              <p>
+                <strong>{post.payload.headline}</strong>
+              </p>
+              <p class="muted">{post.payload.offer}</p>
+              {type === 'barter' && post.payload.looking_for && (
+                <p class="muted">Looking for: {post.payload.looking_for}</p>
+              )}
+              {type === 'affiliate' && post.payload.commission && (
+                <p class="muted">Commission: {post.payload.commission}</p>
+              )}
+              <p class="muted">{daysAgoLabel(post.published_at, now)}</p>
+              <div class="actions">
+                {post.payload.url && (
+                  <a
+                    class="link"
+                    href={post.payload.url}
+                    target="_blank"
+                    rel={partnershipOutboundRel(type)}
+                    aria-label={`${typeLabel} link for ${post.listing_title} (opens in new tab)`}
+                  >
+                    Open link
+                  </a>
+                )}
+                {!post.is_own && (
+                  <button
+                    class="button secondary"
+                    type="button"
+                    data-intro-open
+                    data-post-id={post.id}
+                    data-invite-type={type}
+                    aria-expanded="false"
+                    aria-controls={`intro-form-${post.id}`}
+                  >
+                    Request intro
+                  </button>
+                )}
+              </div>
+              {!post.is_own && (
+                <form
+                  id={`intro-form-${post.id}`}
+                  class="panel partnership-intro-form hidden"
+                  style="display:block;margin-top:0.75rem"
+                  data-intro-form
+                  data-post-id={post.id}
+                  aria-label={`Request intro for ${post.payload.headline}`}
+                >
+                  <input type="hidden" name="post_id" value={post.id} />
+                  <input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;height:0;width:0;opacity:0" />
+                  <div class="field">
+                    <label for={`intro-name-${post.id}`}>Your name</label>
+                    <input id={`intro-name-${post.id}`} name="name" type="text" required minlength="2" maxlength="120" value={defaultRequesterName} />
+                  </div>
+                  <div class="field">
+                    <label for={`intro-email-${post.id}`}>Your email</label>
+                    <input id={`intro-email-${post.id}`} name="email" type="email" value={accountEmail} readonly aria-readonly="true" />
+                    <p class="muted">Uses your account email. The owner can reply directly.</p>
+                  </div>
+                  <div class="field">
+                    <label for={`intro-company-${post.id}`}>Your company or website (optional)</label>
+                    <input id={`intro-company-${post.id}`} name="company" type="text" maxlength="200" />
+                  </div>
+                  <div class="field">
+                    <label for={`intro-message-${post.id}`}>Message</label>
+                    <textarea id={`intro-message-${post.id}`} name="message" rows="4" required minlength="20" maxlength="1000"></textarea>
+                  </div>
+                  <div class="actions">
+                    <button class="button" type="submit">
+                      Send intro
+                    </button>
+                  </div>
+                  <p class="muted" data-intro-status role="status"></p>
+                </form>
+              )}
+            </article>
+          )
+        })}
+      </section>
+
+      <section class="actions" style="display:block" id="partnership-composer" data-partnership-composer>
+        <p class="eyebrow">Your invite</p>
+        <h2>Post a partnership invite.</h2>
+        <p class="muted">
+          Invites appear in the member feed after our team reviews them. Replies come to your account email — your
+          address stays private.
+        </p>
+        {listings.length ? (
+          <form method="POST" aria-label="Submit partnership invite" class="panel actions" style="display:block" data-partnership-form>
+            <input type="hidden" name="id" value={selected?.id || ''} />
+            <input type="hidden" name="version" value={selected?.version || 0} />
+            <div class="row">
+              <h3>{selected ? 'Edit invite' : 'New invite'}</h3>
+              {selected && <span class={`tag ${selected.status}`}>{selected.status}</span>}
+            </div>
+            {selected?.review_notes && <p class="notice">Reviewer: {selected.review_notes}</p>}
+            <div class="field">
+              <label for="listing">Listing</label>
+              <select id="listing" name="listing_id" required>
+                {listings.map((listing) => (
+                  <option value={listing.id} selected={listing.id === listingId}>
+                    {listing.draft.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <fieldset class="field" style="border:0;padding:0;margin:0">
+              <legend class="muted" style="margin-bottom:0.5rem">Invite type</legend>
+              <div class="actions partnership-type-toggle" style="gap:1rem;flex-wrap:wrap">
+                <label data-partnership-type-label>
+                  <input type="radio" name="type" value="barter" checked={inviteType === 'barter'} data-partnership-type />
+                  Barter
+                </label>
+                <label data-partnership-type-label>
+                  <input type="radio" name="type" value="affiliate" checked={inviteType === 'affiliate'} data-partnership-type />
+                  Affiliate
+                </label>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label for="headline">Headline</label>
+              <input id="headline" name="headline" type="text" required minlength="10" maxlength="90" value={values.headline || ''} data-counter-for="headline-count" />
+              <p class="muted"><span id="headline-count">{(values.headline || '').length}</span>/90</p>
+            </div>
+            <div class="field" data-partnership-barter-block hidden={inviteType !== 'barter'}>
+              <label for="offer-barter">What we offer</label>
+              <textarea id="offer-barter" name={inviteType === 'barter' ? 'offer' : undefined} rows="4" required={inviteType === 'barter'} minlength="20" maxlength="600" disabled={inviteType !== 'barter'} data-barter-field data-counter-for="offer-count">{values.offer || ''}</textarea>
+              <p class="muted"><span id="offer-count">{(values.offer || '').length}</span>/600</p>
+            </div>
+            <div class="field" data-partnership-barter-only hidden={inviteType !== 'barter'}>
+              <label for="looking_for">What we are looking for</label>
+              <textarea id="looking_for" name="looking_for" rows="3" required={inviteType === 'barter'} minlength="20" maxlength="400" disabled={inviteType !== 'barter'} data-barter-only data-counter-for="looking-count">{values.looking_for || ''}</textarea>
+              <p class="muted"><span id="looking-count">{(values.looking_for || '').length}</span>/400</p>
+            </div>
+            <div class="field" data-partnership-affiliate-only hidden={inviteType !== 'affiliate'}>
+              <label for="commission">Commission and terms</label>
+              <input id="commission" name="commission" type="text" required={inviteType === 'affiliate'} maxlength="120" value={values.commission || ''} disabled={inviteType !== 'affiliate'} data-affiliate-only data-counter-for="commission-count" />
+              <p class="muted"><span id="commission-count">{(values.commission || '').length}</span>/120 — e.g. 30% recurring for 12 months</p>
+            </div>
+            <div class="field" data-partnership-affiliate-offer hidden={inviteType !== 'affiliate'}>
+              <label for="offer-affiliate">Programme summary</label>
+              <textarea id="offer-affiliate" name={inviteType === 'affiliate' ? 'offer' : undefined} rows="4" required={inviteType === 'affiliate'} minlength="20" maxlength="600" data-affiliate-field data-counter-for="offer-aff-count" disabled={inviteType !== 'affiliate'}>{values.offer || ''}</textarea>
+              <p class="muted"><span id="offer-aff-count">{(values.offer || '').length}</span>/600</p>
+            </div>
+            <div class="field">
+              <label for="url">Link (HTTPS, optional)</label>
+              <input id="url" name="url" type="url" value={values.url || ''} placeholder="https://" maxlength="1000" />
+              <p class="muted">Affiliate signup page or barter landing page. No contact details in the post text.</p>
+            </div>
+            {selected?.status === 'approved' && (
+              <p class="notice" role="status">
+                Saving changes takes this invite off the board until we review it again.
+              </p>
+            )}
+            <div class="actions">
+              <button class="button" type="submit" name="intent" value="submit" data-partnership-submit>Submit for review</button>
+              <button class="button secondary" type="submit" name="intent" value="draft">Save draft</button>
+              {selected && (
+                <a href={route} class="link">
+                  Start a new invite
+                </a>
+              )}
+            </div>
+          </form>
+        ) : (
+          !error && (
+            <div class="panel actions">
+              <h3>Add or claim a listing first.</h3>
+              <a href="/console/" class="button">
+                Go to my listings
+              </a>
+            </div>
+          )
+        )}
+      </section>
+
+      <section class="actions" style="display:block" id="partnership-posts" data-partnership-posts>
+        <h3>Your partnership posts</h3>
+        {posts.length === 0 && <p class="muted">No partnership invites yet.</p>}
+        {posts.map((post) => {
+          const typeLabel = post.draft.type === 'affiliate' ? 'Affiliate' : 'Barter'
+          const expires =
+            post.status === 'approved' && post.published_at
+              ? partnershipExpiresAt(post.published_at)
+              : null
+          const canRenew = partnershipCanRenew(post.status, post.published_at ?? null, now)
+          return (
+            <article class="panel">
+              <div class="row">
+                <h3>
+                  {typeLabel}: {post.draft.headline || 'Partnership invite'}
+                </h3>
+                <span class={`tag ${post.status}`}>{post.status}</span>
+              </div>
+              <p class="muted">{post.draft.offer}</p>
+              {post.draft.looking_for && <p class="muted">Looking for: {post.draft.looking_for}</p>}
+              {post.draft.commission && <p class="muted">Commission: {post.draft.commission}</p>}
+              <p class="muted">
+                {new Date(post.updated_at).toLocaleDateString('en-GB', { dateStyle: 'medium' })}
+                {expires ? ` · Visible until ${expires.toLocaleDateString('en-GB', { dateStyle: 'medium' })}` : ''}
+              </p>
+              {post.review_notes && <p class="notice">Reviewer: {post.review_notes}</p>}
+              <div class="actions">
+                <a href={`${route}?id=${post.id}#partnership-composer`} class="link">
+                  Edit invite
+                </a>
+                {canRenew && (
+                  <form method="POST" aria-label={`Renew ${post.draft.headline || 'partnership invite'}`}>
+                    <input type="hidden" name="id" value={post.id} />
+                    <button class="button secondary" type="submit" name="intent" value="renew">
+                      Renew
+                    </button>
+                  </form>
+                )}
+                {post.status !== 'withdrawn' && (
+                  <form method="POST" aria-label={`Withdraw ${post.draft.headline || 'partnership invite'}`}>
+                    <input type="hidden" name="id" value={post.id} />
+                    <button class="button secondary" type="submit" name="intent" value="withdraw">
+                      Withdraw
+                    </button>
+                  </form>
+                )}
+              </div>
+            </article>
+          )
+        })}
+      </section>
+
+      <section class="actions" style="display:block" id="partnership-intros" data-partnership-intros>
+        <h3>Intro requests</h3>
+        <p class="muted">Latest 20 requests for your partnership invites. Reply by email.</p>
+        {intros.length === 0 && <p class="muted">No intro requests yet.</p>}
+        {intros.map((intro) => (
+          <article class="panel">
+            <div class="row">
+              <h3>{intro.requester_name}</h3>
+              <span class="muted">{new Date(intro.created_at).toLocaleDateString('en-GB', { dateStyle: 'medium' })}</span>
+            </div>
+            <p class="muted">
+              <a href={`mailto:${intro.requester_email}`}>{intro.requester_email}</a>
+              {intro.requester_company ? ` · ${intro.requester_company}` : ''}
+            </p>
+            <p class="break-words whitespace-pre-wrap">{intro.message}</p>
+          </article>
+        ))}
+      </section>
+    </>
+  )
+}
+
+<script is:inline>
+  function track(name, params) {
+    try {
+      if (typeof window.gtag === 'function') window.gtag('event', name, params || {})
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function syncPartnershipForm() {
+    const form = document.querySelector('[data-partnership-form]')
+    if (!(form instanceof HTMLFormElement)) return
+    const typeInput = form.querySelector('input[name="type"]:checked')
+    const type = typeInput instanceof HTMLInputElement && typeInput.value === 'affiliate' ? 'affiliate' : 'barter'
+    form.querySelectorAll('[data-partnership-barter-only], [data-partnership-barter-block]').forEach((el) => {
+      if (el instanceof HTMLElement) el.hidden = type !== 'barter'
+    })
+    form.querySelectorAll('[data-partnership-affiliate-only], [data-partnership-affiliate-offer]').forEach((el) => {
+      if (el instanceof HTMLElement) el.hidden = type !== 'affiliate'
+    })
+    const barterOffer = form.querySelector('#offer-barter')
+    const affiliateOffer = form.querySelector('#offer-affiliate')
+    const looking = form.querySelector('#looking_for')
+    const commission = form.querySelector('#commission')
+    if (barterOffer instanceof HTMLTextAreaElement) {
+      barterOffer.disabled = type !== 'barter'
+      barterOffer.required = type === 'barter'
+      if (type !== 'barter') barterOffer.removeAttribute('name')
+      else barterOffer.name = 'offer'
+    }
+    if (affiliateOffer instanceof HTMLTextAreaElement) {
+      affiliateOffer.disabled = type !== 'affiliate'
+      affiliateOffer.required = type === 'affiliate'
+      if (type !== 'affiliate') affiliateOffer.removeAttribute('name')
+      else affiliateOffer.name = 'offer'
+    }
+    if (looking instanceof HTMLTextAreaElement) {
+      looking.required = type === 'barter'
+      looking.disabled = type !== 'barter'
+    }
+    if (commission instanceof HTMLInputElement) {
+      commission.required = type === 'affiliate'
+      commission.disabled = type !== 'affiliate'
+    }
+  }
+
+  function bindCounters() {
+    document.querySelectorAll('[data-counter-for]').forEach((input) => {
+      if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) return
+      const id = input.getAttribute('data-counter-for')
+      const target = id ? document.getElementById(id) : null
+      const update = () => {
+        if (target) target.textContent = String(input.value.length)
+      }
+      input.addEventListener('input', update)
+      update()
+    })
+  }
+
+  document.querySelectorAll('[data-partnership-type]').forEach((input) => {
+    input.addEventListener('change', syncPartnershipForm)
+  })
+  document.querySelector('[data-partnership-submit]')?.addEventListener('click', () => {
+    const typeInput = document.querySelector('input[name="type"]:checked')
+    const type = typeInput instanceof HTMLInputElement ? typeInput.value : 'barter'
+    track('partnership_post_submit', { type })
+  })
+  document.querySelectorAll('[data-filter-type]').forEach((link) => {
+    link.addEventListener('click', () => {
+      track('partnership_feed_filter', {
+        type: link.getAttribute('data-filter-type') || 'all',
+        category: new URLSearchParams(location.search).get('category') || 'all',
+      })
+    })
+  })
+  document.getElementById('partnership-category')?.addEventListener('change', function (event) {
+    var select = event.target
+    if (!(select instanceof HTMLSelectElement)) return
+    track('partnership_feed_filter', {
+      type: new URLSearchParams(location.search).get('type') || 'all',
+      category: select.value || 'all',
+    })
+  })
+
+  document.querySelectorAll('[data-intro-open]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const postId = button.getAttribute('data-post-id')
+      const inviteType = button.getAttribute('data-invite-type') || 'barter'
+      const form = document.querySelector('[data-intro-form][data-post-id="' + postId + '"]')
+      if (!(form instanceof HTMLElement) || !(button instanceof HTMLButtonElement)) return
+      const open = form.classList.toggle('hidden') === false
+      button.setAttribute('aria-expanded', open ? 'true' : 'false')
+      if (open) track('partnership_intro_open', { type: inviteType })
+    })
+  })
+
+  document.querySelectorAll('[data-intro-form]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault()
+      const status = form.querySelector('[data-intro-status]')
+      const submit = form.querySelector('button[type="submit"]')
+      const card = form.closest('[data-partnership-card]')
+      const inviteType = (card && card.getAttribute('data-type')) || 'barter'
+      const valueOf = (field) => {
+        const el = form.querySelector('[name="' + field + '"]')
+        return el && 'value' in el ? String(el.value || '') : ''
+      }
+      const payload = {
+        post_id: valueOf('post_id'),
+        name: valueOf('name'),
+        company: valueOf('company'),
+        message: valueOf('message'),
+        website: valueOf('website'),
+      }
+      if (status) status.textContent = 'Sending…'
+      if (submit instanceof HTMLButtonElement) submit.disabled = true
+      try {
+        const response = await fetch('/api/directory-partnership-intro/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        const data = (await response.json().catch(() => ({}))) || {}
+        if (!response.ok || !data.ok) {
+          if (status) status.textContent = data.error || 'Could not send. Please try again.'
+          return
+        }
+        track('partnership_intro_submit', { type: inviteType })
+        if (status) status.textContent = 'Sent. The business will reply by email if interested.'
+        form.reset()
+        const email = form.querySelector('[name="email"]')
+        if (email instanceof HTMLInputElement) email.value = email.defaultValue
+        const name = form.querySelector('[name="name"]')
+        if (name instanceof HTMLInputElement) name.value = name.defaultValue
+      } catch {
+        if (status) status.textContent = 'Could not send. Please try again.'
+      } finally {
+        if (submit instanceof HTMLButtonElement) submit.disabled = false
+      }
+    })
+  })
+
+  syncPartnershipForm()
+  bindCounters()
+</script>
