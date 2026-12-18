@@ -13,8 +13,10 @@ begin;
 -- draft == published again) uses updated_at. Logo-only path rewrites
 -- (/images/directory-logos/... vs storage://...) are ignored via content signature.
 --
--- Keep the same function signature and return columns; add claimed_from_legacy (extra
--- column — existing callers that ignore unknown fields keep working).
+-- Keep the same argument signature; add claimed_from_legacy return column (extra column —
+-- existing callers that ignore unknown fields keep working).
+-- Postgres cannot change a RETURNS TABLE shape via CREATE OR REPLACE, so drop first when
+-- upgrading from 20261218000001, then recreate grants.
 
 -- Content fields that count as a real owner edit (image excluded: logo path rewrites).
 create or replace function public.directory_listing_content_signature(p jsonb)
@@ -36,6 +38,8 @@ $$;
 
 revoke all on function public.directory_listing_content_signature(jsonb) from public, anon;
 grant execute on function public.directory_listing_content_signature(jsonb) to authenticated, service_role;
+
+drop function if exists public.directory_admin_listing_freshness(boolean);
 
 create or replace function public.directory_admin_listing_freshness(
   p_exclude_coworking_coliving boolean default true

@@ -321,12 +321,16 @@ describe('directory listing confirm migration', () => {
     )
     expect(sql).toContain('directory_listing_content_signature')
     expect(sql).toContain('claimed_from_legacy')
+    expect(sql).toContain('drop function if exists public.directory_admin_listing_freshness(boolean)')
     expect(sql).toContain('left join public.directory_legacy_claims c on c.legacy_id = l.legacy_id')
     expect(sql).toContain('when c.legacy_id is null then coalesce(l.updated_at, l.created_at)')
     expect(sql).toContain('directory_listing_content_signature(l.published)')
     expect(sql).toContain('directory_listing_content_signature(c.payload)')
     expect(sql).toContain('special_offer')
     expect(sql).not.toMatch(/->>'image'/)
+    expect(sql).toContain(
+      'revoke all on function public.directory_admin_listing_freshness(boolean) from public, anon',
+    )
     expect(sql).toContain(
       'grant execute on function public.directory_admin_listing_freshness(boolean) to authenticated, service_role',
     )
