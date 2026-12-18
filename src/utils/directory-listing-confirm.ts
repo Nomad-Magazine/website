@@ -7,6 +7,10 @@ export type ConfirmableListing = {
   id: string
   owner_id: string
   legacy_id?: string | null
+  /** True when this managed row was claimed from directory_legacy_claims (not a console submission). */
+  claimed_from_legacy?: boolean | null
+  /** Original claim payload when known; used to detect post-claim content edits. */
+  claim_payload?: unknown
   draft?: unknown | null
   published: unknown | null
   last_confirmed_at?: string | null
@@ -34,7 +38,20 @@ export type AdminFreshnessRow = {
   updated_at: string | null
   created_at: string | null
   freshness_at: string | null
+  /** Present after 20261218000003; true when row is tied to directory_legacy_claims. */
+  claimed_from_legacy?: boolean | null
+  claim_payload?: unknown
 }
+
+/** Listing fields that count as a real content edit (image excluded — logo path rewrites). */
+export const LISTING_CONTENT_SIGNATURE_KEYS = [
+  'title',
+  'description',
+  'website',
+  'category',
+  'location',
+  'special_offer',
+] as const
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -85,38 +102,84 @@ export function listingDraftDiffersFromPublished(draft: unknown, published: unkn
   }
 }
 
+/** Mirrors public.directory_listing_content_signature — ignores image / logo path rewrites. */
+export function listingContentSignature(payload: unknown): Record<string, string> {
+  const obj =
+    payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>)
+      : {}
+  const out: Record<string, string> = {}
+  for (const key of LISTING_CONTENT_SIGNATURE_KEYS) {
+    out[key] = String(obj[key] ?? '').trim()
+  }
+  return out
+}
+
+/** True when content fields differ (logo-only path changes do not count). */
+export function listingContentDiffers(a: unknown, b: unknown): boolean {
+  try {
+    return JSON.stringify(listingContentSignature(a)) !== JSON.stringify(listingContentSignature(b))
+  } catch {
+    return a !== b
+  }
+}
+
 /**
- * Freshness for managed rows.
- * Claimed legacy: claim-time and hide/review version bumps do NOT count — only last_confirmed_at
- * or a real owner edit (draft differs from published).
+ * Freshness for managed rows (mirrors directory_admin_listing_freshness).
+ * - Console / add-listing (not in directory_legacy_claims): coalesce(confirm, updated, created).
+ * - Claimed legacy: claim-time and hide/review version bumps do NOT count — only last_confirmed_at,
+ *   a pending draft edit, or a real content edit vs the original claim payload (image ignored).
  */
 export function listingFreshnessAt(
   listing: Pick<
     ConfirmableListing,
-    'legacy_id' | 'draft' | 'published' | 'last_confirmed_at' | 'updated_at' | 'created_at'
+    | 'legacy_id'
+    | 'claimed_from_legacy'
+    | 'claim_payload'
+    | 'draft'
+    | 'published'
+    | 'last_confirmed_at'
+    | 'updated_at'
+    | 'created_at'
   >,
 ): string | null {
   if (listing.last_confirmed_at) return listing.last_confirmed_at
-  const isLegacyClaim = Boolean(listing.legacy_id)
-  if (isLegacyClaim) {
+
+  const claimedLegacy = listing.claimed_from_legacy === true
+  if (claimedLegacy) {
     if (listingDraftDiffersFromPublished(listing.draft, listing.published)) {
+      return listing.updated_at || null
+    }
+    if (listing.claim_payload != null && listingContentDiffers(listing.published, listing.claim_payload)) {
       return listing.updated_at || null
     }
     return null
   }
+
+  // New console listings may still have a SmartSuite legacy_id — that alone is not a legacy claim.
   return listing.updated_at || listing.created_at || null
 }
 
 export function adminFreshnessAt(
   row: Pick<
     AdminFreshnessRow,
-    'freshness_at' | 'source' | 'last_confirmed_at' | 'updated_at' | 'created_at' | 'legacy_id' | 'claimed'
+    | 'freshness_at'
+    | 'source'
+    | 'last_confirmed_at'
+    | 'updated_at'
+    | 'created_at'
+    | 'legacy_id'
+    | 'claimed'
+    | 'claimed_from_legacy'
+    | 'claim_payload'
   > & { draft?: unknown; published?: unknown },
 ): string | null {
   if (row.freshness_at) return row.freshness_at
   if (row.source === 'legacy_unclaimed' || row.claimed === false) return null
   return listingFreshnessAt({
     legacy_id: row.legacy_id,
+    claimed_from_legacy: row.claimed_from_legacy === true,
+    claim_payload: row.claim_payload,
     draft: row.draft,
     published: row.published,
     last_confirmed_at: row.last_confirmed_at,
@@ -128,7 +191,14 @@ export function adminFreshnessAt(
 export function listingIsStaleBefore(
   listing: Pick<
     ConfirmableListing,
-    'legacy_id' | 'draft' | 'published' | 'last_confirmed_at' | 'updated_at' | 'created_at'
+    | 'legacy_id'
+    | 'claimed_from_legacy'
+    | 'claim_payload'
+    | 'draft'
+    | 'published'
+    | 'last_confirmed_at'
+    | 'updated_at'
+    | 'created_at'
   >,
   beforeIsoOrDate: string,
 ): boolean {

@@ -9,6 +9,8 @@ import {
   isListingConfirmId,
   listingConfirmConsolePath,
   listingConfirmSignInNext,
+  listingContentDiffers,
+  listingContentSignature,
   listingDraftDiffersFromPublished,
   listingFreshnessAt,
   listingIsStaleBefore,
@@ -32,12 +34,18 @@ const publishedPayload = {
   special_offer: '',
   image: '',
 }
+const claimPayload = {
+  ...publishedPayload,
+  image: '/images/directory-logos/655f34669bac86d0f943d777.webp',
+}
 const liveListing = {
   id: LISTING_ID,
   owner_id: OWNER,
   legacy_id: '655f34669bac86d0f943d777',
-  draft: { ...publishedPayload },
-  published: publishedPayload,
+  claimed_from_legacy: true,
+  claim_payload: claimPayload,
+  draft: { ...publishedPayload, image: 'storage://owner/logo.webp' },
+  published: { ...publishedPayload, image: 'storage://owner/logo.webp' },
   last_confirmed_at: null,
   updated_at: '2025-01-01T00:00:00.000Z',
   created_at: '2024-01-01T00:00:00.000Z',
@@ -88,8 +96,22 @@ describe('directory listing confirm deep link', () => {
 })
 
 describe('directory listing confirm freshness', () => {
-  test('claimed legacy with draft === published and no confirm is not fresh (claim-time ignored)', () => {
+  test('content signature ignores logo path rewrites', () => {
+    expect(
+      listingContentDiffers(
+        { ...publishedPayload, image: '/images/directory-logos/x.webp' },
+        { ...publishedPayload, image: 'storage://owner/x.webp' },
+      ),
+    ).toBe(false)
+    expect(listingContentSignature({ title: ' A ', image: 'ignored' }).title).toBe('A')
+    expect(
+      listingContentDiffers(publishedPayload, { ...publishedPayload, description: 'Changed' }),
+    ).toBe(true)
+  })
+
+  test('claimed legacy with draft === published and no content edit is not fresh (claim-time ignored)', () => {
     expect(listingDraftDiffersFromPublished(liveListing.draft, liveListing.published)).toBe(false)
+    expect(listingContentDiffers(liveListing.published, liveListing.claim_payload)).toBe(false)
     expect(listingFreshnessAt(liveListing)).toBeNull()
     expect(listingIsStaleBefore(liveListing, '2025-06-01T00:00:00.000Z')).toBe(true)
   })
@@ -104,7 +126,7 @@ describe('directory listing confirm freshness', () => {
     ).toBeNull()
   })
 
-  test('claimed legacy becomes fresh after draft edit or confirm', () => {
+  test('claimed legacy becomes fresh after draft edit, approved content edit, or confirm', () => {
     expect(
       listingFreshnessAt({
         ...liveListing,
@@ -115,9 +137,43 @@ describe('directory listing confirm freshness', () => {
     expect(
       listingFreshnessAt({
         ...liveListing,
+        draft: { ...publishedPayload, description: 'Owner rewrote the blurb' },
+        published: { ...publishedPayload, description: 'Owner rewrote the blurb' },
+        claim_payload: claimPayload,
+        updated_at: '2026-12-14T00:00:00.000Z',
+      }),
+    ).toBe('2026-12-14T00:00:00.000Z')
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
         last_confirmed_at: '2026-06-01T12:00:00.000Z',
       }),
     ).toBe('2026-06-01T12:00:00.000Z')
+  })
+
+  test('console listing with SmartSuite legacy_id still uses updated/created (not claimed legacy)', () => {
+    expect(
+      listingFreshnessAt({
+        ...liveListing,
+        claimed_from_legacy: false,
+        claim_payload: undefined,
+        legacy_id: '6b0e305432113699c52845b9',
+        updated_at: '2026-12-14T00:00:00.000Z',
+        created_at: '2026-12-10T00:00:00.000Z',
+      }),
+    ).toBe('2026-12-14T00:00:00.000Z')
+    expect(
+      listingIsStaleBefore(
+        {
+          ...liveListing,
+          claimed_from_legacy: false,
+          legacy_id: 'ss-new',
+          updated_at: '2026-12-14T00:00:00.000Z',
+          created_at: '2026-12-10T00:00:00.000Z',
+        },
+        '2025-01-01T00:00:00.000Z',
+      ),
+    ).toBe(false)
   })
 
   test('non-legacy managed uses updated/created when never confirmed', () => {
@@ -125,6 +181,8 @@ describe('directory listing confirm freshness', () => {
       listingFreshnessAt({
         ...liveListing,
         legacy_id: null,
+        claimed_from_legacy: false,
+        claim_payload: undefined,
       }),
     ).toBe('2025-01-01T00:00:00.000Z')
   })
@@ -145,9 +203,52 @@ describe('directory listing confirm freshness', () => {
       updated_at: null,
       created_at: null,
       freshness_at: null,
+      claimed_from_legacy: true,
     }
     expect(adminFreshnessAt(row)).toBeNull()
     expect(adminRowIsStaleBefore(row, '2025-01-01T00:00:00.000Z')).toBe(true)
+  })
+
+  test('adminFreshnessAt prefers SQL freshness_at and falls back with claimed_from_legacy', () => {
+    expect(
+      adminFreshnessAt({
+        freshness_at: '2026-12-14T00:00:00.000Z',
+        source: 'managed',
+        last_confirmed_at: null,
+        updated_at: '2026-12-14T00:00:00.000Z',
+        created_at: '2026-12-10T00:00:00.000Z',
+        legacy_id: 'ss',
+        claimed: true,
+        claimed_from_legacy: false,
+      }),
+    ).toBe('2026-12-14T00:00:00.000Z')
+    expect(
+      adminFreshnessAt({
+        freshness_at: null,
+        source: 'managed',
+        last_confirmed_at: null,
+        updated_at: '2026-12-14T00:00:00.000Z',
+        created_at: '2026-12-10T00:00:00.000Z',
+        legacy_id: 'ss',
+        claimed: true,
+        claimed_from_legacy: false,
+      }),
+    ).toBe('2026-12-14T00:00:00.000Z')
+    expect(
+      adminFreshnessAt({
+        freshness_at: null,
+        source: 'managed',
+        last_confirmed_at: null,
+        updated_at: '2026-12-14T00:00:00.000Z',
+        created_at: '2026-12-10T00:00:00.000Z',
+        legacy_id: 'ss',
+        claimed: true,
+        claimed_from_legacy: true,
+        draft: publishedPayload,
+        published: publishedPayload,
+        claim_payload: claimPayload,
+      }),
+    ).toBeNull()
   })
 
   test('formatConfirmedOn returns Confirmed on {date}', () => {
@@ -210,10 +311,41 @@ describe('directory listing confirm migration', () => {
     expect(sql).toMatch(/either order is safe/i)
   })
 
+  test('freshness fix migration distinguishes claimed legacy vs console SmartSuite ids', () => {
+    const sql = readFileSync(
+      join(
+        import.meta.dir,
+        '../supabase/migrations/20261218000003_directory_listing_freshness_claimed_legacy.sql',
+      ),
+      'utf8',
+    )
+    expect(sql).toContain('directory_listing_content_signature')
+    expect(sql).toContain('claimed_from_legacy')
+    expect(sql).toContain('left join public.directory_legacy_claims c on c.legacy_id = l.legacy_id')
+    expect(sql).toContain('when c.legacy_id is null then coalesce(l.updated_at, l.created_at)')
+    expect(sql).toContain('directory_listing_content_signature(l.published)')
+    expect(sql).toContain('directory_listing_content_signature(c.payload)')
+    expect(sql).toContain('special_offer')
+    expect(sql).not.toMatch(/->>'image'/)
+    expect(sql).toContain(
+      'grant execute on function public.directory_admin_listing_freshness(boolean) to authenticated, service_role',
+    )
+    expect(sql).not.toMatch(/drop function if exists public\.directory_save_listing/i)
+  })
+
   test('middleware only preserves next for confirm deep links and badges', () => {
     const middleware = readFileSync(join(import.meta.dir, '../src/middleware.ts'), 'utf8')
     expect(middleware).toContain("url.searchParams.get('confirm')")
     expect(middleware).toContain('/console/badges/')
     expect(middleware).toContain("return redirect('/nomad-directory-edit/')")
+  })
+
+  test('admin UI labels say confirm or update, not confirmed-only', () => {
+    const page = readFileSync(join(import.meta.dir, '../src/pages/console/admin/directory.astro'), 'utf8')
+    expect(page).toContain('Listing freshness')
+    expect(page).toContain('Freshness (confirm or update)')
+    expect(page).toContain('Last confirm action')
+    expect(page).toContain('Filter listings by last confirm or update')
+    expect(page).not.toMatch(/<h2>Listing confirmation<\/h2>/)
   })
 })
