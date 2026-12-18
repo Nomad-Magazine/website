@@ -2,7 +2,13 @@ import type { APIRoute } from 'astro'
 import Stripe from 'stripe'
 import { getSecret } from 'astro:env/server'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
-import { hasBlockingSponsorship, SPONSORSHIP_PRODUCT_TYPE } from '~/utils/directory-sponsorship'
+import {
+  hasBlockingSponsorship,
+  listingEligibleForBoostCheckout,
+  SPONSORSHIP_PRODUCT_TYPE,
+} from '~/utils/directory-sponsorship'
+import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
+import { countSponsoredSalesOccupied } from '~/utils/directory-review-store'
 
 export const prerender = false
 
@@ -21,7 +27,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   const yearlyPrice = getSecret('STRIPE_PRICE_YEARLY')
   if (!stripeSecretKey || !monthlyPrice || !yearlyPrice) return json({ error: 'Sponsorship checkout is not configured yet.' }, 503)
 
-  let body: { listing_id?: unknown; plan?: unknown }
+  let body: { listing_id?: unknown; plan?: unknown; return_to?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -30,6 +36,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const listingId = typeof body.listing_id === 'string' ? body.listing_id.trim() : ''
   const plan = body.plan === 'yearly' ? 'yearly' : body.plan === 'monthly' ? 'monthly' : null
+  const returnTo = body.return_to === 'add-listing' ? 'add-listing' : 'console'
   if (!listingId || !/^[0-9a-f-]{36}$/i.test(listingId) || !plan) return json({ error: 'Choose a listing and billing period.' }, 400)
 
   const supabase = createSupabaseServerClient(request, cookies)
@@ -40,11 +47,12 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const { data: listing, error: listingError } = await supabase
     .from('directory_managed_listings')
-    .select('id, owner_id, published, status')
+    .select('id, owner_id, published, status, owner_hidden')
     .eq('id', listingId)
     .maybeSingle()
-  if (listingError || !listing || listing.owner_id !== user.id) return json({ error: 'Listing unavailable.' }, 403)
-  if (!listing.published || listing.status !== 'approved') return json({ error: 'Only published listings can be sponsored.' }, 400)
+  if (listingError) return json({ error: 'Listing unavailable.' }, 403)
+  const eligibility = listingEligibleForBoostCheckout(listing, user.id)
+  if (!eligibility.ok) return json({ error: eligibility.error }, eligibility.status)
 
   const { data: existingSponsorship } = await supabase
     .from('directory_sponsorships')
@@ -53,6 +61,18 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     .maybeSingle()
   if (hasBlockingSponsorship(existingSponsorship)) {
     return json({ error: 'This listing already has an active sponsorship subscription.' }, 409)
+  }
+
+  // Hard sales cap: Boost active/trialing + review-bundle Featured (incl. awaiting approval).
+  const occupied = await countSponsoredSalesOccupied()
+  if (occupied >= SPOTLIGHT_MAX_SPONSORED) {
+    return json(
+      {
+        error: `All ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots are taken. Submit free now.`,
+        code: 'sold_out',
+      },
+      409,
+    )
   }
 
   const { data: priorBilling } = await supabase
@@ -67,12 +87,23 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
   const priceId = plan === 'yearly' ? yearlyPrice : monthlyPrice
   const site = url.origin
+  const successUrl =
+    returnTo === 'add-listing'
+      ? `${site}/nomad-directory-add/?boost=paid&listing_id=${encodeURIComponent(listingId)}&session_id={CHECKOUT_SESSION_ID}`
+      : `${site}/console/boost/?success=1`
+  const cancelUrl =
+    returnTo === 'add-listing'
+      ? `${site}/nomad-directory-add/?boost=canceled&listing_id=${encodeURIComponent(listingId)}&plan=${plan}`
+      : `${site}/console/boost/?canceled=1`
 
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
+    // Keep Checkout in EUR — Adaptive Pricing was showing USD (+fee) to US visitors vs €19 on the form.
+    // Supported on apiVersion 2026-02-25.clover (Checkout.SessionCreateParams.adaptive_pricing).
+    adaptive_pricing: { enabled: false },
     line_items: [{ price: priceId, quantity: 1 }],
-    success_url: `${site}/console/boost/?success=1`,
-    cancel_url: `${site}/console/boost/?canceled=1`,
+    success_url: successUrl,
+    cancel_url: cancelUrl,
     client_reference_id: listingId,
     ...(priorBilling?.stripe_customer_id
       ? { customer: priorBilling.stripe_customer_id }
@@ -84,6 +115,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       listing_id: listingId,
       user_id: user.id,
       plan,
+      source: returnTo === 'add-listing' ? 'add_listing' : 'console_boost',
     },
     subscription_data: {
       metadata: {
@@ -91,6 +123,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         listing_id: listingId,
         user_id: user.id,
         plan,
+        source: returnTo === 'add-listing' ? 'add_listing' : 'console_boost',
       },
     },
   })

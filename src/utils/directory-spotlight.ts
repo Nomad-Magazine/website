@@ -70,6 +70,8 @@ export type SpotlightPageType = 'all' | 'category' | 'country' | 'continent'
 /** Home embedded strip: more than 4 cards, ~4 visible with horizontal scroll. */
 export const SPOTLIGHT_SCROLL_STRIP_MAX = 10
 export const SPOTLIGHT_SCROLL_HEAD_SIZE = 4
+/** Max SPONSORED cards in a spotlight row (matches product “Only 4 Sponsored spots”). */
+export const SPOTLIGHT_MAX_SPONSORED = 4
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items]
@@ -86,7 +88,7 @@ export function selectSpotlightListings(
   filterValue: string,
   sponsoredIds: ReadonlySet<string> = new Set(),
   max = 4,
-  maxSponsored = 2,
+  maxSponsored = SPOTLIGHT_MAX_SPONSORED,
 ): SpotlightListing[] {
   const pool =
     pageType === 'all'
@@ -232,7 +234,7 @@ export function selectSpotlightScrollListings(
   filterValue: string,
   sponsoredIds: ReadonlySet<string> = new Set(),
   scrollMax: number = SPOTLIGHT_SCROLL_STRIP_MAX,
-  maxSponsored = 2,
+  maxSponsored = SPOTLIGHT_MAX_SPONSORED,
   nowMs = Date.now(),
 ): SpotlightListing[] {
   const pool = filteredPool(listings, pageType, filterValue, sponsoredIds)

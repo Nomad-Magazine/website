@@ -1,17 +1,23 @@
 import type { APIRoute } from 'astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
-import { sendDirectoryLogin } from '~/utils/directory-auth'
-import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
+import { DIRECTORY_EMAIL_OTP_FAILED_COPY, sendDirectoryLogin } from '~/utils/directory-auth'
+import { notifyAdminBoostWaitlist, notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
+import { upsertBoostWaitlistEntry } from '~/utils/directory-boost-waitlist-store'
 import { createListing, DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { textField, uploadListingLogo, workspaceError } from '~/utils/directory-workspace'
 import {
+  ADD_LISTING_BOOST_PLANS,
   addListingBoostNote,
+  addListingBoostWaitlistNote,
   addListingPayload,
   emptyAddListing,
+  normalizeEmailOtp,
   validateAddListing,
   type AddListingBoost,
   type AddListingValues,
 } from '~/utils/directory-add-listing'
+import { sponsoredSalesCapReached } from '~/utils/directory-boost-checkout'
+import { serviceClient } from '~/utils/directory-vote-cast'
 import {
   isValidBoostPlan,
   mapListingToSmartSuiteFields,
@@ -19,6 +25,21 @@ import {
 } from '~/utils/directory-smartsuite-sync'
 import { attachLegacyIdAsService } from '~/utils/directory-smartsuite-publish'
 import { subscribeToNewsletter } from '~/utils/bento'
+import { env } from 'cloudflare:workers'
+import {
+  DIRECTORY_PUBLISH_FEE_CONFIG,
+  DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
+  isDirectoryPublishFeeEnabled,
+  requiresPublishFee,
+} from '~/utils/directory-publish-fee'
+import { setListingAwaitingPublishFee } from '~/utils/directory-publish-fee-store'
+
+function publishFeeRuntimeConfig() {
+  const enabled = isDirectoryPublishFeeEnabled(
+    (env as unknown as Record<string, string | undefined>)[DIRECTORY_PUBLISH_FEE_ENABLED_ENV],
+  )
+  return { ...DIRECTORY_PUBLISH_FEE_CONFIG, enabled }
+}
 
 export const prerender = false
 
@@ -37,7 +58,8 @@ function logoFileFromForm(value: FormDataEntryValue | null): File | null {
 
 /**
  * Public add-listing wizard backend.
- * intent=send-link: emails a sign-in link that returns to the wizard, which then submits the saved form.
+ * intent=send-link: emails a sign-in link (and OTP when the Auth template includes {{ .Token }}) that returns to the wizard.
+ * intent=verify-otp: confirms the 6-digit email code in this browser (avoids cross-browser PKCE loss).
  * intent=submit: signed-in, verified owners only; saves the listing as pending through the same RPC and admin email as the console form.
  */
 export const POST: APIRoute = async ({ request, cookies, url }) => {
@@ -60,6 +82,18 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     if (error) {
       const message = /invalid format|unable to validate email/i.test(error.message) ? 'Enter a valid email address.' : error.message
       return json({ error: message }, 400)
+    }
+    return json({ ok: true })
+  }
+
+  if (intent === 'verify-otp') {
+    const email = textField(form, 'email').toLowerCase()
+    const token = normalizeEmailOtp(textField(form, 'token'))
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Enter a valid email address.' }, 400)
+    if (!token) return json({ error: 'Enter the 6-digit code from your email.' }, 400)
+    const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
+    if (error) {
+      return json({ error: DIRECTORY_EMAIL_OTP_FAILED_COPY }, 400)
     }
     return json({ ok: true })
   }
@@ -92,6 +126,15 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const payload = addListingPayload(values, image)
       const contactFirstName = values.contact_first_name.trim()
       const contactLastName = values.contact_last_name.trim()
+      // Brand-new gated creates (while the test is on): draft until the one-time publish fee is paid.
+      const feeConfig = publishFeeRuntimeConfig()
+      const needsPublishFee = requiresPublishFee({
+        category: values.category,
+        isNewListing: true,
+        hadPublished: false,
+        config: feeConfig,
+      })
+      const submitForReview = !needsPublishFee
 
       // Prefer full RPC signature; fall back through older overloads still present in some environments.
       let listingId: string | null = null
@@ -100,7 +143,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const fullRpc = await supabase.rpc('directory_save_listing', {
         p_id: null,
         p_payload: payload,
-        p_submit: true,
+        p_submit: submitForReview,
         p_version: 0,
         p_contact_first_name: contactFirstName,
         p_contact_last_name: contactLastName,
@@ -112,7 +155,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         const midRpc = await supabase.rpc('directory_save_listing', {
           p_id: null,
           p_payload: payload,
-          p_submit: true,
+          p_submit: submitForReview,
           p_version: 0,
           p_contact_first_name: contactFirstName,
           p_contact_last_name: contactLastName,
@@ -122,7 +165,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
           const contactRpc = await supabase.rpc('directory_save_listing', {
             p_id: null,
             p_payload: payload,
-            p_submit: true,
+            p_submit: submitForReview,
             p_version: 0,
             p_contact_first_name: contactFirstName,
             p_contact_last_name: contactLastName,
@@ -131,7 +174,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
             const oldRpc = await supabase.rpc('directory_save_listing', {
               p_id: null,
               p_payload: payload,
-              p_submit: true,
+              p_submit: submitForReview,
               p_version: 0,
             })
             listingId = oldRpc.data
@@ -150,6 +193,15 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       }
 
       if (saveError) throw saveError
+
+      if (needsPublishFee && listingId) {
+        try {
+          await setListingAwaitingPublishFee(listingId, true)
+        } catch (flagError) {
+          console.error('[DIRECTORY] Failed to set awaiting_publish_fee', listingId, flagError)
+          return json({ error: 'Could not prepare publish fee checkout. Please try again.' }, 500)
+        }
+      }
 
       if (values.newsletter_opt_in && user.email) {
         try {
@@ -213,15 +265,63 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         }
       }
 
-      await notifyAdminListingSubmitted({
-        title: payload.title,
-        isNewListing: true,
-        origin: url.origin,
-        note: addListingBoostNote(values.boost),
-        ownerId: user.id,
-        managedListingId: listingId ?? undefined,
+      let adminNote = addListingBoostNote(values.boost)
+      const waitlistPlanRaw = textField(form, 'boost_waitlist_plan')
+      const waitlistPlan =
+        waitlistPlanRaw === 'yearly' || waitlistPlanRaw === 'monthly' ? waitlistPlanRaw : null
+      let soldOut = false
+      try {
+        const { data: capRows } = await serviceClient()
+          .from('directory_sponsorships')
+          .select('status')
+          .in('status', ['active', 'trialing'])
+        soldOut = sponsoredSalesCapReached(capRows ?? [])
+      } catch {
+        soldOut = false
+      }
+      const waitlistOptIn = textField(form, 'boost_waitlist_opt_in') === 'true'
+      if (values.boost === 'free' && waitlistOptIn && (waitlistPlan || soldOut) && listingId) {
+        const preferred = waitlistPlan || 'yearly'
+        const waitlistLine = addListingBoostWaitlistNote(preferred)
+        adminNote = `${adminNote} ${waitlistLine}`
+        try {
+          await upsertBoostWaitlistEntry({
+            listingId,
+            ownerId: user.id,
+            preferredPlan: preferred,
+          })
+        } catch (err) {
+          console.error('[directory-waitlist] upsert on submit failed', {
+            message: err instanceof Error ? err.message : 'unknown',
+          })
+        }
+        if (user.email) {
+          await notifyAdminBoostWaitlist({
+            title: payload.title,
+            ownerEmail: user.email,
+            preferredPlan: `${ADD_LISTING_BOOST_PLANS[preferred].label} (${ADD_LISTING_BOOST_PLANS[preferred].price})`,
+            note: waitlistLine,
+            origin: url.origin,
+          })
+        }
+      }
+      // Unpaid gated drafts must not email/admin-queue until Stripe confirms payment.
+      if (!needsPublishFee) {
+        await notifyAdminListingSubmitted({
+          title: payload.title,
+          isNewListing: true,
+          origin: url.origin,
+          note: adminNote,
+          ownerId: user.id,
+          managedListingId: listingId ?? undefined,
+        })
+      }
+      return json({
+        ok: true,
+        id: listingId,
+        requires_publish_fee: needsPublishFee,
+        category: values.category,
       })
-      return json({ ok: true, id: listingId })
     } catch (err) {
       return json({ error: workspaceError(err) }, 400)
     }

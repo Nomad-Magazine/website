@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import {
   buildAdminSubmissionEmail,
+  buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
+  buildOwnerBoostOverCapRefundEmail,
   buildOwnerChangesRequestedEmail,
   emailContentSanityCheck,
   escapeHtml,
@@ -51,6 +53,34 @@ describe('directory console email templates', () => {
     emailContentSanityCheck(content)
   })
 
+  test('approval email replaces upsell when Boost is already active', () => {
+    const content = buildOwnerApprovalEmail({
+      title: 'Cafe Nomad',
+      firstPublish: true,
+      boostActive: true,
+      directoryUrl: 'https://nomad-magazine.com/nomad_directory/',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+    })
+    expect(content.text).toContain(
+      'Your Boost is now active: Cafe Nomad is one of the 4 Sponsored listings on the homepage and at the top of the directory.',
+    )
+    expect(content.text).not.toContain('https://nomad-magazine.com/console/boost/')
+    expect(content.text).not.toContain('€19/month')
+    emailContentSanityCheck(content, { boostActive: true })
+  })
+
+  test('over-cap Boost refund email is honest about spots and refund', () => {
+    const content = buildOwnerBoostOverCapRefundEmail({
+      title: 'Cafe Nomad',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+      refunded: true,
+    })
+    expect(content.text).toContain('filled up just before your payment')
+    expect(content.text).toContain('full refund')
+    expect(content.text).toContain('free listing')
+    expect(content.text).toContain('— Valeria')
+  })
+
   test('changes requested email escapes feedback', () => {
     const content = buildOwnerChangesRequestedEmail({
       title: 'Cafe <Nomad>',
@@ -84,6 +114,23 @@ describe('directory console email templates', () => {
       reviewQueueUrl: 'https://nomad-magazine.com/console/admin/directory/',
     })
     expect(fresh.text).toContain('New listing')
+  })
+
+  test('admin visibility email for hide and show', () => {
+    const hide = buildAdminVisibilityEmail({
+      title: 'Workspace One',
+      action: 'hide',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+      note: 'Boost ends at period end.',
+    })
+    expect(hide.subject).toContain('hidden')
+    expect(hide.text).toContain('Boost ends at period end.')
+    const show = buildAdminVisibilityEmail({
+      title: 'Workspace One',
+      action: 'show',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+    })
+    expect(show.subject).toContain('shown again')
   })
 })
 

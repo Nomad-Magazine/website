@@ -340,6 +340,30 @@ export async function updateListingForEmail(
   }
 }
 
+/** Toggle only the public published flag (sf4ad525dd). Used for owner hide / show again. */
+export async function setListingPublishedById(
+  id: string,
+  published: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const { apiKey, accountId, tableId } = getCreds()
+  if (!apiKey || !accountId || !tableId) {
+    return { ok: false, error: 'Listing updates are not configured yet.' }
+  }
+  if (!id.trim()) return { ok: false, error: 'Listing id is required.' }
+
+  const res = await smartSuiteFetch(`/records/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ sf4ad525dd: Boolean(published) }),
+  })
+  if (!res) return { ok: false, error: 'Listing updates are not configured yet.' }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    console.error('SmartSuite directory published-flag update failed', res.status, text)
+    return { ok: false, error: 'Could not update SmartSuite listing.' }
+  }
+  return { ok: true }
+}
+
 /** Staff/admin path: update a SmartSuite record by id without requiring the member email match. */
 export async function updateListingById(
   id: string,

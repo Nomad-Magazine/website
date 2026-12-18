@@ -1,0 +1,134 @@
+---
+import MaterialSymbolsCheck from '~icons/material-symbols/check'
+import { REVIEW_OFFER_COPY, type ReviewOffer } from '~/utils/directory-review-offer'
+
+interface Props {
+  offer: ReviewOffer
+  listingId: string
+  /** Where checkout should return after Stripe. */
+  returnTo?: 'add-listing' | 'console'
+  /** Show the secondary dismiss control (confirmation screen). */
+  showDismiss?: boolean
+  theme?: 'light' | 'console'
+  /** Optional element id for deep links from email. */
+  id?: string
+}
+
+const {
+  offer,
+  listingId,
+  returnTo = 'console',
+  showDismiss = false,
+  theme = 'light',
+  id,
+} = Astro.props
+
+const priceLine = offer === 'review_bundle' ? REVIEW_OFFER_COPY.bundleLine : REVIEW_OFFER_COPY.pageLine
+const benefits: string[] = [...REVIEW_OFFER_COPY.benefits]
+if (offer === 'review_bundle') benefits.push(REVIEW_OFFER_COPY.bundleBenefit)
+const light = theme === 'light'
+---
+
+<aside
+  id={id}
+  class:list={[
+    'directory-review-offer rounded-2xl border p-5 md:p-6 space-y-4',
+    light ? 'border-yellow-300 bg-white shadow-sm' : 'border-gray-200 bg-gray-50',
+  ]}
+  data-review-offer={offer}
+  data-listing-id={listingId}
+  data-return-to={returnTo}
+>
+  <div>
+    <h3 class:list={['text-lg md:text-xl font-bold', light ? 'text-gray-900' : 'text-gray-900']}>
+      {REVIEW_OFFER_COPY.heading}
+    </h3>
+    <p class="mt-2 text-sm font-semibold text-gray-800">{priceLine}</p>
+  </div>
+  <ul class="space-y-2">
+    {
+      benefits.map((line) => (
+        <li class="flex items-start gap-2 text-sm text-gray-700">
+          <MaterialSymbolsCheck class="mt-0.5 h-4 w-4 shrink-0 text-yellow-500" aria-hidden="true" />
+          <span>{line}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="text-xs text-gray-500">{REVIEW_OFFER_COPY.finePrint}</p>
+  <div class="flex flex-col sm:flex-row gap-3 pt-1">
+    <button
+      type="button"
+      class="directory-review-checkout inline-flex items-center justify-center px-6 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2"
+      data-review-checkout
+    >
+      {REVIEW_OFFER_COPY.button}
+    </button>
+    {
+      showDismiss && (
+        <button
+          type="button"
+          class="directory-review-dismiss inline-flex items-center justify-center px-5 py-3 border border-gray-300 text-gray-800 bg-white rounded-lg hover:bg-gray-50 transition-colors focus-visible:ring-2 focus-visible:ring-yellow-400"
+          data-review-dismiss
+        >
+          {REVIEW_OFFER_COPY.dismiss}
+        </button>
+      )
+    }
+  </div>
+  <p class="directory-review-offer-error hidden text-sm text-red-700" role="alert" data-review-error></p>
+</aside>
+
+<script>
+  function bindReviewOffers() {
+    document.querySelectorAll<HTMLElement>('.directory-review-offer').forEach((root) => {
+      if (root.dataset.bound === '1') return
+      root.dataset.bound = '1'
+      const checkoutBtn = root.querySelector<HTMLButtonElement>('[data-review-checkout]')
+      const dismissBtn = root.querySelector<HTMLButtonElement>('[data-review-dismiss]')
+      const errorEl = root.querySelector<HTMLElement>('[data-review-error]')
+      const listingId = root.dataset.listingId || ''
+      const offer = root.dataset.reviewOffer || ''
+      const returnTo = root.dataset.returnTo || 'console'
+
+      dismissBtn?.addEventListener('click', () => {
+        root.classList.add('hidden')
+        try {
+          sessionStorage.setItem(`review-offer-dismissed:${listingId}`, '1')
+        } catch {
+          /* private mode */
+        }
+      })
+
+      checkoutBtn?.addEventListener('click', async () => {
+        if (!listingId || (offer !== 'review_bundle' && offer !== 'review_page')) return
+        checkoutBtn.disabled = true
+        if (errorEl) {
+          errorEl.classList.add('hidden')
+          errorEl.textContent = ''
+        }
+        try {
+          const response = await fetch('/api/directory-review-checkout/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ listing_id: listingId, offer, return_to: returnTo }),
+          })
+          const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string; code?: string }
+          if (!response.ok || !data.url) {
+            throw new Error(data.error || 'Could not start checkout.')
+          }
+          window.location.href = data.url
+        } catch (err) {
+          if (errorEl) {
+            errorEl.textContent = err instanceof Error ? err.message : 'Could not start checkout.'
+            errorEl.classList.remove('hidden')
+          }
+          checkoutBtn.disabled = false
+        }
+      })
+    })
+  }
+
+  bindReviewOffers()
+  document.addEventListener('astro:page-load', bindReviewOffers)
+</script>

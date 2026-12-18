@@ -5,8 +5,10 @@ import {
   isEndedSponsorshipStatus,
   isNotificationActiveSponsorshipStatus,
   isPaidSponsorshipStatus,
+  isReviewQueueLinkField,
   listingDisplayTitle,
   notificationTone,
+  safeHttpUrl,
   sponsorshipBecameActive,
   sponsorshipBecameInactive,
   sponsorshipPlanChanged,
@@ -40,6 +42,18 @@ describe('formatOwnerNotification', () => {
     const n = formatOwnerNotification({ type: 'listing_submitted', listingTitle: 'Nomad Magazine' })
     expect(n.title).toBe('Nomad Magazine was submitted for review')
     expect(n.link).toBe('/console/')
+  })
+
+  test('admin new listing submitted', () => {
+    const n = formatOwnerNotification({ type: 'admin_listing_submitted', listingTitle: "LET'S GO eSIM" })
+    expect(n.title).toBe("LET'S GO eSIM submitted a new listing for review")
+    expect(n.link).toBe('/console/admin/directory/')
+  })
+
+  test('admin listing edit submitted', () => {
+    const n = formatOwnerNotification({ type: 'admin_listing_edit_submitted', listingTitle: 'Try Glintz' })
+    expect(n.title).toBe('Try Glintz sent an edit for review')
+    expect(n.link).toBe('/console/admin/directory/')
   })
 
   test('changes requested includes admin note', () => {
@@ -85,9 +99,29 @@ describe('notificationTone', () => {
   test('maps event types', () => {
     expect(notificationTone('listing_published')).toBe('success')
     expect(notificationTone('listing_submitted')).toBe('info')
+    expect(notificationTone('admin_listing_submitted')).toBe('info')
+    expect(notificationTone('admin_listing_edit_submitted')).toBe('info')
     expect(notificationTone('changes_requested')).toBe('warning')
     expect(notificationTone('boost_ended')).toBe('neutral')
     expect(notificationTone('unknown')).toBe('info')
+  })
+})
+
+describe('safeHttpUrl', () => {
+  test('allows http and https only', () => {
+    expect(safeHttpUrl('https://tryglintz.com')).toBe('https://tryglintz.com/')
+    expect(safeHttpUrl('http://example.com/path')).toBe('http://example.com/path')
+    expect(safeHttpUrl('javascript:alert(1)')).toBeNull()
+    expect(safeHttpUrl('ftp://files.example.com')).toBeNull()
+    expect(safeHttpUrl('not a url')).toBeNull()
+    expect(safeHttpUrl('')).toBeNull()
+  })
+
+  test('link field keys', () => {
+    expect(isReviewQueueLinkField('website')).toBe(true)
+    expect(isReviewQueueLinkField('url')).toBe(true)
+    expect(isReviewQueueLinkField('program_url')).toBe(true)
+    expect(isReviewQueueLinkField('title')).toBe(false)
   })
 })
 

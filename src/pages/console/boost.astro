@@ -1,21 +1,46 @@
 ---
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
+import DirectoryBoostOffer from '~/components/DirectoryBoostOffer.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { loadWorkspace, workspaceError, type WorkspaceListing } from '~/utils/directory-workspace'
-import { isSponsorshipActive, type DirectorySponsorship } from '~/utils/directory-sponsorship'
+import {
+  isSponsorshipActive,
+  listingVisibleOnConsoleBoost,
+  type DirectorySponsorship,
+} from '~/utils/directory-sponsorship'
+import { isOverCapCanceledStatus } from '~/utils/directory-boost-cap'
+import { sponsoredSalesCapReached } from '~/utils/directory-boost-checkout'
+import { serviceClient } from '~/utils/directory-vote-cast'
+import { getListingScreenshot } from '~/utils/directory-screenshots'
+import {
+  ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE,
+  CONSOLE_BOOST_ADD_LISTING_HREF,
+  CONSOLE_BOOST_ELIGIBILITY_NOTE,
+  CONSOLE_BOOST_SOLD_OUT_COPY,
+} from '~/utils/directory-add-listing'
 
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 let listings: WorkspaceListing[] = []
 let sponsorships = new Map<string, DirectorySponsorship>()
 let error = ''
+let sponsoredSoldOut = false
 
 try {
   const workspace = await loadWorkspace(supabase)
-  listings = workspace.listings.filter((listing) => listing.published && listing.status === 'approved')
   const { data, error: sponsorshipError } = await supabase.from('directory_sponsorships').select('*')
   if (sponsorshipError) throw sponsorshipError
   for (const row of (data ?? []) as DirectorySponsorship[]) {
     sponsorships.set(row.listing_id, row)
+  }
+  listings = workspace.listings.filter((listing) => listingVisibleOnConsoleBoost(listing))
+  try {
+    const { data: capRows } = await serviceClient()
+      .from('directory_sponsorships')
+      .select('status')
+      .in('status', ['active', 'trialing'])
+    sponsoredSoldOut = sponsoredSalesCapReached(capRows ?? [])
+  } catch {
+    sponsoredSoldOut = false
   }
 } catch (err) {
   error = workspaceError(err)
@@ -23,31 +48,16 @@ try {
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+
+const defaultPlan =
+  listings.some((listing) => String(listing.boost_plan || '') === 'yearly') &&
+  !listings.some((listing) => String(listing.boost_plan || '') === 'monthly')
+    ? 'yearly'
+    : 'monthly'
 ---
 
 <ConsoleLayout title="Boost" currentPage="boost">
   <p class="eyebrow">Sponsored spotlight</p>
-  <h2>Get guaranteed directory visibility.</h2>
-  <p class="muted">
-    Sponsored listings appear in the Spotlight row on the main directory and on matching category and country pages,
-    clearly labelled <strong>SPONSORED</strong> for EU ad transparency. Up to two sponsored cards show per row;
-    eligible listings still need a website screenshot to appear.
-  </p>
-
-  <section class="panel boost-pricing" aria-label="Sponsorship pricing">
-    <div class="boost-price-grid">
-      <div>
-        <p class="muted">Monthly</p>
-        <p class="boost-price"><span>€19</span> / month</p>
-      </div>
-      <div>
-        <p class="muted">Yearly</p>
-        <p class="boost-price"><span>€190</span> / year</p>
-        <p class="boost-save muted">Save 2 months</p>
-      </div>
-    </div>
-    <p class="muted">Secure subscription checkout via Stripe. Cancel or change billing any time from here.</p>
-  </section>
 
   {error && <p role="alert" class="notice error">{error}</p>}
   {Astro.url.searchParams.get('success') === '1' && (
@@ -57,11 +67,29 @@ const formatDate = (value: string) =>
     <p role="status" class="notice">Checkout canceled. Your listing was not charged.</p>
   )}
 
+  {!error && (
+    <section class="panel boost-offer-panel" aria-label="Sponsored Spotlight offer">
+      <DirectoryBoostOffer
+        includeFree={false}
+        payNote="console"
+        selected={defaultPlan}
+        planName="console-boost-plan"
+        idPrefix="console-boost"
+        soldOut={sponsoredSoldOut}
+        soldOutCopy={CONSOLE_BOOST_SOLD_OUT_COPY}
+        showWaitlistOptIn={listings.length > 0}
+        showPlacementPreviews={true}
+        headingLevel="h2"
+      />
+      {!sponsoredSoldOut && (
+        <p class="muted boost-eligibility-note">{CONSOLE_BOOST_ELIGIBILITY_NOTE}</p>
+      )}
+    </section>
+  )}
+
   {!error && !listings.length && (
-    <section class="panel">
-      <h3>Publish a listing first</h3>
-      <p class="muted">Sponsorship is available for approved, live listings you own.</p>
-      <a href="/nomad-directory-add/" class="button">Add a listing</a>
+    <section class="panel" data-boost-empty="1">
+      <a href={CONSOLE_BOOST_ADD_LISTING_HREF} class="button">Add a listing</a>
     </section>
   )}
 
@@ -70,12 +98,35 @@ const formatDate = (value: string) =>
       const sponsorship = sponsorships.get(listing.id)
       const active = sponsorship ? isSponsorshipActive(sponsorship) : false
       const title = listing.published?.title || listing.draft.title
+      const showCheckout = !active && !sponsoredSoldOut
+      const screenshotKey = listing.legacy_id || listing.id
+      const missingScreenshot =
+        listing.status === 'approved' && Boolean(listing.published) && !getListingScreenshot(screenshotKey)
+      const ended =
+        Boolean(sponsorship) &&
+        (sponsorship!.status === 'canceled' || isOverCapCanceledStatus(sponsorship!.status))
       return (
-        <section class="panel boost-listing" data-listing-id={listing.id}>
+        <section
+          class="panel boost-listing"
+          data-listing-id={listing.id}
+          data-listing-status={listing.status}
+        >
           <div class="row">
             <div>
               <h3>{title}</h3>
-              <p class="muted">{listing.published?.category} · {listing.published?.location}</p>
+              <p class="muted">{(listing.published?.category || listing.draft.category)} · {(listing.published?.location || listing.draft.location)}</p>
+              {listing.status === 'pending' && !active && (
+                <p class="muted" data-boost-pending-note="1">{ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE}</p>
+              )}
+              {listing.status === 'pending' && active && (
+                <p class="muted" data-boost-pending-note="1">{ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE}</p>
+              )}
+              {missingScreenshot && (
+                <p class="muted" data-boost-screenshot-warning="1">
+                  A website screenshot is still needed before this listing can appear in Spotlight.
+                </p>
+              )}
+              {ended && !active && <p class="muted">Previous sponsorship ended. You can start a new one below.</p>}
             </div>
             <span class={`tag ${active ? 'approved' : 'pending'}`}>{active ? 'Sponsored · active' : 'Not sponsored'}</span>
           </div>
@@ -87,16 +138,20 @@ const formatDate = (value: string) =>
           )}
 
           <div class="boost-actions">
-            {!active && (
-              <>
-                <div class="boost-plan-toggle" role="group" aria-label={`Billing period for ${title}`}>
-                  <button type="button" class="boost-plan-option" data-plan="monthly" aria-pressed="true">Monthly</button>
-                  <button type="button" class="boost-plan-option" data-plan="yearly" aria-pressed="false">Yearly</button>
-                </div>
-                <button type="button" class="button boost-checkout" data-listing-id={listing.id}>
-                  Sponsor {title}
-                </button>
-              </>
+            {showCheckout && (
+              <button type="button" class="button boost-checkout" data-listing-id={listing.id}>
+                Continue to secure payment
+              </button>
+            )}
+            {!active && sponsoredSoldOut && (
+              <button
+                type="button"
+                class="button secondary boost-waitlist"
+                data-listing-id={listing.id}
+                data-boost-waitlist="1"
+              >
+                Join waitlist for this listing
+              </button>
             )}
             {active && (
               <button type="button" class="button secondary boost-portal">Manage billing</button>
@@ -107,27 +162,31 @@ const formatDate = (value: string) =>
     })}
 </ConsoleLayout>
 
-<script>
-  const panels = document.querySelectorAll<HTMLElement>('.boost-listing')
+<style is:global>
+  .owner-console .boost-offer-panel .boost-eligibility-note {
+    margin-top: 1rem;
+    font-size: 0.875rem;
+  }
+  .owner-console .boost-offer-panel [data-directory-boost-offer] {
+    max-width: 40rem;
+  }
+</style>
 
-  function currentPlan(panel: HTMLElement): 'monthly' | 'yearly' {
-    const pressed = panel.querySelector<HTMLButtonElement>('.boost-plan-option[aria-pressed="true"]')
-    return pressed?.dataset.plan === 'yearly' ? 'yearly' : 'monthly'
+<script>
+  function selectedPlan(): 'monthly' | 'yearly' {
+    const checked = document.querySelector<HTMLInputElement>('input[name="console-boost-plan"]:checked')
+    return checked?.value === 'yearly' ? 'yearly' : 'monthly'
   }
 
-  panels.forEach((panel) => {
-    panel.querySelectorAll<HTMLButtonElement>('.boost-plan-option').forEach((button) => {
-      button.addEventListener('click', () => {
-        panel.querySelectorAll<HTMLButtonElement>('.boost-plan-option').forEach((peer) => {
-          peer.setAttribute('aria-pressed', peer === button ? 'true' : 'false')
-        })
-      })
-    })
+  function waitlistOptedIn(): boolean {
+    return Boolean(document.querySelector<HTMLInputElement>('#console-boost-waitlist-opt-in')?.checked)
+  }
 
+  document.querySelectorAll<HTMLElement>('.boost-listing').forEach((panel) => {
     panel.querySelector<HTMLButtonElement>('.boost-checkout')?.addEventListener('click', async () => {
       const listingId = panel.dataset.listingId
       if (!listingId) return
-      const plan = currentPlan(panel)
+      const plan = selectedPlan()
       const button = panel.querySelector<HTMLButtonElement>('.boost-checkout')
       if (button) button.disabled = true
       try {
@@ -141,6 +200,30 @@ const formatDate = (value: string) =>
         window.location.href = data.url
       } catch (err) {
         alert(err instanceof Error ? err.message : 'Checkout failed')
+        if (button) button.disabled = false
+      }
+    })
+
+    panel.querySelector<HTMLButtonElement>('.boost-waitlist')?.addEventListener('click', async () => {
+      const listingId = panel.dataset.listingId
+      if (!listingId) return
+      if (!waitlistOptedIn()) {
+        alert('Tick “Email me when a Featured spot opens” above first.')
+        return
+      }
+      const button = panel.querySelector<HTMLButtonElement>('.boost-waitlist')
+      if (button) button.disabled = true
+      try {
+        const response = await fetch('/api/directory-boost-waitlist/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ listing_id: listingId, preferred_plan: selectedPlan() }),
+        })
+        const data = (await response.json()) as { ok?: boolean; error?: string }
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Could not join the waitlist')
+        if (button) button.textContent = "You're on the waitlist"
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Could not join the waitlist')
         if (button) button.disabled = false
       }
     })

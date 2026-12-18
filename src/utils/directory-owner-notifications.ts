@@ -2,10 +2,14 @@ export type OwnerNotificationType =
   | 'listing_published'
   | 'listing_edit_approved'
   | 'listing_submitted'
+  | 'admin_listing_submitted'
+  | 'admin_listing_edit_submitted'
   | 'changes_requested'
   | 'listing_not_approved'
   | 'boost_activated'
   | 'boost_ended'
+
+const REVIEW_QUEUE = '/console/admin/directory/'
 
 export type OwnerNotificationRow = {
   id: string
@@ -88,6 +92,18 @@ export function formatOwnerNotification(options: {
         body: '',
         link: CONSOLE_HOME,
       }
+    case 'admin_listing_submitted':
+      return {
+        title: `${name} submitted a new listing for review`,
+        body: '',
+        link: REVIEW_QUEUE,
+      }
+    case 'admin_listing_edit_submitted':
+      return {
+        title: `${name} sent an edit for review`,
+        body: '',
+        link: REVIEW_QUEUE,
+      }
     case 'changes_requested': {
       const note = options.reviewNotes?.trim() || ''
       return {
@@ -130,12 +146,31 @@ export function notificationTone(type: string): 'success' | 'warning' | 'info' |
     case 'listing_not_approved':
       return 'warning'
     case 'listing_submitted':
+    case 'admin_listing_submitted':
+    case 'admin_listing_edit_submitted':
       return 'info'
     case 'boost_ended':
       return 'neutral'
     default:
       return 'info'
   }
+}
+
+/** Return an http(s) href, or null when the value must stay plain text. */
+export function safeHttpUrl(value: string | null | undefined): string | null {
+  const trimmed = String(value ?? '').trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    return parsed.href
+  } catch {
+    return null
+  }
+}
+
+export function isReviewQueueLinkField(key: string): boolean {
+  return key === 'website' || key === 'url' || key === 'program_url'
 }
 
 export function formatRelativeTime(iso: string, nowMs = Date.now()): string {
@@ -211,6 +246,54 @@ export async function notifyOwnerInApp(options: {
     body: formatted.body,
     link: formatted.link,
   })
+}
+
+async function listDirectoryAdminIds(): Promise<string[]> {
+  try {
+    const client = await getServiceClient()
+    const { data, error } = await client.from('directory_admins').select('user_id')
+    if (error) {
+      console.error('[directory-notifications] admin list failed', { code: error.code, message: error.message })
+      return []
+    }
+    return (data ?? [])
+      .map((row) => String((row as { user_id?: string }).user_id || '').trim())
+      .filter(Boolean)
+  } catch (err) {
+    console.error('[directory-notifications] admin list error', {
+      message: err instanceof Error ? err.message : 'unknown',
+    })
+    return []
+  }
+}
+
+/** In-app bell rows for every directory admin. Does not email. */
+export async function notifyAdminsListingSubmittedInApp(options: {
+  listingId?: string | null
+  listingTitle: string
+  isNewListing: boolean
+}): Promise<number> {
+  const type: OwnerNotificationType = options.isNewListing
+    ? 'admin_listing_submitted'
+    : 'admin_listing_edit_submitted'
+  const formatted = formatOwnerNotification({
+    type,
+    listingTitle: options.listingTitle,
+  })
+  const adminIds = await listDirectoryAdminIds()
+  let created = 0
+  for (const userId of adminIds) {
+    const id = await createOwnerNotification({
+      userId,
+      listingId: options.listingId,
+      type,
+      title: formatted.title,
+      body: formatted.body,
+      link: formatted.link,
+    })
+    if (id) created += 1
+  }
+  return created
 }
 
 export async function listingNotifyContext(listingId: string): Promise<{ title: string; isLive: boolean }> {

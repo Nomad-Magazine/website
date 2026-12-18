@@ -68,8 +68,10 @@ describe('boost plan persistence helpers', () => {
 
   test('admin email note always includes the chosen plan', () => {
     expect(addListingBoostNote('free')).toContain('Free listing')
-    expect(addListingBoostNote('monthly')).toContain('Boost monthly')
-    expect(addListingBoostNote('yearly')).toContain('Boost yearly')
+    expect(addListingBoostNote('monthly')).toContain('Monthly Spotlight')
+    expect(addListingBoostNote('yearly')).toContain('Annual Spotlight')
+    expect(addListingBoostNote('monthly')).toContain('payment pending')
+    expect(addListingBoostNote('monthly', 'paid')).toMatch(/\bpaid\b/)
   })
 
   test('preserves boost_plan on edit when p_boost_plan is omitted', () => {
@@ -133,7 +135,7 @@ describe('SmartSuite payload mapping', () => {
     expect(fields.specialOffer).toBe('10% off')
     expect(fields.contactName).toBe('Ada Lovelace')
     expect(fields.email).toBe('ada@example.test')
-    expect(fields.notes).toContain('Boost yearly')
+    expect(fields.notes).toContain('Annual Spotlight')
     expect(fields.notes).toContain('Newsletter opt-in: yes')
   })
 
@@ -196,6 +198,37 @@ describe('directory-submission redirect target', () => {
 
   test('wizard steps still end with verify', () => {
     expect(ADD_LISTING_STEPS.map((step) => step.id)).toEqual(['business', 'about', 'logo', 'boost', 'verify'])
+  })
+})
+
+describe('logo upload control markup', () => {
+  const page = readFileSync(join(import.meta.dir, '../src/pages/nomad-directory-add.astro'), 'utf8')
+  const logoStep = page.slice(page.indexOf('data-step="logo"'), page.indexOf('data-step="boost"'))
+
+  test('file input is a full-size opacity-0 overlay, not sr-only clipped', () => {
+    expect(logoStep).toContain('id="logo"')
+    expect(logoStep).toMatch(/class="[^"]*absolute inset-0[^"]*opacity-0/)
+    expect(logoStep).not.toMatch(/id="logo"[^>]*class="[^"]*sr-only/)
+    expect(logoStep).not.toMatch(/class="sr-only"[^>]*id="logo"/)
+  })
+
+  test('preview square and choose control both target the logo input', () => {
+    expect(logoStep).toContain('for="logo"')
+    expect(logoStep).toContain('id="logo-preview"')
+    expect(logoStep).toContain('focus-within:ring-2')
+  })
+
+  test('fallback mailto is shown for upload trouble', () => {
+    expect(logoStep).toContain('id="logo-fallback"')
+    expect(logoStep).toContain('mailto:hey@nomad-magazine.com')
+    expect(logoStep).toContain('Trouble uploading?')
+  })
+
+  test('paste-link option sits alongside file upload', () => {
+    expect(logoStep).toContain('id="logo-url"')
+    expect(logoStep).toContain('id="logo-url-apply"')
+    expect(logoStep).toContain('Or paste a logo link')
+    expect(logoStep).toContain('paste a link to one')
   })
 })
 

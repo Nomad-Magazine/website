@@ -12,6 +12,7 @@ import {
   normalizeBoostPlan,
   type SmartSuiteListingFields,
 } from './directory-smartsuite-sync'
+import { approveSyncPublishedFlag } from './directory-listing-visibility'
 
 async function logoFileFromImage(image: string): Promise<File | null> {
   const value = image.trim()
@@ -77,8 +78,11 @@ export async function syncApprovedListingToSmartSuite(options: {
   email: string
   boostPlan?: string | null
   newsletterOptIn?: boolean
+  /** When the owner hid the listing, keep SmartSuite unpublished on Approve. */
+  ownerHidden?: boolean | null
 }): Promise<{ ok: boolean; legacyId?: string; error?: string }> {
   try {
+    const published = approveSyncPublishedFlag(options.ownerHidden)
     const fields = fieldsFromListing({
       draft: options.draft,
       contactFirstName: options.contactFirstName,
@@ -86,7 +90,7 @@ export async function syncApprovedListingToSmartSuite(options: {
       email: options.email,
       boostPlan: options.boostPlan,
       newsletterOptIn: Boolean(options.newsletterOptIn),
-      published: true,
+      published,
     })
     const logo = await logoFileFromImage(options.draft.image)
 
@@ -111,7 +115,7 @@ export async function syncApprovedListingToSmartSuite(options: {
         email: fields.email,
         location: fields.location,
         notes: fields.notes,
-        published: true,
+        published,
       },
       { logo },
     )

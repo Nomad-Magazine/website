@@ -1,18 +1,28 @@
 import { env } from 'cloudflare:workers'
 import { serviceClient } from './directory-vote-cast'
 import {
+  buildAdminBoostOverCapRefundEmail,
+  buildAdminBoostWaitlistEmail,
+  buildAdminReviewOrderEmail,
   buildAdminSubmissionEmail,
+  buildAdminVisibilityEmail,
   buildOwnerApprovalEmail,
+  buildOwnerBoostOverCapRefundEmail,
+  buildOwnerBoostWaitlistSpotOpenEmail,
   buildOwnerChangesRequestedEmail,
+  buildOwnerListingRejectedEmail,
+  buildOwnerReviewOrderConfirmationEmail,
   type ApprovalEmailContent,
 } from './directory-console-email'
+import type { ReviewOffer } from './directory-review-offer'
+import { ADD_LISTING_BOOST_PLANS } from './directory-add-listing'
 import {
   applyDirectoryEmailSubject,
   isDirectoryEmailLive,
   resolveConsoleNotificationRecipient,
   type DirectoryEmailEnv,
 } from './directory-console-email-routing'
-import { notifyOwnerInApp } from './directory-owner-notifications'
+import { notifyAdminsListingSubmittedInApp, notifyOwnerInApp } from './directory-owner-notifications'
 
 type ResendResult = { ok: boolean; status?: number; error?: string }
 
@@ -126,6 +136,9 @@ export function notifyOwnerListingApproved(options: {
   /** Managed listing uuid for in-console notification rows. */
   managedListingId?: string
   origin?: string
+  /** Paid/active Boost already on this listing — skip the upsell line. */
+  boostActive?: boolean
+  reviewOffer?: ReviewOffer | null
 }): Promise<boolean> {
   return safeNotify(async () => {
     await notifyOwnerInApp({
@@ -135,11 +148,17 @@ export function notifyOwnerListingApproved(options: {
       listingTitle: options.title,
     })
     const base = siteOrigin(options.origin)
+    const consoleUrl = `${base}/console/`
     const content = buildOwnerApprovalEmail({
       title: options.title,
       firstPublish: options.firstPublish,
+      boostActive: options.boostActive,
+      reviewOffer: options.reviewOffer ?? null,
+      reviewCtaUrl: options.reviewOffer
+        ? `${consoleUrl}?review_listing=${encodeURIComponent(options.managedListingId || '')}`
+        : undefined,
       directoryUrl: options.listingId ? `${base}/nomad_directory/#listing-${encodeURIComponent(options.listingId)}` : `${base}/nomad_directory/`,
-      consoleUrl: `${base}/console/`,
+      consoleUrl,
     })
     return deliverOwnerEmail(options.ownerId, content)
   })
@@ -172,6 +191,25 @@ export function notifyOwnerListingChangesRequested(options: {
   })
 }
 
+export function notifyOwnerListingRejected(options: {
+  ownerId: string
+  title: string
+  feedback: string
+  boostRefunded?: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildOwnerListingRejectedEmail({
+      title: options.title,
+      feedback: options.feedback,
+      boostRefunded: options.boostRefunded,
+      consoleUrl: `${base}/console/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
+  })
+}
+
 export function notifyAdminListingSubmitted(options: {
   title: string
   isNewListing: boolean
@@ -189,6 +227,11 @@ export function notifyAdminListingSubmitted(options: {
         listingTitle: options.title,
       })
     }
+    await notifyAdminsListingSubmittedInApp({
+      listingId: options.managedListingId,
+      listingTitle: options.title,
+      isNewListing: options.isNewListing,
+    })
     const routing = emailEnv()
     const adminLive =
       optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
@@ -202,5 +245,150 @@ export function notifyAdminListingSubmitted(options: {
     })
     const result = await sendResend(to, content, { testMode })
     return result.ok
+  })
+}
+
+export function notifyAdminListingVisibility(options: {
+  title: string
+  action: 'hide' | 'show'
+  origin?: string
+  ownerEmail?: string
+  note?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const routing = emailEnv()
+    const adminLive =
+      optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
+    const { to, testMode } = resolveConsoleNotificationRecipient(routing, adminLive)
+    const base = siteOrigin(options.origin)
+    const content = buildAdminVisibilityEmail({
+      title: options.title,
+      action: options.action,
+      consoleUrl: `${base}/console/`,
+      ownerEmail: options.ownerEmail,
+      note: options.note,
+    })
+    const result = await sendResend(to, content, { testMode })
+    return result.ok
+  })
+}
+
+async function deliverAdminEmail(content: ApprovalEmailContent, origin?: string): Promise<boolean> {
+  const routing = emailEnv()
+  const adminLive = optionalBinding('DIRECTORY_ADMIN_NOTIFY_EMAIL') ?? 'hey@nomad-magazine.com'
+  const { to, testMode } = resolveConsoleNotificationRecipient(routing, adminLive)
+  void origin
+  const result = await sendResend(to, content, { testMode })
+  return result.ok
+}
+
+export function notifyOwnerBoostOverCapRefund(options: {
+  ownerId: string
+  title: string
+  refunded: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildOwnerBoostOverCapRefundEmail({
+      title: options.title,
+      refunded: options.refunded,
+      consoleUrl: `${base}/console/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
+  })
+}
+
+export function notifyAdminBoostOverCapRefund(options: {
+  title: string
+  listingId: string
+  refunded: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildAdminBoostOverCapRefundEmail({
+      title: options.title,
+      listingId: options.listingId,
+      refunded: options.refunded,
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    return deliverAdminEmail(content, options.origin)
+  })
+}
+
+export function notifyAdminBoostWaitlist(options: {
+  title: string
+  ownerEmail: string
+  preferredPlan: string
+  note?: string
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildAdminBoostWaitlistEmail({
+      title: options.title,
+      ownerEmail: options.ownerEmail,
+      preferredPlan: options.preferredPlan,
+      note: options.note,
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    return deliverAdminEmail(content, options.origin)
+  })
+}
+
+export function notifyOwnerBoostWaitlistSpotOpen(options: {
+  ownerId: string
+  title: string
+  preferredPlan: 'monthly' | 'yearly'
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const plan = ADD_LISTING_BOOST_PLANS[options.preferredPlan]
+    const content = buildOwnerBoostWaitlistSpotOpenEmail({
+      title: options.title,
+      preferredPlan: `${plan.label} (${plan.price})`,
+      boostUrl: `${base}/console/boost/`,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
+  })
+}
+
+export function notifyAdminReviewOrderPaid(options: {
+  title: string
+  listingId: string
+  offer: ReviewOffer
+  amount: number
+  ownerEmail: string
+  featuredPending?: boolean
+  origin?: string
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const base = siteOrigin(options.origin)
+    const content = buildAdminReviewOrderEmail({
+      title: options.title,
+      listingId: options.listingId,
+      offer: options.offer,
+      amountCents: options.amount,
+      ownerEmail: options.ownerEmail,
+      featuredPending: options.featuredPending,
+      reviewQueueUrl: `${base}/console/admin/directory/`,
+    })
+    return deliverAdminEmail(content, options.origin)
+  })
+}
+
+export function notifyOwnerReviewOrderPaid(options: {
+  ownerId: string
+  title: string
+  offer: ReviewOffer
+}): Promise<boolean> {
+  return safeNotify(async () => {
+    const content = buildOwnerReviewOrderConfirmationEmail({
+      title: options.title,
+      offer: options.offer,
+    })
+    return deliverOwnerEmail(options.ownerId, content)
   })
 }

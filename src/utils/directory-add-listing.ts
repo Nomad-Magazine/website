@@ -5,13 +5,26 @@ export const ADD_LISTING_STEPS = [
   { id: 'business', label: 'Business' },
   { id: 'about', label: 'Details' },
   { id: 'logo', label: 'Logo' },
-  { id: 'boost', label: 'Preview' },
+  { id: 'boost', label: 'Boost' },
   { id: 'verify', label: 'Email' },
 ] as const
 export type AddListingStepId = (typeof ADD_LISTING_STEPS)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
 export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string; newsletter_opt_in: boolean }
 export type AddListingErrors = Partial<Record<keyof AddListingValues | 'logo', string>>
+
+export type AddListingBoostPlan = {
+  label: string
+  /** Compact price string used in admin notes and the done screen (keep stable). */
+  price: string
+  /** Large figure on the plan card (yearly shows monthly equivalent). */
+  priceMain: string
+  period: string
+  blurb: string
+  billedAs?: string
+  savingsBadge?: string
+  recommended?: boolean
+}
 
 export const emptyAddListing: AddListingValues = {
   title: '',
@@ -20,17 +33,104 @@ export const emptyAddListing: AddListingValues = {
   description: '',
   location: '',
   special_offer: '',
-  boost: 'free',
+  // Monthly is the conversion default; free is a third plan card on the Boost step.
+  boost: 'monthly',
   email: '',
   contact_first_name: '',
   contact_last_name: '',
-  newsletter_opt_in: false,
+  // Public add form defaults to opted-in; users can still uncheck.
+  newsletter_opt_in: true,
 }
 
-/** Paid options shown on the upsell step; prices match the existing Stripe Boost prices (console /console/boost/). */
-export const ADD_LISTING_BOOST_PLANS: Record<Exclude<AddListingBoost, 'free'>, { label: string; price: string }> = {
-  monthly: { label: 'Boost monthly', price: '€19 / month' },
-  yearly: { label: 'Boost yearly', price: '€190 / year' },
+/**
+ * Merge a localStorage draft onto empty defaults.
+ * Missing `newsletter_opt_in` stays true (default checked). An explicit `false` is kept.
+ */
+export function mergeAddListingDraft(saved?: Partial<AddListingValues> | null): AddListingValues {
+  return { ...emptyAddListing, ...(saved || {}) }
+}
+
+/** Options shown on the upsell step; paid prices match Stripe Boost (console /console/boost/). */
+export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPlan> = {
+  monthly: {
+    label: 'Monthly Spotlight',
+    price: '€19 / month',
+    priceMain: '€19',
+    period: '/ month',
+    blurb: 'Low-risk way to test visibility · Cancel anytime',
+    recommended: true,
+  },
+  yearly: {
+    label: 'Annual Spotlight',
+    price: '€190 / year',
+    priceMain: '€15.83',
+    period: '/ month',
+    billedAs: '€190 billed yearly',
+    savingsBadge: 'Save 2 months',
+    blurb: 'Lock in your spot for a full year and get 2 months free',
+  },
+  free: {
+    label: 'Free listing',
+    price: '€0',
+    priceMain: '€0',
+    period: '',
+    blurb: 'Standard listing, no Featured spot',
+  },
+}
+
+export const ADD_LISTING_BOOST_HEADING = 'Get discovered first by nomads planning their next move'
+
+/**
+ * Live directory `numberOfItems` was 267 (2026-12-14). Round down to nearest 10 for honest scarcity copy.
+ * Public card still shows the SPONSORED disclosure label; marketing uses “Featured”.
+ */
+export const ADD_LISTING_BOOST_SUBLINE = 'Stand out from 260+ listings. Only 4 Featured spots available.'
+
+/** Benefit bullets for the Boost upsell step (shared with the page for a single source of copy). */
+export const ADD_LISTING_BOOST_BENEFITS = [
+  'Prime homepage & directory placement: appear first on the Nomad Magazine homepage and at the top of the directory, above the regular listings.',
+  'Targeted category & country visibility: reach readers browsing your category or country.',
+  'A highlighted card that draws the eye and signals an active, trusted brand.',
+] as const
+
+/** Honest scarcity line — matches SPOTLIGHT_MAX_SPONSORED in directory-spotlight. */
+export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Featured spots'
+
+export const ADD_LISTING_BOOST_PAY_COPY =
+  "You'll pay securely with Stripe after confirming your email. If your listing isn't approved, you get a full refund."
+
+/** Short transparency note for console / surfaces that are not mid email-verify. */
+export const ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE =
+  'Sponsored cards are clearly labelled SPONSORED. Secure checkout via Stripe — cancel anytime.'
+
+/** Pending listing paid from console or add-flow: Spotlight is gated on approval. */
+export const ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE =
+  "Your Spotlight starts when the listing is approved. Full refund if it isn't."
+
+/** Owner console eligibility one-liner (approved live or any pending review). */
+export const CONSOLE_BOOST_ELIGIBILITY_NOTE =
+  'Sponsorship is for approved listings, or listings pending review.'
+
+export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
+  'All 4 Featured spots are taken. Submit free now.'
+
+/** Console Boost sold-out banner — waitlist join + spot-open email are real. */
+export const CONSOLE_BOOST_SOLD_OUT_COPY =
+  "All 4 Featured spots are taken. Join the waitlist below and we'll email you when one opens."
+
+/** Public /feature-your-business/ sold-out banner (no add-form “Submit free now”). */
+export const FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY =
+  'All 4 Featured spots are taken. A waitlist is open.'
+
+export const ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL = 'Email me when a Featured spot opens'
+
+/** Console CTA when the owner has no listing yet. */
+export const CONSOLE_BOOST_ADD_LISTING_HREF = '/nomad-directory-add/?plan=monthly'
+
+/** Admin / review note when a free submit happens while Featured spots are full. */
+export function addListingBoostWaitlistNote(preferredPlan: 'monthly' | 'yearly'): string {
+  const plan = ADD_LISTING_BOOST_PLANS[preferredPlan]
+  return `Boost waitlist: owner wants ${plan.label} (${plan.price}) when a Featured spot opens.`
 }
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
@@ -59,7 +159,7 @@ export function validateAddListing(
   values: AddListingValues,
   categories: readonly string[],
   step?: AddListingStepId,
-  options: { hasLogo?: boolean } = {},
+  options: { hasLogo?: boolean; requireEmail?: boolean } = {},
 ): AddListingErrors {
   const errors: AddListingErrors = {}
   const only = step ? new Set(fieldsByStep[step]) : null
@@ -88,9 +188,10 @@ export function validateAddListing(
     check('logo', options.hasLogo ? false : 'Upload a logo to continue.')
   }
   if (step === 'verify') {
-    // Only check email if not provided (signed-in visitors don't need to re-enter email)
-    if (values.email.trim()) {
-      check('email', !emailPattern.test(values.email.trim()) ? 'Enter a valid email address.' : false)
+    const email = values.email.trim()
+    // Signed-in visitors skip the email field; unsigned must enter a valid address (inline, not only a top alert).
+    if (options.requireEmail || email) {
+      check('email', !email ? 'Enter your email address.' : !emailPattern.test(email) ? 'Enter a valid email address.' : false)
     }
     const firstName = values.contact_first_name.trim()
     const lastName = values.contact_last_name.trim()
@@ -98,6 +199,12 @@ export function validateAddListing(
     check('contact_last_name', !lastName ? 'Enter your last name.' : lastName.length < 1 || lastName.length > 100 ? 'Use 1–100 characters for your last name.' : false)
   }
   return errors
+}
+
+/** Normalize a pasted email OTP (spaces / dashes) to 6 digits, or null if incomplete. */
+export function normalizeEmailOtp(raw: string): string | null {
+  const digits = String(raw || '').replace(/\D/g, '')
+  return /^\d{6}$/.test(digits) ? digits : null
 }
 
 /** The listing payload saved through directory_save_listing (same shape as the console form). */
@@ -113,15 +220,15 @@ export function addListingPayload(values: AddListingValues, image = ''): Listing
   }
 }
 
+export type AddListingBoostPaymentState = 'unpaid' | 'paid' | 'unknown'
+
 /** One line for the admin review email with the Boost plan chosen on the upsell step. */
-export function addListingBoostNote(boost: AddListingBoost): string {
-  if (boost === 'free') return 'Boost plan chosen: Free listing.'
+export function addListingBoostNote(
+  boost: AddListingBoost,
+  payment: AddListingBoostPaymentState = 'unpaid',
+): string {
+  if (boost === 'free') return 'Boost: Free listing.'
   const plan = ADD_LISTING_BOOST_PLANS[boost]
-  return (
-    'Boost plan chosen: ' +
-    plan.label +
-    ' (' +
-    plan.price +
-    '). Nothing was charged; they can start it from Boost in the console once the listing is approved.'
-  )
+  const status = payment === 'paid' ? 'paid' : 'payment pending'
+  return `${plan.label}, ${status} (${plan.price}). Boost goes live only on approval.`
 }

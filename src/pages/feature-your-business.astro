@@ -1,0 +1,212 @@
+---
+export const prerender = true
+
+import Layout, { type SEOProps } from '~/layouts/Layout.astro'
+import DirectoryBoostOffer from '~/components/DirectoryBoostOffer.astro'
+import {
+  ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE,
+  FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY,
+} from '~/utils/directory-add-listing'
+import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
+import { featuredSpotsLeftLabel } from '~/utils/directory-boost-availability'
+
+const maxSpots = SPOTLIGHT_MAX_SPONSORED
+const defaultSubline = `Only ${maxSpots} Featured spots available. Starting at €19/month.`
+
+const title = 'Feature Your Business in Nomad Directory Spotlight'
+const description =
+  'Get featured at the top of the Nomad Directory. Only 4 Featured spots, starting at €19/month. Homepage and directory Spotlight — clearly labelled SPONSORED.'
+
+const seo: SEOProps = {
+  title,
+  description,
+  image: 'https://nomad-magazine.com/images/Nomad-directory.webp',
+  canonical: 'https://nomad-magazine.com/feature-your-business/',
+  keywords:
+    'feature business nomad directory, sponsored spotlight, nomad directory featured listing, digital nomad advertising',
+  ogType: 'website',
+  ldJSON: {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: title,
+    description,
+    url: 'https://nomad-magazine.com/feature-your-business/',
+    provider: {
+      '@type': 'Organization',
+      name: 'Nomad Magazine',
+      url: 'https://nomad-magazine.com/',
+    },
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'EUR',
+      price: '19',
+      availability: 'https://schema.org/LimitedAvailability',
+      url: 'https://nomad-magazine.com/feature-your-business/',
+    },
+  },
+}
+
+const primaryButton =
+  'inline-flex items-center justify-center rounded-lg bg-yellow-400 px-5 py-3 text-sm font-bold text-black transition hover:bg-yellow-300 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none'
+const secondaryButton =
+  'inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-900 transition hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none'
+---
+
+<Layout seo={seo}>
+  <div class="bg-neutral-50">
+    <section class="border-b border-neutral-200 bg-white" data-track-placement="feature your business">
+      <div class="mx-auto max-w-3xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-amber-700">Nomad Directory</p>
+
+        <div class="mt-4">
+          <DirectoryBoostOffer
+            includeFree={false}
+            payNote="none"
+            selected="monthly"
+            planName="feature-boost-plan"
+            idPrefix="feature-boost"
+            soldOut={false}
+            soldOutHiddenUntilClient={true}
+            soldOutCopy={FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY}
+            showWaitlistOptIn={false}
+            showPlacementPreviews={true}
+            headingLevel="h1"
+            heading="Get featured at the top of the Nomad Directory"
+            subline={defaultSubline}
+            headingClass="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl"
+          />
+        </div>
+
+        <p
+          id="feature-spots-left"
+          class="mt-3 text-sm font-semibold text-amber-900 tabular-nums"
+          data-feature-spots-left
+          aria-live="polite"
+        >
+          {featuredSpotsLeftLabel(maxSpots, maxSpots)}
+        </p>
+
+        <p class="mt-4 text-sm text-gray-600">{ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE}</p>
+
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <a
+            id="feature-cta-primary"
+            href="/nomad-directory-add/?plan=monthly"
+            class={primaryButton}
+            data-feature-cta="primary_add"
+            data-track-label="Add your business and get featured"
+          >
+            Add your business &amp; get featured →
+          </a>
+          <a
+            id="feature-cta-secondary"
+            href="/nomad-directory-edit/?next=%2Fconsole%2Fboost%2F"
+            class={secondaryButton}
+            data-feature-cta="secondary_boost"
+            data-track-label="Already listed? Boost your listing"
+          >
+            Already listed? Boost your listing →
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+</Layout>
+
+<script>
+  import {
+    boostAvailabilityFromOccupied,
+    featuredSpotsLeftLabel,
+    type BoostAvailabilityPayload,
+  } from '~/utils/directory-boost-availability'
+  import { trackFeatureYourBusinessCta } from '~/utils/feature-your-business-analytics'
+  import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
+
+  let soldOut = false
+
+  function selectedPlan(): 'monthly' | 'yearly' {
+    const checked = document.querySelector<HTMLInputElement>('input[name="feature-boost-plan"]:checked')
+    return checked?.value === 'yearly' ? 'yearly' : 'monthly'
+  }
+
+  function syncCtas() {
+    const primary = document.getElementById('feature-cta-primary')
+    const secondary = document.getElementById('feature-cta-secondary')
+    if (!(primary instanceof HTMLAnchorElement) || !(secondary instanceof HTMLAnchorElement)) return
+
+    if (soldOut) {
+      primary.href = '/nomad-directory-add/'
+      primary.textContent = 'Add your business for free →'
+      primary.setAttribute('data-track-label', 'Add your business for free')
+      secondary.textContent = 'Already listed? Join the waitlist →'
+      secondary.setAttribute('data-track-label', 'Already listed? Join the waitlist')
+    } else {
+      primary.href = `/nomad-directory-add/?plan=${selectedPlan()}`
+      primary.textContent = 'Add your business & get featured →'
+      primary.setAttribute('data-track-label', 'Add your business and get featured')
+      secondary.textContent = 'Already listed? Boost your listing →'
+      secondary.setAttribute('data-track-label', 'Already listed? Boost your listing')
+    }
+  }
+
+  function applyAvailability(data: BoostAvailabilityPayload) {
+    soldOut = data.sold_out
+    const banner = document.getElementById('feature-boost-sold-out')
+    const plans = document.getElementById('feature-boost-plans')
+    const spots = document.getElementById('feature-spots-left')
+    const subline = document.querySelector<HTMLElement>('[data-boost-offer-subline]')
+
+    if (banner) {
+      banner.classList.toggle('hidden', !soldOut)
+      if (soldOut) banner.setAttribute('data-boost-sold-out', '1')
+      else banner.removeAttribute('data-boost-sold-out')
+    }
+    if (plans) plans.classList.toggle('hidden', soldOut)
+    if (spots) {
+      spots.textContent = soldOut
+        ? `0 of ${data.max} spots left — waitlist open`
+        : featuredSpotsLeftLabel(data.spots_left, data.max)
+    }
+    if (subline) {
+      subline.textContent = soldOut
+        ? `All ${data.max} Featured spots are taken. Starting at €19/month when a spot opens.`
+        : `Only ${data.max} Featured spots available. Starting at €19/month.`
+    }
+    syncCtas()
+  }
+
+  async function refreshAvailability() {
+    try {
+      const response = await fetch('/api/directory-boost-availability/', { credentials: 'same-origin' })
+      const raw = (await response.json().catch(() => ({}))) as Partial<BoostAvailabilityPayload>
+      const occupied =
+        typeof raw.occupied === 'number'
+          ? raw.occupied
+          : typeof raw.spots_left === 'number' && typeof raw.max === 'number'
+            ? Math.max(0, raw.max - raw.spots_left)
+            : raw.sold_out
+              ? SPOTLIGHT_MAX_SPONSORED
+              : 0
+      const max = typeof raw.max === 'number' ? raw.max : SPOTLIGHT_MAX_SPONSORED
+      applyAvailability(boostAvailabilityFromOccupied(occupied, max))
+    } catch {
+      /* Keep static subline if availability is unreachable. */
+    }
+  }
+
+  document.querySelectorAll<HTMLInputElement>('input[name="feature-boost-plan"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!soldOut) syncCtas()
+    })
+  })
+
+  document.querySelectorAll<HTMLAnchorElement>('[data-feature-cta]').forEach((link) => {
+    link.addEventListener('click', () => {
+      const cta = link.dataset.featureCta === 'secondary_boost' ? 'secondary_boost' : 'primary_add'
+      trackFeatureYourBusinessCta(cta, soldOut ? 'monthly' : selectedPlan())
+    })
+  })
+
+  syncCtas()
+  void refreshAvailability()
+</script>

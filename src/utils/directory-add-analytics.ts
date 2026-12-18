@@ -1,0 +1,89 @@
+/**
+ * GA4 funnel events for the public add-listing wizard.
+ * No PII: never send emails, names, or free-text that could identify a person.
+ */
+
+export type DirectoryAddBoostPlan = 'free' | 'monthly' | 'yearly'
+
+export type DirectoryAddFunnelEvent =
+  | 'directory_add_step_view'
+  | 'directory_add_step_complete'
+  | 'directory_add_boost_selected'
+  | 'directory_add_verification_email_sent'
+  | 'directory_add_email_verified'
+  | 'directory_add_submitted'
+  | 'directory_add_checkout_redirect'
+  | 'directory_add_publish_fee_notice'
+  | 'directory_add_publish_fee_checkout'
+  | 'directory_add_publish_fee_paid'
+  | 'directory_add_error'
+
+export type DirectoryAddErrorType = 'validation_step' | 'cross_browser_fallback'
+
+type Gtag = (command: 'event', name: string, params: Record<string, unknown>) => void
+
+/** Fire a GA4 event when gtag is available; never throw. */
+export function trackDirectoryAddEvent(
+  name: DirectoryAddFunnelEvent,
+  params: Record<string, string | number | boolean> = {},
+): void {
+  try {
+    const gtag = (typeof window !== 'undefined' ? (window as unknown as { gtag?: Gtag }).gtag : undefined)
+    if (typeof gtag !== 'function') return
+    gtag('event', name, { ...params })
+  } catch {
+    /* Tracking must never block the wizard. */
+  }
+}
+
+export function trackDirectoryAddStepView(stepName: string, stepNumber: number): void {
+  trackDirectoryAddEvent('directory_add_step_view', { step_name: stepName, step_number: stepNumber })
+}
+
+export function trackDirectoryAddStepComplete(stepName: string, stepNumber: number): void {
+  trackDirectoryAddEvent('directory_add_step_complete', { step_name: stepName, step_number: stepNumber })
+}
+
+let lastBoostSelected: DirectoryAddBoostPlan | null = null
+
+/** Fire once per chosen plan (change + Continue must not double-count the same choice). */
+export function trackDirectoryAddBoostSelected(plan: DirectoryAddBoostPlan): void {
+  if (lastBoostSelected === plan) return
+  lastBoostSelected = plan
+  trackDirectoryAddEvent('directory_add_boost_selected', { boost_plan: plan })
+}
+
+/** Test helper — resets the boost-selected dedupe latch. */
+export function resetDirectoryAddBoostSelectedDedupe(): void {
+  lastBoostSelected = null
+}
+
+export function trackDirectoryAddError(errorType: DirectoryAddErrorType, stepName?: string): void {
+  trackDirectoryAddEvent('directory_add_error', {
+    error_type: errorType,
+    ...(stepName ? { step_name: stepName } : {}),
+  })
+}
+
+let lastPublishFeeNoticeCategory: string | null = null
+
+/** Fire once per gated category while the fee notice is visible. */
+export function trackDirectoryAddPublishFeeNotice(category: string): void {
+  const label = String(category || '').trim()
+  if (!label || lastPublishFeeNoticeCategory === label) return
+  lastPublishFeeNoticeCategory = label
+  trackDirectoryAddEvent('directory_add_publish_fee_notice', { category: label })
+}
+
+/** Test helper — resets the fee-notice dedupe latch. */
+export function resetDirectoryAddPublishFeeNoticeDedupe(): void {
+  lastPublishFeeNoticeCategory = null
+}
+
+export function trackDirectoryAddPublishFeeCheckout(category: string): void {
+  trackDirectoryAddEvent('directory_add_publish_fee_checkout', { category: String(category || '').trim() })
+}
+
+export function trackDirectoryAddPublishFeePaid(category: string): void {
+  trackDirectoryAddEvent('directory_add_publish_fee_paid', { category: String(category || '').trim() })
+}

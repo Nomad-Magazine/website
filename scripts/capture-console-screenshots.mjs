@@ -12,6 +12,9 @@
  *        node scripts/capture-console-screenshots.mjs --set=copy --phase=after --out=pr-assets/console-copy
  *        node scripts/capture-console-screenshots.mjs --set=status-labels --phase=after --out=pr-assets/status-labels
  *        node scripts/capture-console-screenshots.mjs --set=review-queue --phase=after --out=pr-assets/review-queue
+ *        node scripts/capture-console-screenshots.mjs --set=hide-listing --phase=after --out=pr-assets/hide-listing
+ *        node scripts/capture-console-screenshots.mjs --set=confirm-listing --phase=before --out=pr-assets/listing-confirm
+ *        node scripts/capture-console-screenshots.mjs --set=confirm-listing --phase=after --out=pr-assets/listing-confirm
  */
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -32,8 +35,9 @@ const outDir = path.resolve(outArg?.slice(6) ?? path.join(root, 'pr-assets/pr-53
 const captureSet = process.argv.find((a) => a.startsWith('--set='))?.slice(6) ?? 'full'
 const touchup = process.argv.includes('--touchup')
 const indexPath = path.join(root, 'src/pages/console/index.astro')
+const adminDirectoryPath = path.join(root, 'src/pages/console/admin/directory.astro')
 const layoutPath = path.join(root, 'src/layouts/console/ConsoleLayout.astro')
-const consoleUiSets = new Set(['listing-cards', 'pr-54', 'auto-claim'])
+const consoleUiSets = new Set(['listing-cards', 'pr-54', 'auto-claim', 'confirm-listing'])
 const base = 'http://127.0.0.1:3000'
 const OWNER = '00000000-0000-4000-8000-000000000001'
 const ANON = 'local-test-public-key'
@@ -268,12 +272,49 @@ function applyFixture(mode) {
   } else if (mode === 'single') {
     fixtureListings = [allListings[0]]
     fixturePosts = allPosts.filter((post) => post.status !== 'pending')
+  } else if (mode === 'hidden') {
+    fixtureListings = [{ ...allListings[0], owner_hidden: true }]
+    fixturePosts = allPosts.filter((post) => post.status !== 'pending')
+    fixtureSponsorships = sponsorshipActive
+    autoClaimLinked = true
+  } else if (mode === 'confirm') {
+    fixtureListings = [
+      {
+        ...allListings[0],
+        last_confirmed_at: null,
+        updated_at: '2024-06-01T10:00:00Z',
+        created_at: '2023-01-01T10:00:00Z',
+      },
+    ]
+    fixturePosts = []
+    autoClaimLinked = true
+  } else if (mode === 'confirmed') {
+    fixtureListings = [
+      {
+        ...allListings[0],
+        last_confirmed_at: '2026-12-17T12:00:00Z',
+        updated_at: '2024-06-01T10:00:00Z',
+        created_at: '2023-01-01T10:00:00Z',
+      },
+      {
+        ...allListings[2],
+        status: 'approved',
+        published: allListings[2].published,
+        // Claimed legacy, never confirmed, never edited after claim → freshness null.
+        version: 1,
+        last_confirmed_at: null,
+        updated_at: '2024-01-15T10:00:00Z',
+        created_at: '2023-06-01T10:00:00Z',
+      },
+    ]
+    fixturePosts = []
+    autoClaimLinked = true
   } else if (mode === 'empty') {
     fixtureListings = []
     fixturePosts = []
     autoClaimLinked = false
   } else {
-    fixtureListings = allListings
+    fixtureListings = allListings.map((row) => ({ ...row, owner_hidden: false }))
     fixturePosts = allPosts
   }
 }
@@ -375,6 +416,95 @@ function createMock() {
         res.end(JSON.stringify(rows))
         return
       }
+      if (url.pathname === '/rest/v1/directory_owner_notifications') {
+        res.end('[]')
+        return
+      }
+      if (url.pathname === '/rest/v1/directory_review_orders') {
+        res.end('[]')
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_confirm_listing') {
+        const args = await bodyJson(req)
+        const now = '2026-12-17T12:00:00.000Z'
+        const id = String(args.p_id || '')
+        fixtureListings = fixtureListings.map((row) =>
+          row.id === id ? { ...row, last_confirmed_at: now } : row,
+        )
+        res.end(JSON.stringify(now))
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_admin_listing_freshness') {
+        const args = await bodyJson(req)
+        const exclude = args.p_exclude_coworking_coliving !== false
+        const managed = fixtureListings
+          .filter((row) => row.published != null)
+          .map((row) => {
+            const category = row.published?.category || row.draft?.category || ''
+            const draftDiffers =
+              JSON.stringify(row.draft ?? null) !== JSON.stringify(row.published ?? null)
+            const freshness =
+              row.last_confirmed_at ||
+              (row.legacy_id ? (draftDiffers ? row.updated_at : null) : row.updated_at || row.created_at)
+            return {
+              row_key: `managed:${row.id}`,
+              source: 'managed',
+              managed_id: row.id,
+              legacy_id: row.legacy_id,
+              title: row.published?.title || row.draft?.title || row.id,
+              category,
+              contact_email: 'owner@example.com',
+              claimed: true,
+              status: row.status,
+              version: row.version || 1,
+              last_confirmed_at: row.last_confirmed_at || null,
+              updated_at: row.updated_at || null,
+              created_at: row.created_at || null,
+              freshness_at: freshness,
+            }
+          })
+        const unclaimed = [
+          {
+            row_key: 'legacy:655f34669bac86d0f943d900',
+            source: 'legacy_unclaimed',
+            managed_id: null,
+            legacy_id: '655f34669bac86d0f943d900',
+            title: 'Atlas Remote Café',
+            category: 'Café',
+            contact_email: 'atlas@example.com',
+            claimed: false,
+            status: 'unclaimed',
+            version: 0,
+            last_confirmed_at: null,
+            updated_at: null,
+            created_at: null,
+            freshness_at: null,
+          },
+          {
+            row_key: 'legacy:655f34669bac86d0f943d901',
+            source: 'legacy_unclaimed',
+            managed_id: null,
+            legacy_id: '655f34669bac86d0f943d901',
+            title: 'Old Town Coworking',
+            category: 'Coworking',
+            contact_email: 'cowork@example.com',
+            claimed: false,
+            status: 'unclaimed',
+            version: 0,
+            last_confirmed_at: null,
+            updated_at: null,
+            created_at: null,
+            freshness_at: null,
+          },
+        ]
+        const rows = [...managed, ...unclaimed].filter((row) => {
+          if (!exclude) return true
+          const cat = String(row.category || '').toLowerCase()
+          return cat !== 'coworking' && cat !== 'coliving'
+        })
+        res.end(JSON.stringify(rows))
+        return
+      }
       if (url.pathname === '/rest/v1/rpc/directory_public_listings') {
         res.end(JSON.stringify(captureSet === 'owner-edits' ? ownerEditRows : []))
         return
@@ -453,6 +583,12 @@ async function capture(page, name, route, width, height, hooks = {}) {
     await page.locator('.listing-card .console-more-trigger').first().click()
     await page.waitForSelector('.listing-card .console-more-menu:not([hidden])')
   }
+  if (hooks.openHideDialog) {
+    await page.locator('.listing-card .console-more-trigger').first().click()
+    await page.waitForSelector('.listing-card .console-more-menu:not([hidden])')
+    await page.locator('[data-hide-listing]').first().click()
+    await page.waitForSelector('#visibility-listing-dialog:not([hidden])')
+  }
   const out = path.join(outDir, `${phase}-${name}-${width}.png`)
   await page.screenshot({ path: out, fullPage: true })
   return out
@@ -471,6 +607,7 @@ let dev
 let mock
 let savedCss
 let savedIndex
+let savedAdminDirectory
 let savedLayout
 let savedDevVars = false
 const files = []
@@ -481,6 +618,13 @@ try {
   if (phase === 'before' && consoleUiSets.has(captureSet)) {
     savedIndex = await readFile(indexPath, 'utf8')
     await writeFile(indexPath, execFileSync('git', ['show', 'origin/main:src/pages/console/index.astro'], { cwd: root, encoding: 'utf8' }))
+    if (captureSet === 'confirm-listing') {
+      savedAdminDirectory = await readFile(adminDirectoryPath, 'utf8')
+      await writeFile(
+        adminDirectoryPath,
+        execFileSync('git', ['show', 'origin/main:src/pages/console/admin/directory.astro'], { cwd: root, encoding: 'utf8' }),
+      )
+    }
     if (captureSet === 'pr-54') {
       savedLayout = await readFile(layoutPath, 'utf8')
       await writeFile(
@@ -503,7 +647,14 @@ try {
     savedDevVars = true
     await copyFile(devVars, `${devVars}.capture-bak`)
   } catch {}
-  await writeFile(devVars, `SUPABASE_URL=http://127.0.0.1:${mockPort}\nSUPABASE_ANON_KEY=${ANON}\n`)
+  await writeFile(
+    devVars,
+    [
+      `SUPABASE_URL=http://127.0.0.1:${mockPort}`,
+      `SUPABASE_ANON_KEY=${ANON}`,
+      `SUPABASE_SERVICE_ROLE_KEY=local-test-service-key`,
+    ].join('\n') + '\n',
+  )
 
   dev = spawn('bun', ['run', 'dev', '--port', '3000', '--host', '127.0.0.1'], {
     cwd: root,
@@ -628,6 +779,105 @@ try {
         )
       }
     }
+  } else if (captureSet === 'hide-listing') {
+    for (const [width, mobile] of [
+      [1280, false],
+      [390, true],
+    ]) {
+      const suffix = mobile ? '-mobile' : ''
+      files.push(
+        await capture(page, `more-menu${suffix}`, '/console/', width, mobile ? 1400 : 1100, {
+          fixture: 'single',
+          openMore: true,
+          admin: false,
+        }),
+      )
+      files.push(
+        await capture(page, `hide-dialog${suffix}`, '/console/', width, mobile ? 1400 : 1100, {
+          fixture: 'single',
+          sponsorship: 'active',
+          openHideDialog: true,
+          admin: false,
+        }),
+      )
+      files.push(
+        await capture(page, `hidden-state${suffix}`, '/console/', width, mobile ? 1400 : 1100, {
+          fixture: 'hidden',
+          sponsorship: 'active',
+          admin: false,
+        }),
+      )
+    }
+  } else if (captureSet === 'confirm-listing') {
+    for (const [width, mobile] of [
+      [1280, false],
+      [390, true],
+    ]) {
+      const suffix = mobile ? '-mobile' : ''
+      const height = mobile ? 1400 : 1100
+      if (phase === 'before') {
+        files.push(
+          await capture(page, `owner-card${suffix}`, '/console/', width, height, {
+            fixture: 'confirm',
+            admin: false,
+          }),
+        )
+        files.push(
+          await capture(page, `admin-directory${suffix}`, '/console/admin/directory/', width, height, {
+            fixture: 'confirmed',
+            admin: true,
+          }),
+        )
+      } else {
+        files.push(
+          await capture(page, `confirm-button${suffix}`, `/console/?confirm=${allListings[0].id}`, width, height, {
+            fixture: 'confirm',
+            admin: false,
+          }),
+        )
+        // Click confirm for real: assert no alert dialog and thanks notice is visible.
+        applyFixture('confirm')
+        setAdminRole(false)
+        setSponsorshipFixture('inactive')
+        await page.setViewportSize({ width, height })
+        page.once('dialog', (dialog) => {
+          throw new Error(`Unexpected confirm dialog: ${dialog.message()}`)
+        })
+        const clickResponse = await page.goto(`${base}/console/?confirm=${allListings[0].id}`, {
+          waitUntil: 'networkidle',
+        })
+        if (!clickResponse || clickResponse.status() >= 400) {
+          throw new Error(`/console/ confirm click setup returned ${clickResponse?.status()}`)
+        }
+        await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+        await page.locator('[data-confirm-listing]').first().click()
+        await page.waitForSelector('[data-confirm-flash]', { timeout: 5000 })
+        const flashText = await page.locator('[data-confirm-flash]').first().textContent()
+        if (!/still accurate/i.test(flashText || '')) {
+          throw new Error(`Expected thanks notice after confirm, got: ${flashText}`)
+        }
+        const confirmedLabel = await page.locator('[data-listing-confirmed-on]').first().textContent()
+        if (!/Confirmed on/i.test(confirmedLabel || '')) {
+          throw new Error(`Expected Confirmed on label, got: ${confirmedLabel}`)
+        }
+        const confirmedOut = path.join(outDir, `${phase}-confirmed-state${suffix}-${width}.png`)
+        await page.screenshot({ path: confirmedOut, fullPage: true })
+        files.push(confirmedOut)
+        files.push(
+          await capture(
+            page,
+            `admin-stale${suffix}`,
+            '/console/admin/directory/?stale_before=2025-01-01',
+            width,
+            height + 400,
+            {
+              fixture: 'confirmed',
+              admin: true,
+            },
+          ),
+        )
+      }
+    }
   } else {
     for (const [name, route] of routes) {
       files.push(await capture(page, name, route, 1280, 1000))
@@ -640,6 +890,7 @@ try {
   if (dev && !dev.killed) dev.kill('SIGTERM')
   if (mock) await new Promise((r) => mock.close(r))
   if (savedIndex) await writeFile(indexPath, savedIndex)
+  if (savedAdminDirectory) await writeFile(adminDirectoryPath, savedAdminDirectory)
   if (savedLayout) await writeFile(layoutPath, savedLayout)
   if (phase === 'before' && savedCss) await writeFile(consoleCss, savedCss)
   if (savedDevVars) await copyFile(`${devVars}.capture-bak`, devVars).then(() => unlink(`${devVars}.capture-bak`))

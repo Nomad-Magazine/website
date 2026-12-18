@@ -1,7 +1,7 @@
-const DIRECTORY_JOIN_FORM_ID = '8sFlvrVlDC'
-const SMARTSUITE_FORM_BASE = `https://form.smartsuite.com/s4tmc086/${DIRECTORY_JOIN_FORM_ID}`
+/** Public step-by-step add-listing form (replaces the SmartSuite join form CTAs). */
+export const DIRECTORY_JOIN_FORM_PATH = '/nomad-directory-add/'
 
-/** Post-submit landing page (SmartSuite `redirect` query param). */
+/** Post-submit landing page kept for legacy confirmation redirects. */
 export const DIRECTORY_JOIN_CONFIRMATION_PATH = '/nomad-directory-confirmation/'
 
 export function directoryJoinConfirmationUrl(site: URL | string = 'https://nomad-magazine.com/'): string {
@@ -11,8 +11,7 @@ export function directoryJoinConfirmationUrl(site: URL | string = 'https://nomad
 /** Alias kept for callers that named the post-submit URL “thank you”. */
 export const directoryJoinThankYouUrl = directoryJoinConfirmationUrl
 
-/** SmartSuite hosted form; opens in a new tab from site CTAs. */
-export function directoryJoinFormUrl(site: URL | string = 'https://nomad-magazine.com/'): string {
-  const redirect = encodeURIComponent(directoryJoinConfirmationUrl(site))
-  return `${SMARTSUITE_FORM_BASE}?redirect=${redirect}`
+/** Add-listing form path used by site CTAs. */
+export function directoryJoinFormUrl(_site: URL | string = 'https://nomad-magazine.com/'): string {
+  return DIRECTORY_JOIN_FORM_PATH
 }
