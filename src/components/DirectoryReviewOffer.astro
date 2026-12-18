@@ -6,7 +6,7 @@ interface Props {
   offer: ReviewOffer
   listingId: string
   /** Where checkout should return after Stripe. */
-  returnTo?: 'add-listing' | 'console'
+  returnTo?: 'add-listing' | 'console' | 'boost'
   /** Show the secondary dismiss control (confirmation screen). */
   showDismiss?: boolean
   theme?: 'light' | 'console'
@@ -17,7 +17,7 @@ interface Props {
 const {
   offer,
   listingId,
-  returnTo = 'console',
+  returnTo = 'boost',
   showDismiss = false,
   theme = 'light',
   id,
@@ -89,7 +89,7 @@ const light = theme === 'light'
       const errorEl = root.querySelector<HTMLElement>('[data-review-error]')
       const listingId = root.dataset.listingId || ''
       const offer = root.dataset.reviewOffer || ''
-      const returnTo = root.dataset.returnTo || 'console'
+      const returnTo = root.dataset.returnTo || 'boost'
 
       dismissBtn?.addEventListener('click', () => {
         root.classList.add('hidden')

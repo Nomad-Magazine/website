@@ -1,6 +1,7 @@
 ---
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import DirectoryBoostOffer from '~/components/DirectoryBoostOffer.astro'
+import DirectoryReviewOffer from '~/components/DirectoryReviewOffer.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { loadWorkspace, workspaceError, type WorkspaceListing } from '~/utils/directory-workspace'
 import {
@@ -18,12 +19,28 @@ import {
   CONSOLE_BOOST_ELIGIBILITY_NOTE,
   CONSOLE_BOOST_SOLD_OUT_COPY,
 } from '~/utils/directory-add-listing'
+import {
+  listingHasActiveBoostForReviewOffer,
+  listingHasReviewPage,
+  selectReviewOfferVariant,
+  type DirectoryReviewOrder,
+  type ReviewOffer,
+} from '~/utils/directory-review-offer'
+import { countSponsoredSalesOccupied } from '~/utils/directory-review-store'
+import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
 
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 let listings: WorkspaceListing[] = []
 let sponsorships = new Map<string, DirectorySponsorship>()
+const reviewOrders = new Map<string, DirectoryReviewOrder>()
+const reviewOffers = new Map<string, ReviewOffer>()
 let error = ''
 let sponsoredSoldOut = false
+const reviewFlash = Astro.url.searchParams.get('review')
+const reviewFlashListing =
+  Astro.url.searchParams.get('review_listing')?.trim() ||
+  Astro.url.searchParams.get('listing_id')?.trim() ||
+  ''
 
 try {
   const workspace = await loadWorkspace(supabase)
@@ -32,6 +49,8 @@ try {
   for (const row of (data ?? []) as DirectorySponsorship[]) {
     sponsorships.set(row.listing_id, row)
   }
+  // Same eligibility as review checkout (pending or approved+published, not owner-hidden).
+  // Draft/rejected listings that previously saw a non-checkoutable offer on /console/ are omitted.
   listings = workspace.listings.filter((listing) => listingVisibleOnConsoleBoost(listing))
   try {
     const { data: capRows } = await serviceClient()
@@ -41,6 +60,21 @@ try {
     sponsoredSoldOut = sponsoredSalesCapReached(capRows ?? [])
   } catch {
     sponsoredSoldOut = false
+  }
+  const { data: reviewRows } = await supabase.from('directory_review_orders').select('*').neq('status', 'refunded')
+  for (const row of (reviewRows ?? []) as DirectoryReviewOrder[]) {
+    reviewOrders.set(row.listing_id, row)
+  }
+  const occupied = await countSponsoredSalesOccupied()
+  for (const listing of listings) {
+    const order = reviewOrders.get(listing.id)
+    const sponsorship = sponsorships.get(listing.id)
+    const variant = selectReviewOfferVariant({
+      hasReviewPage: listingHasReviewPage(order ? [order] : []),
+      hasActiveBoost: listingHasActiveBoostForReviewOffer(sponsorship),
+      sponsoredSpotAvailable: occupied < SPOTLIGHT_MAX_SPONSORED,
+    })
+    if (variant !== 'hidden') reviewOffers.set(listing.id, variant)
   }
 } catch (err) {
   error = workspaceError(err)
@@ -65,6 +99,16 @@ const defaultPlan =
   )}
   {Astro.url.searchParams.get('canceled') === '1' && (
     <p role="status" class="notice">Checkout canceled. Your listing was not charged.</p>
+  )}
+  {reviewFlash === 'paid' && (
+    <p role="status" class="notice">
+      Thanks — your review page order is confirmed. We'll email you shortly to gather details.
+    </p>
+  )}
+  {reviewFlash === 'canceled' && (
+    <p role="status" class="notice">
+      Review page checkout was canceled. You can try again any time from your listing below.
+    </p>
   )}
 
   {!error && (
@@ -137,6 +181,23 @@ const defaultPlan =
             </p>
           )}
 
+          {reviewOffers.get(listing.id) && reviewFlash !== 'paid' && (
+            <div
+              style="margin-top: 0.75rem;"
+              id={`review-offer-${listing.id}`}
+              class:list={[reviewFlashListing === listing.id && 'review-offer-target']}
+              data-review-offer-listing={listing.id}
+            >
+              <DirectoryReviewOffer
+                offer={reviewOffers.get(listing.id)!}
+                listingId={listing.id}
+                returnTo="boost"
+                theme="console"
+                id={reviewFlashListing === listing.id ? 'review-offer-focus' : undefined}
+              />
+            </div>
+          )}
+
           <div class="boost-actions">
             {showCheckout && (
               <button type="button" class="button boost-checkout" data-listing-id={listing.id}>
@@ -169,6 +230,14 @@ const defaultPlan =
   }
   .owner-console .boost-offer-panel [data-directory-boost-offer] {
     max-width: 40rem;
+  }
+  .review-offer-highlight,
+  .review-offer-target.review-offer-highlight {
+    outline: 3px solid #facc15;
+    outline-offset: 4px;
+    border-radius: 16px;
+    box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.25);
+    transition: outline-color 0.3s ease, box-shadow 0.3s ease;
   }
 </style>
 
@@ -247,4 +316,18 @@ const defaultPlan =
       }
     })
   })
+
+  // Approval-email CTA: /console/boost/?review_listing=<id> → scroll + highlight the offer card.
+  const reviewListingParam = new URLSearchParams(window.location.search).get('review_listing')?.trim()
+  if (reviewListingParam) {
+    const target =
+      document.getElementById(`review-offer-${reviewListingParam}`) ||
+      document.getElementById('review-offer-focus') ||
+      document.querySelector(`[data-review-offer-listing="${CSS.escape(reviewListingParam)}"]`)
+    if (target instanceof HTMLElement) {
+      target.classList.add('review-offer-highlight')
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      window.setTimeout(() => target.classList.remove('review-offer-highlight'), 4000)
+    }
+  }
 </script>

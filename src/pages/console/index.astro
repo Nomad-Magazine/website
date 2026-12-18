@@ -2,7 +2,6 @@
 import { directoryImageUrl } from '~/utils/directory-public'
 import BusinessPicker from '~/components/console/BusinessPicker.astro'
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
-import DirectoryReviewOffer from '~/components/DirectoryReviewOffer.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { listingStatusChip, loadWorkspace, workspaceError, type WorkspaceListing, type WorkspacePost } from '~/utils/directory-workspace'
 import {
@@ -22,34 +21,31 @@ import { getSecret } from 'astro:env/server'
 import { PUBLISH_FEE_COPY, checkoutSessionMatchesPublishFeeOwner } from '~/utils/directory-publish-fee'
 import { checkoutSessionPaymentConfirmed } from '~/utils/directory-boost-checkout'
 import { getDirectoryEntries } from '~/utils/directory'
-import {
-  listingHasActiveBoostForReviewOffer,
-  listingHasReviewPage,
-  selectReviewOfferVariant,
-  type DirectoryReviewOrder,
-  type ReviewOffer,
-} from '~/utils/directory-review-offer'
 import { countSponsoredSalesOccupied } from '~/utils/directory-review-store'
 import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
+
+// Legacy Stripe / approval-email links landed on /console/?review=… or ?review_listing=…
+const legacyReview = Astro.url.searchParams.get('review')
+const legacyReviewListing = Astro.url.searchParams.get('review_listing')?.trim()
+if (legacyReview === 'paid' || legacyReview === 'canceled' || legacyReviewListing) {
+  const dest = new URL('/console/boost/', Astro.url)
+  dest.search = Astro.url.search
+  return Astro.redirect(dest.pathname + dest.search, 302)
+}
+
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 let listings: WorkspaceListing[] = [],
   posts: WorkspacePost[] = [],
   autoLinked: { listing_id: string; title: string }[] = [],
   error = ''
 const sponsorships = new Map<string, DirectorySponsorship>()
-const reviewOrders = new Map<string, DirectoryReviewOrder>()
-const reviewOffers = new Map<string, ReviewOffer>()
 let sponsoredSoldOut = false
-const reviewFlash = Astro.url.searchParams.get('review')
 const publishFeeFlash = Astro.url.searchParams.get('publish_fee')
 const publishFeeSessionId = Astro.url.searchParams.get('session_id')?.trim() || ''
-const reviewFlashListing =
-  Astro.url.searchParams.get('review_listing')?.trim() ||
-  Astro.url.searchParams.get('listing_id')?.trim() ||
-  ''
+const publishFeeListingId = Astro.url.searchParams.get('listing_id')?.trim() || ''
 /** Only show paid success after Stripe confirms — never from ?publish_fee=paid alone. */
 let publishFeePaidConfirmed: boolean | null = null
-if (publishFeeFlash === 'paid' && publishFeeSessionId && reviewFlashListing) {
+if (publishFeeFlash === 'paid' && publishFeeSessionId && publishFeeListingId) {
   try {
     const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
     const {
@@ -58,7 +54,7 @@ if (publishFeeFlash === 'paid' && publishFeeSessionId && reviewFlashListing) {
     if (stripeSecretKey && feeUser) {
       const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
       const session = await stripe.checkout.sessions.retrieve(publishFeeSessionId)
-      if (checkoutSessionMatchesPublishFeeOwner(session, feeUser.id, reviewFlashListing)) {
+      if (checkoutSessionMatchesPublishFeeOwner(session, feeUser.id, publishFeeListingId)) {
         publishFeePaidConfirmed = checkoutSessionPaymentConfirmed(session)
       } else {
         publishFeePaidConfirmed = false
@@ -93,22 +89,8 @@ try {
   for (const row of (sponsorshipRows ?? []) as DirectorySponsorship[]) {
     sponsorships.set(row.listing_id, row)
   }
-  const { data: reviewRows } = await supabase.from('directory_review_orders').select('*').neq('status', 'refunded')
-  for (const row of (reviewRows ?? []) as DirectoryReviewOrder[]) {
-    reviewOrders.set(row.listing_id, row)
-  }
   const occupied = await countSponsoredSalesOccupied()
   sponsoredSoldOut = occupied >= SPOTLIGHT_MAX_SPONSORED
-  for (const listing of listings) {
-    const order = reviewOrders.get(listing.id)
-    const sponsorship = sponsorships.get(listing.id)
-    const variant = selectReviewOfferVariant({
-      hasReviewPage: listingHasReviewPage(order ? [order] : []),
-      hasActiveBoost: listingHasActiveBoostForReviewOffer(sponsorship),
-      sponsoredSpotAvailable: occupied < SPOTLIGHT_MAX_SPONSORED,
-    })
-    if (variant !== 'hidden') reviewOffers.set(listing.id, variant)
-  }
 } catch (err) {
   error = workspaceError(err)
 }
@@ -155,20 +137,6 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
     error && (
       <p role="alert" class="notice error">
         {error}
-      </p>
-    )
-  }
-  {
-    reviewFlash === 'paid' && (
-      <p role="status" class="notice">
-        Thanks — your review page order is confirmed. We'll email you shortly to gather details.
-      </p>
-    )
-  }
-  {
-    reviewFlash === 'canceled' && (
-      <p role="status" class="notice">
-        Review page checkout was canceled. You can try again any time from your listing below.
       </p>
     )
   }
@@ -343,22 +311,6 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
             <p class="notice" data-boost-sold-out="1" style="margin-top: 0.75rem;">
               Sponsored spots are full.
             </p>
-          )}
-          {reviewOffers.get(listing.id) && reviewFlash !== 'paid' && (
-            <div
-              style="margin-top: 0.75rem;"
-              id={`review-offer-${listing.id}`}
-              class:list={[reviewFlashListing === listing.id && 'review-offer-target']}
-              data-review-offer-listing={listing.id}
-            >
-              <DirectoryReviewOffer
-                offer={reviewOffers.get(listing.id)!}
-                listingId={listing.id}
-                returnTo="console"
-                theme="console"
-                id={reviewFlashListing === listing.id ? 'review-offer-focus' : undefined}
-              />
-            </div>
           )}
           <div class="listing-actions actions">
             <a href={`/console/directory-submission/?id=${listing.id}`} class="button">
@@ -737,20 +689,6 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
     })
   })
 
-  // Approval-email CTA: /console/?review_listing=<id> → scroll + highlight the offer card.
-  const reviewListingParam = new URLSearchParams(window.location.search).get('review_listing')?.trim()
-  if (reviewListingParam) {
-    const target =
-      document.getElementById(`review-offer-${reviewListingParam}`) ||
-      document.getElementById('review-offer-focus') ||
-      document.querySelector(`[data-review-offer-listing="${CSS.escape(reviewListingParam)}"]`)
-    if (target instanceof HTMLElement) {
-      target.classList.add('review-offer-highlight')
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      window.setTimeout(() => target.classList.remove('review-offer-highlight'), 4000)
-    }
-  }
-
   const formatConfirmedLabel = (iso: string) => {
     const date = new Date(iso)
     if (Number.isNaN(date.getTime())) return 'Confirmed'
@@ -824,8 +762,6 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
 </script>
 
 <style is:global>
-  .review-offer-highlight,
-  .review-offer-target.review-offer-highlight,
   .listing-confirm-highlight {
     outline: 3px solid #facc15;
     outline-offset: 4px;
