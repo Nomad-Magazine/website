@@ -48,6 +48,7 @@ import { resolveDirectoryOwnerEmails } from '~/utils/directory-admin-contact-ser
 import {
   adminFreshnessAt,
   adminRowIsStaleBefore,
+  groupAdminStaleFreshnessRows,
   type AdminFreshnessRow,
 } from '~/utils/directory-listing-confirm'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
@@ -443,6 +444,24 @@ try {
   console.error('[DIRECTORY] Admin listing freshness failed', freshnessErr)
 }
 const staleFreshnessRows = freshnessRows.filter((row) => adminRowIsStaleBefore(row, staleBeforeIso))
+const {
+  claimed: claimedStaleFreshnessRows,
+  unclaimed: unclaimedStaleFreshnessRows,
+} = groupAdminStaleFreshnessRows(staleFreshnessRows)
+const staleFreshnessGroups = [
+  {
+    key: 'claimed',
+    title: 'Approved / Claimed listings',
+    empty: 'No approved or claimed listings match this filter.',
+    rows: claimedStaleFreshnessRows,
+  },
+  {
+    key: 'unclaimed',
+    title: 'Unclaimed legacy listings',
+    empty: 'No unclaimed legacy listings match this filter.',
+    rows: unclaimedStaleFreshnessRows,
+  },
+] as const
 const formatFreshness = (value: string | null) =>
   value
     ? new Date(value).toLocaleDateString('en-GB', {
@@ -795,68 +814,88 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
   </section>
 
   {
-    staleFreshnessRows.map((row) => {
-      const fresh = adminFreshnessAt(row)
-      const publicId = row.legacy_id || row.managed_id
-      return (
-        <section
-          class="panel"
-          data-admin-stale-listing={row.row_key}
-          data-freshness-source={row.source}
-          data-claimed={row.claimed ? '1' : '0'}
-        >
-          <div class="row">
-            <div>
-              <h3>{row.title}</h3>
-              <p class="muted" style="margin-top: 0.35rem;">
-                {row.category || 'Uncategorised'}
-                {row.legacy_id && (
-                  <>
-                    {' · '}Legacy id: <strong data-admin-legacy-id>{row.legacy_id}</strong>
-                  </>
-                )}
-              </p>
-              <p class="muted" style="margin-top: 0.35rem;">
-                {row.claimed ? 'Claimed' : 'Unclaimed'}
-                {row.contact_email && (
-                  <>
-                    {' · '}Owner email:{' '}
-                    <strong data-admin-contact-email>
-                      <a href={`mailto:${row.contact_email}`}>{row.contact_email}</a>
-                    </strong>
-                  </>
-                )}
-              </p>
-              <p class="muted" style="margin-top: 0.35rem;">
-                Last confirmed:{' '}
-                <strong data-admin-last-confirmed>{formatFreshness(row.last_confirmed_at)}</strong>
-                {' · '}
-                Last updated:{' '}
-                <strong data-admin-last-updated>{formatFreshness(row.updated_at)}</strong>
-                {' · '}
-                Freshness:{' '}
-                <strong data-admin-freshness>{formatFreshness(fresh)}</strong>
-              </p>
-            </div>
-            <span class={`tag ${row.claimed ? (row.status === 'approved' ? 'tag-live' : 'tag-pending') : 'tag-draft'}`}>
-              {row.claimed ? row.status : 'Unclaimed'}
-            </span>
-          </div>
-          <p class="muted" style="margin-top: 0.5rem;">
-            {row.managed_id && (
-              <a class="link" href={`/console/directory-submission/?id=${row.managed_id}`}>
-                Open listing
-              </a>
-            )}
-            {row.managed_id && publicId && ' · '}
-            {publicId && (
-              <a class="link" href={`/nomad_directory/#listing-${publicId}`}>
-                Public page
-              </a>
-            )}
+    staleFreshnessGroups.map((group) => (
+      <details
+        class="admin-stale-group"
+        data-admin-stale-group={group.key}
+        open
+      >
+        <summary class="admin-stale-group-summary">
+          <span class="admin-stale-group-title">{group.title}</span>
+          <span class="muted" data-admin-stale-group-count={group.key}>
+            ({group.rows.length})
+          </span>
+        </summary>
+        {group.rows.length === 0 ? (
+          <p class="panel muted" data-admin-stale-group-empty={group.key}>
+            {group.empty}
           </p>
-        </section>
-      )
-    })
+        ) : (
+          group.rows.map((row) => {
+            const fresh = adminFreshnessAt(row)
+            const publicId = row.legacy_id || row.managed_id
+            return (
+              <section
+                class="panel"
+                data-admin-stale-listing={row.row_key}
+                data-freshness-source={row.source}
+                data-claimed={row.claimed ? '1' : '0'}
+              >
+                <div class="row">
+                  <div>
+                    <h3>{row.title}</h3>
+                    <p class="muted" style="margin-top: 0.35rem;">
+                      {row.category || 'Uncategorised'}
+                      {row.legacy_id && (
+                        <>
+                          {' · '}Legacy id: <strong data-admin-legacy-id>{row.legacy_id}</strong>
+                        </>
+                      )}
+                    </p>
+                    <p class="muted" style="margin-top: 0.35rem;">
+                      {row.claimed ? 'Claimed' : 'Unclaimed'}
+                      {row.contact_email && (
+                        <>
+                          {' · '}Owner email:{' '}
+                          <strong data-admin-contact-email>
+                            <a href={`mailto:${row.contact_email}`}>{row.contact_email}</a>
+                          </strong>
+                        </>
+                      )}
+                    </p>
+                    <p class="muted" style="margin-top: 0.35rem;">
+                      Last confirmed:{' '}
+                      <strong data-admin-last-confirmed>{formatFreshness(row.last_confirmed_at)}</strong>
+                      {' · '}
+                      Last updated:{' '}
+                      <strong data-admin-last-updated>{formatFreshness(row.updated_at)}</strong>
+                      {' · '}
+                      Freshness:{' '}
+                      <strong data-admin-freshness>{formatFreshness(fresh)}</strong>
+                    </p>
+                  </div>
+                  <span class={`tag ${row.claimed ? (row.status === 'approved' ? 'tag-live' : 'tag-pending') : 'tag-draft'}`}>
+                    {row.claimed ? row.status : 'Unclaimed'}
+                  </span>
+                </div>
+                <p class="muted" style="margin-top: 0.5rem;">
+                  {row.managed_id && (
+                    <a class="link" href={`/console/directory-submission/?id=${row.managed_id}`}>
+                      Open listing
+                    </a>
+                  )}
+                  {row.managed_id && publicId && ' · '}
+                  {publicId && (
+                    <a class="link" href={`/nomad_directory/#listing-${publicId}`}>
+                      Public page
+                    </a>
+                  )}
+                </p>
+              </section>
+            )
+          })
+        )}
+      </details>
+    ))
   }
 </ConsoleLayout>
