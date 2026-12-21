@@ -122,14 +122,14 @@ export function formatOwnerNotification(options: {
       return {
         title:
           options.listingIsLive === false
-            ? `Boost payment received for ${name}, live once your listing is approved`
-            : `Boost is active for ${name}`,
+            ? `Featured payment received for ${name}, live once your listing is approved`
+            : `Featured is active for ${name}`,
         body: '',
         link: CONSOLE_BOOST,
       }
     case 'boost_ended':
       return {
-        title: `Boost ended for ${name}`,
+        title: `Featured ended for ${name}`,
         body: '',
         link: CONSOLE_BOOST,
       }

@@ -105,7 +105,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     boostNotice =
       formatBoostPeriodEndNote(activeBoost.current_period_end) ||
       cancel.notice ||
-      'Your Boost stays active until the current billing period ends. Show again does not restart it.'
+      'Your Featured spot stays active until the current billing period ends. Show again does not restart it.'
     if (cancel.notice && !cancel.canceled) {
       boostNotice = `${boostNotice} ${cancel.notice}`
     }

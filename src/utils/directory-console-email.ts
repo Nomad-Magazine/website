@@ -61,11 +61,11 @@ export function buildOwnerApprovalEmail(options: {
     ? `${title} is now live in the Nomad Directory.`
     : `${title} is updated in the Nomad Directory.`
   const boostHtml = options.boostActive
-    ? `<p>Your Boost is now active: ${safeTitle} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.</p>`
-    : `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. <a href="${BOOST_URL}">Boost your listing</a>.</p>`
+    ? `<p>Your Featured spot is now active: ${safeTitle} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.</p>`
+    : `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. <a href="${BOOST_URL}">Get Featured</a>.</p>`
   const boostText = options.boostActive
-    ? `Your Boost is now active: ${title} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.`
-    : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. Boost your listing: ${BOOST_URL}`
+    ? `Your Featured spot is now active: ${title} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.`
+    : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. Get Featured: ${BOOST_URL}`
   const review =
     options.reviewOffer && options.reviewCtaUrl
       ? reviewOfferEmailBlock({ offer: options.reviewOffer, ctaUrl: options.reviewCtaUrl })
@@ -127,10 +127,10 @@ export function buildOwnerListingRejectedEmail(options: {
   const subject = `${title} was not approved for the Nomad Directory`
   const feedback = options.feedback.trim() || 'Please review the notes in the console if you want to submit again later.'
   const refundHtml = options.boostRefunded
-    ? '<p>Your Boost payment was fully refunded. The Sponsored subscription has been canceled.</p>\n'
+    ? '<p>Your Featured payment was fully refunded. The Sponsored subscription has been canceled.</p>\n'
     : ''
   const refundText = options.boostRefunded
-    ? '\nYour Boost payment was fully refunded. The Sponsored subscription has been canceled.\n'
+    ? '\nYour Featured payment was fully refunded. The Sponsored subscription has been canceled.\n'
     : ''
   const html = `<p>We reviewed ${escapeHtml(title)} and cannot approve this submission.</p>
 <p><strong>Reviewer notes</strong></p>
@@ -155,10 +155,10 @@ export function buildOwnerBoostOverCapRefundEmail(options: {
   refunded: boolean
 }): ApprovalEmailContent {
   const title = options.title.trim() || 'Your listing'
-  const subject = `Your Boost payment was refunded — ${title}`
+  const subject = `Your Featured payment was refunded — ${title}`
   const refundLine = options.refunded
     ? 'A full refund has been issued to your original payment method.'
-    : 'We canceled the Boost subscription. If a charge appears, contact us for a full refund.'
+    : 'We canceled the Featured subscription. If a charge appears, contact us for a full refund.'
   const html = `<p>The Sponsored spots filled up just before your payment for ${escapeHtml(title)} went through.</p>
 <p>${escapeHtml(refundLine)}</p>
 <p>Your listing still goes ahead as a free listing and will be reviewed as usual.</p>
@@ -183,13 +183,13 @@ export function buildAdminBoostOverCapRefundEmail(options: {
   refunded: boolean
 }): AdminSubmissionEmailContent {
   const title = options.title.trim() || 'Untitled listing'
-  const subject = `Boost over-cap refund: ${title}`
+  const subject = `Featured over-cap refund: ${title}`
   const refundLine = options.refunded ? 'Full refund issued and subscription canceled.' : 'Subscription canceled; confirm refund in Stripe.'
-  const html = `<p>A Boost payment for <strong>${escapeHtml(title)}</strong> landed after all ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots were taken.</p>
+  const html = `<p>A Featured payment for <strong>${escapeHtml(title)}</strong> landed after all ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots were taken.</p>
 <p>${escapeHtml(refundLine)}</p>
 <p>Listing id: ${escapeHtml(options.listingId)}</p>
 <p><a href="${escapeHtml(options.reviewQueueUrl)}">Open the review queue</a></p>`
-  const text = `A Boost payment for ${title} landed after all ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots were taken.
+  const text = `A Featured payment for ${title} landed after all ${SPOTLIGHT_MAX_SPONSORED} Sponsored spots were taken.
 
 ${refundLine}
 
@@ -206,7 +206,7 @@ export function buildAdminBoostWaitlistEmail(options: {
   note?: string
 }): AdminSubmissionEmailContent {
   const title = options.title.trim() || 'Untitled listing'
-  const subject = `Boost waitlist: ${title}`
+  const subject = `Featured waitlist: ${title}`
   const note = options.note?.trim() || ''
   const html = `<p><strong>${escapeHtml(title)}</strong> submitted free while Sponsored spots are full.</p>
 <p>Owner: ${escapeHtml(options.ownerEmail)} · Preferred plan: ${escapeHtml(options.preferredPlan)}</p>
@@ -230,13 +230,13 @@ export function buildOwnerBoostWaitlistSpotOpenEmail(options: {
   const subject = `A Sponsored spot opened — ${title}`
   const html = `<p>A Sponsored spot is open again in the Nomad Directory.</p>
 <p>You asked us to email you about <strong>${escapeHtml(title)}</strong> (${escapeHtml(options.preferredPlan)}).</p>
-<p>Boost your listing: <a href="${escapeHtml(options.boostUrl)}">${escapeHtml(options.boostUrl)}</a></p>
+<p>Get Featured: <a href="${escapeHtml(options.boostUrl)}">${escapeHtml(options.boostUrl)}</a></p>
 <p>— Valeria</p>`
   const text = `A Sponsored spot is open again in the Nomad Directory.
 
 You asked us to email you about ${title} (${options.preferredPlan}).
 
-Boost your listing: ${options.boostUrl}
+Get Featured: ${options.boostUrl}
 
 — Valeria`
   return { subject, html, text }
@@ -351,10 +351,10 @@ export function emailContentSanityCheck(
     throw new Error('Email must not promise rankings, PageRank, indexing, or AI citations')
   }
   if (options?.boostActive) {
-    if (!/Your Boost is now active:/.test(content.text)) {
-      throw new Error('Boost-active approval email must confirm Boost is active')
+    if (!/Your Featured spot is now active:/.test(content.text)) {
+      throw new Error('Featured-active approval email must confirm Featured is active')
     }
   } else if (!content.text.includes(BOOST_URL)) {
-    throw new Error('Approval email must include Boost URL')
+    throw new Error('Approval email must include Promote URL')
   }
 }

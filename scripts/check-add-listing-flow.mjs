@@ -254,7 +254,6 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   await page.fill('#description', 'A friendly coliving space for remote workers with quiet desks, weekly community meals and strong Wi-Fi.')
   await page.fill('#location', mobile ? 'Bansko, Bulgaria' : 'Lisbon, Portugal')
   if (!mobile) {
-    await page.click('#offer-details summary')
     await page.fill('#special_offer', 'One free community dinner for Nomad Magazine readers.')
   }
   await s('2-details')
@@ -339,7 +338,7 @@ async function walk(browser, { width, height, label, boost, mobile }) {
   assert.equal(await page.locator('#done-title').textContent(), title)
   if (boost) {
     assert.equal(await visible(page, '#done-boost-paid'), true)
-    assert.match(await page.locator('#done-heading').textContent(), /Boost paid/i)
+    assert.match(await page.locator('#done-heading').textContent(), /Featured paid/i)
   } else {
     assert.equal(await visible(page, '#done-boost-paid'), false)
     assert.equal(await visible(page, '#done-boost-canceled'), false)

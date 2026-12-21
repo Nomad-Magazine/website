@@ -31,10 +31,10 @@ describe('directory console email templates', () => {
     expect(content.text).toContain('— Valeria')
     expect(content.text).toContain('https://nomad-magazine.com/console/boost/')
     expect(content.text).toContain(
-      'Lock Cafe Nomad on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. Boost your listing: https://nomad-magazine.com/console/boost/',
+      'Lock Cafe Nomad on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. Get Featured: https://nomad-magazine.com/console/boost/',
     )
     expect(content.html).toContain(
-      'Lock Cafe Nomad on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. <a href="https://nomad-magazine.com/console/boost/">Boost your listing</a>.',
+      'Lock Cafe Nomad on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €19/month or €190/year. <a href="https://nomad-magazine.com/console/boost/">Get Featured</a>.',
     )
     expect(content.html).not.toMatch(/great news/i)
     expect(content.html).not.toContain('Sponsored Spotlight')
@@ -62,7 +62,7 @@ describe('directory console email templates', () => {
       consoleUrl: 'https://nomad-magazine.com/console/',
     })
     expect(content.text).toContain(
-      'Your Boost is now active: Cafe Nomad is one of the 4 Sponsored listings on the homepage and at the top of the directory.',
+      'Your Featured spot is now active: Cafe Nomad is one of the 4 Sponsored listings on the homepage and at the top of the directory.',
     )
     expect(content.text).not.toContain('https://nomad-magazine.com/console/boost/')
     expect(content.text).not.toContain('€19/month')

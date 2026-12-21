@@ -175,7 +175,7 @@ describe('SmartSuite payload mapping', () => {
 
   test('notes helper stays stable', () => {
     expect(buildSmartSuiteSubmissionNotes({ boostPlan: 'free', newsletterOptIn: false })).toBe(
-      'Submitted via nomad-directory-add. Boost plan: Free. Newsletter opt-in: no.',
+      'Submitted via nomad-directory-add. Spotlight plan: Free. Newsletter opt-in: no.',
     )
   })
 })
