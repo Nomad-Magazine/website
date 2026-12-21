@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 
 const seo: SEOProps = {
+  noIndex: true,
   title: 'Confession Time: 3rd Edition Confessions | Nomad Magazine Newsletter',
   description: 'The latest updates from the Nomad Magazine team. Featuring confessions about the 3rd edition, digital-first approach, and community updates.',
   image: `${Astro.site}images/edition-003-cover.webp`,

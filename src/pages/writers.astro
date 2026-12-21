@@ -80,20 +80,20 @@ const supabaseConfig = {
 }
 
 const seo: SEOProps = {
-  title: 'Write For Us - Nomad Magazine',
-  description: 'Join Nomad Magazine as a writer. We pay €40 per article. Share your nomad expertise and stories with thousands of digital nomads worldwide.',
+  title: 'Write for Nomad Magazine: Online Articles, Substack',
+  description: 'Join Nomad Magazine as a writer. Share your nomad expertise through online articles on nomad-magazine.com and Substack with digital nomads worldwide today.',
   image: `${Astro.site}images/edition-003-cover.webp`,
   keywords: 'nomad magazine writers, digital nomad articles, freelance writing, travel writing, remote work writing',
   ldJSON: {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    name: 'Write For Us - Nomad Magazine',
-    description: 'Join Nomad Magazine as a writer. Share your nomad expertise and stories with thousands of digital nomads worldwide.',
+    name: 'Write for Nomad Magazine: Online Articles, Substack',
+    description: 'Join Nomad Magazine as a writer. Share your nomad expertise through online articles on nomad-magazine.com and Substack.',
     url: `${Astro.site}writers/`,
     mainEntity: {
       '@type': 'JobPosting',
       title: 'Freelance Writer - Nomad Magazine',
-      description: 'We are looking for talented writers to contribute articles about digital nomad lifestyle, remote work, travel, and personal development.',
+      description: 'We are looking for talented writers to contribute online articles about digital nomad lifestyle, remote work, travel, and personal development.',
       hiringOrganization: {
         '@type': 'Organization',
         name: 'Nomad Magazine',
@@ -192,7 +192,7 @@ const seo: SEOProps = {
           <div class="rounded-lg bg-blue-50 border border-blue-200 p-6">
             <h4 class="font-bold text-blue-900 mb-2">💡 For New Writers</h4>
             <p class="text-blue-800">
-              We start with a website article to get familiar with your writing style. If you're a great writer with valuable expertise, we'll likely invite you to contribute to our print edition too!
+              We publish online on <a href="https://nomad-magazine.com/" class="underline hover:text-blue-900">nomad-magazine.com</a> and <a href="https://substack.com/@nomadmagazinecom" target="_blank" rel="noopener noreferrer" aria-label="Nomad Magazine on Substack (opens in new tab)" class="underline hover:text-blue-900">Substack</a>. Submit a website article so we can get familiar with your writing style and share it with the nomad community.
             </p>
           </div>
 
@@ -360,8 +360,8 @@ const seo: SEOProps = {
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
               </svg>
             </div>
-            <h3 class="mb-2 text-xl font-bold text-gray-900">Premium Platform</h3>
-            <p class="text-gray-600">High-quality print magazine with professional design and global distribution</p>
+            <h3 class="mb-2 text-xl font-bold text-gray-900">Online Reach</h3>
+            <p class="text-gray-600">Publish on nomad-magazine.com and Substack for readers in the global nomad community</p>
           </div>
 
           <div class="text-center">

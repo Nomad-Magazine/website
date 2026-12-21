@@ -1,5 +1,4 @@
 ---
-import { latestEditionPath } from '~/const/latestEdition'
 import IsIconDownOutline from '~icons/lsicon/down-outline'
 import CloseIcon from '~icons/material-symbols-light/close'
 import MenuIcon from '~icons/material-symbols-light/menu-rounded'
@@ -7,14 +6,14 @@ import SearchIcon from '~icons/material-symbols-light/search'
 
 const navLinks = [
   {
-    text: 'Newsletter',
-    url: '/newsletter/',
-    imageUrl: '/images/link_hover.svg',
-  },
-  {
     text: 'Articles',
     url: '/articles/',
     imageUrl: '/underline.svg',
+  },
+  {
+    text: 'Nomad Directory',
+    url: '/nomad_directory/',
+    imageUrl: '/images/link_hover.svg',
   },
 ]
 ---
@@ -40,8 +39,8 @@ const navLinks = [
               </a>
               <a href="/editions/fourth-edition/" class="block px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-yellow-50 hover:text-yellow-600">Edition #4 - Palermo, Fukuoka, Bansko, Madeira</a>
               <a href="/editions/third-edition/" class="block px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-yellow-50 hover:text-yellow-600">Edition #3 - Mind. Body. Tech.</a>
-          <a href="/editions/second-edition/" class="block px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-yellow-50 hover:text-yellow-600">Edition #2 - Digital Nomad Communities</a>
-          <a href="/editions/first-edition/" class="block px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-yellow-50 hover:text-yellow-600">Edition #1 - Digital Nomadism</a>
+              <a href="/editions/second-edition/" class="block px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-yellow-50 hover:text-yellow-600">Edition #2 - Digital Nomad Communities</a>
+              <a href="/editions/first-edition/" class="block px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-yellow-50 hover:text-yellow-600">Edition #1 - Digital Nomadism</a>
               <div class="border-t border-gray-200 my-1"></div>
               <a href="/editions/" class="block px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-yellow-50 hover:text-yellow-600">View All Editions</a>
             </div>
@@ -75,8 +74,6 @@ const navLinks = [
                 <div class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Partners</div>
                 <a href="/partners/" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-yellow-50 hover:text-yellow-600 rounded-md">For Partners</a>
                 <a href="/writers/" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-yellow-50 hover:text-yellow-600 rounded-md">For Writers</a>
-                <a href="/nomad_directory/" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-yellow-50 hover:text-yellow-600 rounded-md">Nomad Directory</a>
-                <a href="/distribution-list/" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-yellow-50 hover:text-yellow-600 rounded-md">Distribution List</a>
               </div>
 
               <div class="border-t border-gray-100 my-1"></div>
@@ -86,7 +83,6 @@ const navLinks = [
                 <div class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Support</div>
                 <a href="/our-story/" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-yellow-50 hover:text-yellow-600 rounded-md">Our Story</a>
                 <a href="/support-the-magazine/" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-yellow-50 hover:text-yellow-600 rounded-md">Support Magazine</a>
-                <a href="/add-testimonials/" class="block px-3 py-2 text-sm font-medium text-gray-700 hover:bg-yellow-50 hover:text-yellow-600 rounded-md">Submit Review</a>
               </div>
             </div>
           </div>
@@ -148,8 +144,8 @@ const navLinks = [
         <SearchIcon class="h-6 w-6 shrink-0" aria-hidden="true" />
         Search
       </a>
-      <a href="/newsletter/" class="py-1.5 transition-colors hover:text-yellow-400">Newsletter</a>
       <a href="/articles/" class="py-1.5 transition-colors hover:text-yellow-400">Articles</a>
+      <a href="/nomad_directory/" class="py-1.5 transition-colors hover:text-yellow-400">Nomad Directory</a>
               <div class="space-y-4">
         <div class="text-yellow-400 text-xl font-bold">More</div>
 
@@ -169,8 +165,6 @@ const navLinks = [
           <div class="ml-3 text-base">
             <a href="/partners/" class="block py-2 transition-colors hover:text-yellow-400">For Partners</a>
             <a href="/writers/" class="block py-2 transition-colors hover:text-yellow-400">For Writers</a>
-            <a href="/nomad_directory/" class="block py-2 transition-colors hover:text-yellow-400">Nomad Directory</a>
-            <a href="/distribution-list/" class="block py-2 transition-colors hover:text-yellow-400">Distribution List</a>
           </div>
         </div>
 
@@ -180,14 +174,13 @@ const navLinks = [
           <div class="ml-3 text-base">
             <a href="/our-story/" class="block py-2 transition-colors hover:text-yellow-400">Our Story</a>
             <a href="/support-the-magazine/" class="block py-2 transition-colors hover:text-yellow-400">Support Magazine</a>
-            <a href="/add-testimonials/" class="block py-2 transition-colors hover:text-yellow-400">Submit Review</a>
           </div>
         </div>
       </div>
     </nav>
     <div class="p-6 mt-auto border-t border-gray-800">
-      <a href={latestEditionPath} class="block w-full rounded-lg bg-yellow-400 py-4 text-center font-black text-black shadow-lg transition-colors hover:bg-yellow-500"
-        >Order Now</a
+      <a href="/nomad_directory/" class="block w-full rounded-lg bg-yellow-400 py-4 text-center font-black text-black shadow-lg transition-colors hover:bg-yellow-500"
+        >Nomad Directory</a
       >
     </div>
   </div>

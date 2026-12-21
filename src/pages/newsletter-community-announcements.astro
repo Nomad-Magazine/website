@@ -5,6 +5,7 @@ import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import { fetchReportRecords } from '~/utils/smartsuite'
 
 const seo: SEOProps = {
+  noIndex: true,
   title: '📢 You May Like it - New Opportunities in Nomad World - Nomad Newsletter',
   description: 'A special newsletter featuring announcements from our Nomad Directory members - hiring, co-founders, investments, and opportunities from the nomad ecosystem.',
   image: `${Astro.site}images/Newsletter_opportunities@0.5x.webp`,
