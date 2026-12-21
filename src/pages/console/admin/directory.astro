@@ -51,6 +51,25 @@ import {
   groupAdminStaleFreshnessRows,
   type AdminFreshnessRow,
 } from '~/utils/directory-listing-confirm'
+import {
+  assertManualSponsorshipDates,
+  buildManualFeaturedCard,
+  buildReviewFeaturedCard,
+  buildStripeFeaturedCard,
+  compareFeaturedCards,
+  dateInputToEndIso,
+  dateInputToStartIso,
+  defaultFeaturedEndsAtInputValue,
+  featuredCardStatusLabel,
+  featuredOptionLabel,
+  featuredSourceLabel,
+  isoToDateInput,
+  parseFeaturedOptionKey,
+  shouldShowFeaturedCardInAdmin,
+  type FeaturedCardRow,
+  type FeaturedListingOption,
+  type ManualSponsorshipRecord,
+} from '~/utils/directory-manual-sponsorship'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await client.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/')
@@ -58,6 +77,7 @@ let error = '',
   listings: WorkspaceListing[] = [],
   posts: WorkspacePost[] = []
 let refundNotice = ''
+let featuredNotice = ''
 
 async function countLiveSponsoredListings(excludeListingId?: string): Promise<number> {
   try {
@@ -81,6 +101,16 @@ async function countLiveSponsoredListings(excludeListingId?: string): Promise<nu
       const id = String(row.listing_id)
       if (id && id !== excludeListingId) occupied.add(id)
     }
+    const { data: manualRows } = await serviceClient()
+      .from('directory_manual_sponsorships')
+      .select('listing_id, starts_at, ends_at, ended_at')
+      .is('ended_at', null)
+      .lte('starts_at', new Date().toISOString())
+      .gt('ends_at', new Date().toISOString())
+    for (const row of manualRows ?? []) {
+      const id = String(row.listing_id || '')
+      if (id && id !== excludeListingId) occupied.add(id)
+    }
     if (!occupied.size) return 0
     const { data: live } = await serviceClient()
       .from('directory_managed_listings')
@@ -97,6 +127,71 @@ async function countLiveSponsoredListings(excludeListingId?: string): Promise<nu
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const kind = String(form.get('kind'))
+  if (kind === 'featured_add' || kind === 'featured_update' || kind === 'featured_end') {
+    try {
+      if (kind === 'featured_add') {
+        const option = parseFeaturedOptionKey(String(form.get('listing_option') || ''))
+        const startsRaw = String(form.get('starts_at') || '').trim() || new Date().toISOString().slice(0, 10)
+        const endsRaw = String(form.get('ends_at') || '').trim()
+        const note = String(form.get('note') || '').trim()
+        const startsAt = dateInputToStartIso(startsRaw)
+        const endsAt = dateInputToEndIso(endsRaw)
+        const dates = assertManualSponsorshipDates(startsAt, endsAt)
+        if (!dates.ok) {
+          error = dates.error
+        } else if (!option.listing_id && !option.legacy_id) {
+          error = 'Pick a published listing.'
+        } else {
+          const { error: addError } = await client.rpc('directory_admin_add_manual_sponsorship', {
+            p_listing_id: option.listing_id,
+            p_legacy_id: option.legacy_id,
+            p_starts_at: startsAt,
+            p_ends_at: endsAt,
+            p_note: note,
+          })
+          if (addError) throw addError
+          featuredNotice = 'Featured card saved.'
+        }
+      } else if (kind === 'featured_update') {
+        const id = String(form.get('id') || '').trim()
+        const endsRaw = String(form.get('ends_at') || '').trim()
+        const note = String(form.get('note') || '').trim()
+        const startsRaw = String(form.get('starts_at') || '').trim()
+        const endsAt = dateInputToEndIso(endsRaw)
+        const startsAt = dateInputToStartIso(startsRaw) || new Date(0).toISOString()
+        const dates = assertManualSponsorshipDates(startsAt, endsAt)
+        if (!id) {
+          error = 'Featured card not found.'
+        } else if (!dates.ok) {
+          error = dates.error
+        } else {
+          const { error: updateError } = await client.rpc('directory_admin_update_manual_sponsorship', {
+            p_id: id,
+            p_ends_at: endsAt,
+            p_note: note,
+          })
+          if (updateError) throw updateError
+          featuredNotice = 'Featured card updated.'
+        }
+      } else {
+        const id = String(form.get('id') || '').trim()
+        if (!id) {
+          error = 'Featured card not found.'
+        } else {
+          const { error: endError } = await client.rpc('directory_admin_end_manual_sponsorship', { p_id: id })
+          if (endError) throw endError
+          featuredNotice = 'Featured card ended.'
+        }
+      }
+    } catch (err) {
+      error = workspaceError(err)
+    }
+    if (!error) {
+      const params = new URLSearchParams({ featured: '1' })
+      if (featuredNotice) params.set('featured_msg', featuredNotice)
+      return Astro.redirect('/console/admin/directory/?' + params.toString() + '#featured-sponsored-cards', 303)
+    }
+  } else {
   const listingId = String(form.get('id'))
   const decision = String(form.get('decision') || '')
   const approve = decision === 'approve'
@@ -363,6 +458,7 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect('/console/admin/directory/?' + params.toString(), 303)
   }
   } // !skipReview
+  } // !featured kinds
 }
 try {
   ;({ listings, posts } = await loadWorkspace(client, true))
@@ -370,6 +466,161 @@ try {
   error = workspaceError(err)
 }
 const liveSponsoredCount = await countLiveSponsoredListings()
+const defaultFeaturedEnd = defaultFeaturedEndsAtInputValue()
+const defaultFeaturedStart = new Date().toISOString().slice(0, 10)
+let featuredCards: FeaturedCardRow[] = []
+let featuredOptions: FeaturedListingOption[] = []
+let featuredLoadError = ''
+try {
+  const metaByManaged = new Map<string, { title: string; category: string; legacy_id: string | null }>()
+  const metaByLegacy = new Map<string, { title: string; category: string; managed_id: string | null }>()
+  for (const listing of listings) {
+    const payload = (listing.published || listing.draft || {}) as ListingPayload
+    const title = String(payload.title || listing.legacy_id || listing.id)
+    const category = String(payload.category || '')
+    const legacyId = listing.legacy_id ? String(listing.legacy_id) : null
+    metaByManaged.set(listing.id, { title, category, legacy_id: legacyId })
+    if (legacyId) metaByLegacy.set(legacyId, { title, category, managed_id: listing.id })
+  }
+
+  const { data: optionRows, error: optionError } = await client.rpc('directory_admin_featured_listing_options')
+  if (optionError) throw optionError
+  featuredOptions = (optionRows as FeaturedListingOption[] | null) ?? []
+  for (const option of featuredOptions) {
+    if (option.managed_id) {
+      metaByManaged.set(option.managed_id, {
+        title: option.title,
+        category: option.category,
+        legacy_id: option.legacy_id,
+      })
+    }
+    if (option.legacy_id) {
+      metaByLegacy.set(option.legacy_id, {
+        title: option.title,
+        category: option.category,
+        managed_id: option.managed_id,
+      })
+    }
+  }
+
+  const { data: manualRows, error: manualError } = await client
+    .from('directory_manual_sponsorships')
+    .select('id,listing_id,legacy_id,starts_at,ends_at,note,ended_at,created_at,updated_at')
+    .order('updated_at', { ascending: false })
+  if (manualError) throw manualError
+
+  const { data: stripeRows, error: stripeError } = await client
+    .from('directory_sponsorships')
+    .select('listing_id,status,current_period_end,created_at,plan')
+    .order('updated_at', { ascending: false })
+  if (stripeError) throw stripeError
+
+  const { data: reviewRows, error: reviewError } = await client
+    .from('directory_review_orders')
+    .select('id,listing_id,offer,status,featured_until,created_at')
+    .eq('offer', 'review_bundle')
+    .not('featured_until', 'is', null)
+    .order('updated_at', { ascending: false })
+  if (reviewError) throw reviewError
+
+  const missingManagedIds = new Set<string>()
+  for (const row of (manualRows ?? []) as ManualSponsorshipRecord[]) {
+    if (row.listing_id && !metaByManaged.has(row.listing_id)) missingManagedIds.add(row.listing_id)
+  }
+  for (const row of stripeRows ?? []) {
+    const id = String(row.listing_id || '')
+    if (id && !metaByManaged.has(id)) missingManagedIds.add(id)
+  }
+  for (const row of reviewRows ?? []) {
+    const id = String(row.listing_id || '')
+    if (id && !metaByManaged.has(id)) missingManagedIds.add(id)
+  }
+  if (missingManagedIds.size) {
+    const { data: extraListings } = await client
+      .from('directory_managed_listings')
+      .select('id,legacy_id,published,draft')
+      .in('id', [...missingManagedIds])
+    for (const listing of extraListings ?? []) {
+      const payload = (listing.published || listing.draft || {}) as ListingPayload
+      const title = String(payload.title || listing.legacy_id || listing.id)
+      const category = String(payload.category || '')
+      const legacyId = listing.legacy_id ? String(listing.legacy_id) : null
+      metaByManaged.set(String(listing.id), { title, category, legacy_id: legacyId })
+      if (legacyId) metaByLegacy.set(legacyId, { title, category, managed_id: String(listing.id) })
+    }
+  }
+
+  const nowMs = Date.now()
+  for (const row of (manualRows ?? []) as ManualSponsorshipRecord[]) {
+    if (!shouldShowFeaturedCardInAdmin(row, nowMs)) continue
+    const meta =
+      (row.listing_id && metaByManaged.get(row.listing_id)) ||
+      (row.legacy_id && metaByLegacy.get(row.legacy_id)) ||
+      null
+    featuredCards.push(
+      buildManualFeaturedCard({
+        row,
+        title: meta?.title || row.legacy_id || row.listing_id || row.id,
+        category: meta?.category || '',
+        nowMs,
+      }),
+    )
+  }
+  for (const row of stripeRows ?? []) {
+    const listingId = String(row.listing_id || '')
+    const meta = metaByManaged.get(listingId)
+    const card = buildStripeFeaturedCard({
+      listing_id: listingId,
+      legacy_id: meta?.legacy_id,
+      title: meta?.title || listingId,
+      category: meta?.category || '',
+      status: String(row.status || ''),
+      current_period_end: String(row.current_period_end || ''),
+      created_at: row.created_at ? String(row.created_at) : undefined,
+      nowMs,
+    })
+    if (!shouldShowFeaturedCardInAdmin(card, nowMs)) continue
+    featuredCards.push(card)
+  }
+  for (const row of reviewRows ?? []) {
+    const listingId = String(row.listing_id || '')
+    const meta = metaByManaged.get(listingId)
+    const featuredUntil = row.featured_until ? String(row.featured_until) : ''
+    if (!featuredUntil) continue
+    const card = buildReviewFeaturedCard({
+      id: String(row.id),
+      listing_id: listingId,
+      legacy_id: meta?.legacy_id,
+      title: meta?.title || listingId,
+      category: meta?.category || '',
+      featured_until: featuredUntil,
+      created_at: row.created_at ? String(row.created_at) : undefined,
+      nowMs,
+    })
+    if (!shouldShowFeaturedCardInAdmin(card, nowMs)) continue
+    featuredCards.push(card)
+  }
+  featuredCards.sort(compareFeaturedCards)
+} catch (featuredErr) {
+  featuredLoadError = workspaceError(featuredErr)
+  console.error('[DIRECTORY] Featured cards load failed', featuredErr)
+}
+const formatFeaturedDate = (value: string) =>
+  value
+    ? new Date(value).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : ''
+const featuredMsg = Astro.url.searchParams.get('featured_msg') || ''
+const featuredStatusClass = (status: FeaturedCardRow['status']) => {
+  if (status === 'active') return 'approved'
+  if (status === 'scheduled') return 'pending'
+  if (status === 'ended') return 'rejected'
+  return 'tag-draft'
+}
 const submittedAt = (item: { updated_at?: string; created_at?: string }) => item.updated_at || item.created_at || ''
 const formatSubmittedAt = (value: string) =>
   value
@@ -562,10 +813,16 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
         {error}
       </p>
     )
-  }{
+  }  {
     Astro.url.searchParams.has('saved') && (
       <p class="notice actions" role="status">
         Review saved.{refundQuery ? ` ${refundQuery}` : ''}
+      </p>
+    )
+  }{
+    (Astro.url.searchParams.has('featured') || featuredMsg) && (
+      <p class="notice actions" role="status" data-featured-saved>
+        {featuredMsg || 'Featured card saved.'}
       </p>
     )
   }
@@ -777,6 +1034,139 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
     })
   }
   {queue.length === 0 && !error && <p class="panel">You’re all caught up.</p>}
+
+  <section class="panel actions" id="featured-sponsored-cards" data-admin-featured-cards>
+    <h2>Featured / Sponsored cards</h2>
+    <p class="muted">
+      Manage fixed/comped Spotlight placements without touching Supabase. Manual cards expire automatically after
+      their end date. Stripe Boost and review-bundle Featured months stay read-only here so billing state is not
+      corrupted.
+    </p>
+    {
+      featuredLoadError && (
+        <p class="notice error" role="alert" data-featured-load-error>
+          {featuredLoadError}
+        </p>
+      )
+    }
+    <form method="POST" action="/console/admin/directory/#featured-sponsored-cards" aria-label="Add featured card" class="actions" data-featured-add-form>
+      <input type="hidden" name="kind" value="featured_add" />
+      <div class="field">
+        <label for="featured-listing-option">Published listing</label>
+        <select
+          id="featured-listing-option"
+          name="listing_option"
+          required
+          aria-label="Select a published listing to feature"
+        >
+          <option value="">Select a listing…</option>
+          {featuredOptions.map((option) => (
+            <option value={option.option_key}>{featuredOptionLabel(option)}</option>
+          ))}
+        </select>
+        <p class="muted" style="margin-top: 0.35rem;">
+          Includes approved managed listings (UUID and legacy-linked) and unclaimed published legacy claims.
+        </p>
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="featured-starts-at">Start date</label>
+        <input id="featured-starts-at" name="starts_at" type="date" value={defaultFeaturedStart} required />
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="featured-ends-at">End date</label>
+        <input id="featured-ends-at" name="ends_at" type="date" value={defaultFeaturedEnd} required />
+        <p class="muted" style="margin-top: 0.35rem;">Defaults to the end of next quarter (UTC).</p>
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="featured-note">Note (optional)</label>
+        <input id="featured-note" name="note" type="text" maxlength="500" placeholder="e.g. Comp for partner launch" />
+      </div>
+      <button type="submit" class="button" style="margin-top: 0.75rem;">Add featured card</button>
+    </form>
+    <p class="muted" style="margin-top: 1rem;" data-featured-count>
+      <strong>{featuredCards.length}</strong> active, scheduled, or recently closed placements
+      {liveSponsoredCount ? ` · ${liveSponsoredCount}/${SPOTLIGHT_MAX_SPONSORED} live sponsored slots occupied` : ''}.
+    </p>
+  </section>
+
+  {
+    !featuredLoadError && featuredCards.length === 0 && (
+      <section class="panel" data-featured-empty>
+        <p class="muted">No featured or sponsored cards yet.</p>
+      </section>
+    )
+  }
+
+  {
+    featuredCards.map((card) => (
+      <section
+        class="panel"
+        data-featured-card={card.id}
+        data-featured-source={card.source}
+        data-featured-status={card.status}
+      >
+        <div class="row">
+          <div>
+            <h3>{card.title}</h3>
+            <p class="muted" style="margin-top: 0.35rem;">
+              {card.category || 'Uncategorised'}
+              {' · '}
+              {featuredSourceLabel(card.source)}
+              {card.public_id && (
+                <>
+                  {' · '}
+                  Public id: <strong data-featured-public-id>{card.public_id}</strong>
+                </>
+              )}
+            </p>
+            <p class="muted" style="margin-top: 0.35rem;">
+              {formatFeaturedDate(card.starts_at)} → {formatFeaturedDate(card.ends_at)}
+              {card.note ? ` · ${card.note}` : ''}
+            </p>
+          </div>
+          <span class={`tag ${featuredStatusClass(card.status)}`}>{featuredCardStatusLabel(card.status)}</span>
+        </div>
+        {card.source !== 'manual' && (
+          <p class="muted" style="margin-top: 0.5rem;">
+            Read-only {featuredSourceLabel(card.source)} placement — manage billing in Stripe or the review order
+            flow.
+          </p>
+        )}
+        {card.editable && (
+          <div class="actions" style="margin-top: 0.75rem;">
+            <form method="POST" action="/console/admin/directory/#featured-sponsored-cards" aria-label={`Edit featured card for ${card.title}`}>
+              <input type="hidden" name="kind" value="featured_update" />
+              <input type="hidden" name="id" value={card.id} />
+              <input type="hidden" name="starts_at" value={isoToDateInput(card.starts_at)} />
+              <div class="field">
+                <label for={`featured-end-${card.id}`}>End date</label>
+                <input id={`featured-end-${card.id}`} name="ends_at" type="date" value={isoToDateInput(card.ends_at)} required />
+              </div>
+              <div class="field" style="margin-top: 0.5rem;">
+                <label for={`featured-note-${card.id}`}>Note</label>
+                <input id={`featured-note-${card.id}`} name="note" type="text" maxlength="500" value={card.note} />
+              </div>
+              <div class="actions" style="margin-top: 0.5rem;">
+                <button type="submit" class="button secondary">Save changes</button>
+              </div>
+            </form>
+            <form method="POST" action="/console/admin/directory/#featured-sponsored-cards" aria-label={`End featured card for ${card.title}`} style="margin-top: 0.5rem;">
+              <input type="hidden" name="kind" value="featured_end" />
+              <input type="hidden" name="id" value={card.id} />
+              <button type="submit" class="button secondary">End early</button>
+            </form>
+          </div>
+        )}
+        {card.public_id && (
+          <p class="muted" style="margin-top: 0.5rem;">
+            <a class="link" href={`/nomad_directory/#listing-${card.public_id}`}>
+              Public page
+            </a>
+          </p>
+        )}
+      </section>
+    ))
+  }
 
   <section class="panel actions" data-admin-listing-freshness>
     <h2>Listing freshness</h2>
