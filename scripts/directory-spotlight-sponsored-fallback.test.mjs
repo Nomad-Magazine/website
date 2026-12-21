@@ -150,7 +150,8 @@ describe('spotlight card fallback wiring', () => {
     expect(source).toContain('data-spotlight-fallback')
     expect(source).toContain('spotlightFallbackHost')
     expect(source).toContain('item.badgeLabel')
-    expect(source).toContain('sponsored noopener noreferrer')
+    expect(source).toContain('spotlightCardLink')
+    expect(source).toContain('sponsoredListing: sponsored')
   })
 
   test('homepage and directory pages pass sponsoredIds into buildSpotlightListings', async () => {

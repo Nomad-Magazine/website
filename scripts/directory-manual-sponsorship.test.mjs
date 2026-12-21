@@ -382,6 +382,7 @@ describe('admin sponsorships page wires manual manager', () => {
     expect(card).toContain('sponsoredBadgeLabel')
     expect(card).toContain('data-sponsored-badge')
     expect(spotlight).toContain('badges')
-    expect(spotlight).toContain('sponsored noopener noreferrer')
+    expect(spotlight).toContain('spotlightCardLink')
+    expect(spotlight).toContain('sponsoredListing: sponsored')
   })
 })
