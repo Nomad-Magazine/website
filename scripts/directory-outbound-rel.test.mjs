@@ -13,6 +13,7 @@ const LIVE_AFFILIATES = [
   'https://kleos.io/?aff=nomadmagazine',
   'https://soventure.pxf.io/QYYg2A',
   'https://go.nordpass.io/aff_c?offer_id=488&aff_id=131417',
+  'https://www.nomadcruise.com/?ref=7432&utm_source=aff',
 ]
 
 const UGC_LISTING_URLS = [
@@ -71,6 +72,12 @@ describe('directoryOutboundRel', () => {
     for (const url of LIVE_AFFILIATES) {
       expect(directoryOutboundRel(url)).toBe(DIRECTORY_OUTBOUND_SPONSORED)
     }
+  })
+
+  test('NomadCruise partner affiliate URL gets sponsored rel', () => {
+    expect(directoryOutboundRel('https://www.nomadcruise.com/?ref=7432&utm_source=aff')).toBe(
+      'sponsored noopener noreferrer',
+    )
   })
 
   test('ordinary listing URLs get ugc rel', () => {

@@ -13,6 +13,8 @@ const PARTNER_AFFILIATE_HOSTS = new Set([
   'go.saily.site',
   'go.nordpass.io',
   'soventure.pxf.io',
+  'nomadcruise.com',
+  'www.nomadcruise.com',
 ])
 
 /** Hosts that are affiliate only when aff=nomadmagazine is present. */
