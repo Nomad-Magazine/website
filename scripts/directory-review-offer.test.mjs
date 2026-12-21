@@ -219,11 +219,12 @@ describe('review offer email copy', () => {
       directoryUrl: 'https://nomad-magazine.com/nomad_directory/',
       consoleUrl: 'https://nomad-magazine.com/console/',
       reviewOffer: 'review_bundle',
-      reviewCtaUrl: 'https://nomad-magazine.com/console/?review_listing=abc',
+      reviewCtaUrl: 'https://nomad-magazine.com/console/boost/?review_listing=abc',
     })
     expect(content.text).toContain(REVIEW_OFFER_COPY.heading)
     expect(content.text).toContain(REVIEW_OFFER_COPY.bundleLine)
     expect(content.html).toContain(REVIEW_OFFER_COPY.button)
+    expect(content.text).toContain('/console/boost/?review_listing=abc')
     expect(content.text).not.toMatch(/dofollow|pagerank/i)
     emailContentSanityCheck(content)
   })
@@ -298,6 +299,27 @@ describe('review offer copy', () => {
     const blob = [...REVIEW_OFFER_COPY.benefits, REVIEW_OFFER_COPY.heading, REVIEW_OFFER_COPY.finePrint].join('\n')
     expect(blob).not.toMatch(/indexed by google|\bcite\b|dofollow|pagerank/i)
     expect(REVIEW_OFFER_COPY.benefits[1]).toBe('Built to be easy for Google, Bing and AI search tools to read.')
+  })
+})
+
+describe('review offer lives on /console/boost/', () => {
+  test('boost page renders DirectoryReviewOffer; overview redirects legacy review links', () => {
+    const boost = readFileSync(path.join(import.meta.dir, '../src/pages/console/boost.astro'), 'utf8')
+    const index = readFileSync(path.join(import.meta.dir, '../src/pages/console/index.astro'), 'utf8')
+    const notify = readFileSync(path.join(import.meta.dir, '../src/utils/directory-console-notify.ts'), 'utf8')
+    const offer = readFileSync(path.join(import.meta.dir, '../src/components/DirectoryReviewOffer.astro'), 'utf8')
+
+    expect(boost).toContain("import DirectoryReviewOffer from '~/components/DirectoryReviewOffer.astro'")
+    expect(boost).toContain('returnTo="boost"')
+    expect(boost).toContain('review_listing')
+    expect(boost).toContain('review-offer-highlight')
+    expect(index).not.toContain('DirectoryReviewOffer')
+    expect(index).toContain("'/console/boost/'")
+    expect(index).toContain("legacyReview === 'paid'")
+    expect(index).toContain('legacyReviewListing')
+    expect(notify).toContain('/console/boost/?review_listing=')
+    expect(notify).not.toContain('${consoleUrl}?review_listing=')
+    expect(offer).toContain("'add-listing' | 'console' | 'boost'")
   })
 })
 

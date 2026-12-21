@@ -155,7 +155,7 @@ export function notifyOwnerListingApproved(options: {
       boostActive: options.boostActive,
       reviewOffer: options.reviewOffer ?? null,
       reviewCtaUrl: options.reviewOffer
-        ? `${consoleUrl}?review_listing=${encodeURIComponent(options.managedListingId || '')}`
+        ? `${base}/console/boost/?review_listing=${encodeURIComponent(options.managedListingId || '')}`
         : undefined,
       directoryUrl: options.listingId ? `${base}/nomad_directory/#listing-${encodeURIComponent(options.listingId)}` : `${base}/nomad_directory/`,
       consoleUrl,

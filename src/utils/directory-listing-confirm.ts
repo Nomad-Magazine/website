@@ -217,6 +217,22 @@ export function adminRowIsStaleBefore(row: AdminFreshnessRow, beforeIsoOrDate: s
   return new Date(fresh).getTime() < before.getTime()
 }
 
+/**
+ * Split admin stale-freshness rows into claimed/managed vs unclaimed legacy.
+ * Uses `claimed` (true for managed/claimed; false for legacy_unclaimed). Preserves input order.
+ */
+export function groupAdminStaleFreshnessRows<T extends Pick<AdminFreshnessRow, 'claimed'>>(
+  rows: readonly T[],
+): { claimed: T[]; unclaimed: T[] } {
+  const claimed: T[] = []
+  const unclaimed: T[] = []
+  for (const row of rows) {
+    if (row.claimed) claimed.push(row)
+    else unclaimed.push(row)
+  }
+  return { claimed, unclaimed }
+}
+
 export function isCoworkingOrColivingCategory(category: string | null | undefined): boolean {
   const value = String(category || '').trim().toLowerCase()
   return value === 'coworking' || value === 'coliving'

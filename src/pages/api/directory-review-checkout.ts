@@ -48,7 +48,8 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   const listingId = typeof body.listing_id === 'string' ? body.listing_id.trim() : ''
   const requestedOffer: ReviewOffer | null =
     body.offer === 'review_bundle' || body.offer === 'review_page' ? body.offer : null
-  const returnTo = body.return_to === 'add-listing' ? 'add-listing' : 'console'
+  // 'console' kept as alias for in-flight clients; both land on /console/boost/.
+  const returnTo = body.return_to === 'add-listing' ? 'add-listing' : 'boost'
   if (!listingId || !/^[0-9a-f-]{36}$/i.test(listingId) || !requestedOffer) {
     return json({ error: 'Choose a listing and review offer.' }, 400)
   }
@@ -113,11 +114,11 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   const successUrl =
     returnTo === 'add-listing'
       ? `${site}/nomad-directory-add/?review=paid&listing_id=${encodeURIComponent(listingId)}&session_id={CHECKOUT_SESSION_ID}`
-      : `${site}/console/?review=paid&listing_id=${encodeURIComponent(listingId)}&session_id={CHECKOUT_SESSION_ID}`
+      : `${site}/console/boost/?review=paid&listing_id=${encodeURIComponent(listingId)}&session_id={CHECKOUT_SESSION_ID}`
   const cancelUrl =
     returnTo === 'add-listing'
       ? `${site}/nomad-directory-add/?review=canceled&listing_id=${encodeURIComponent(listingId)}`
-      : `${site}/console/?review=canceled&listing_id=${encodeURIComponent(listingId)}`
+      : `${site}/console/boost/?review=canceled&listing_id=${encodeURIComponent(listingId)}`
 
   const { data: priorBilling } = await supabase
     .from('directory_sponsorships')
@@ -148,7 +149,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       user_id: user.id,
       offer: requestedOffer,
       owner_email: user.email || '',
-      source: returnTo === 'add-listing' ? 'add_listing' : 'console',
+      source: returnTo === 'add-listing' ? 'add_listing' : 'console_boost',
     },
   })
 

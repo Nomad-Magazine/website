@@ -800,6 +800,37 @@
 .owner-console .review-unchanged {
   margin-bottom: 20px;
 }
+.owner-console .admin-stale-group {
+  margin-top: 8px;
+  border: 0;
+}
+.owner-console .admin-stale-group > .panel {
+  margin-top: 12px;
+}
+.owner-console .admin-stale-group-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+.owner-console .admin-stale-group-summary::-webkit-details-marker {
+  display: none;
+}
+.owner-console .admin-stale-group-summary::before {
+  content: '▾ ';
+  color: #78716c;
+  flex-shrink: 0;
+}
+.owner-console .admin-stale-group:not([open]) > .admin-stale-group-summary::before {
+  content: '▸ ';
+}
+.owner-console .admin-stale-group-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
 .owner-console .review-values img,
 .owner-console .review-logo {
   width: 64px;

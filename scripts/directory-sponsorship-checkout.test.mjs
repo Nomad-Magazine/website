@@ -31,4 +31,16 @@ describe('directory review checkout session', () => {
     )
     expect(source).toContain("requestedOffer === 'review_page' && variant === 'review_bundle'")
   })
+
+  test('console review checkout returns to /console/boost/', () => {
+    const source = readFileSync(
+      join(import.meta.dir, '../src/pages/api/directory-review-checkout.ts'),
+      'utf8',
+    )
+    expect(source).toContain('/console/boost/?review=paid')
+    expect(source).toContain('/console/boost/?review=canceled')
+    expect(source).toContain('/nomad-directory-add/?review=paid')
+    expect(source).not.toMatch(/\$\{site\}\/console\/\?review=paid/)
+    expect(source).not.toMatch(/\$\{site\}\/console\/\?review=canceled/)
+  })
 })
