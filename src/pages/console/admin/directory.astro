@@ -779,11 +779,11 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
   {queue.length === 0 && !error && <p class="panel">You’re all caught up.</p>}
 
   <section class="panel actions" data-admin-listing-freshness>
-    <h2>Listing confirmation</h2>
+    <h2>Listing freshness</h2>
     <p class="muted">
-      Live managed listings plus unclaimed published legacy claims (for the 90-day email review). Claim-time
-      timestamps do not count as freshness — only a confirm or a real owner edit after claim. Coworking and
-      Coliving are excluded by default to match the email audience. Removal is manual.
+      Live managed listings plus unclaimed published legacy claims (for the 90-day email review). Freshness is
+      the last confirm <em>or</em> real content update — claim-time timestamps and logo path rewrites do not
+      count. Coworking and Coliving are excluded by default to match the email audience. Removal is manual.
     </p>
     {
       freshnessError && (
@@ -792,7 +792,7 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
         </p>
       )
     }
-    <form method="GET" action="/console/admin/directory/" aria-label="Filter listings by last confirmation">
+    <form method="GET" action="/console/admin/directory/" aria-label="Filter listings by last confirm or update">
       <div class="field">
         <label for="stale_before">Not confirmed or updated since</label>
         <input id="stale_before" name="stale_before" type="date" value={staleBefore} />
@@ -864,13 +864,13 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
                       )}
                     </p>
                     <p class="muted" style="margin-top: 0.35rem;">
-                      Last confirmed:{' '}
+                      Last confirm action:{' '}
                       <strong data-admin-last-confirmed>{formatFreshness(row.last_confirmed_at)}</strong>
                       {' · '}
                       Last updated:{' '}
                       <strong data-admin-last-updated>{formatFreshness(row.updated_at)}</strong>
                       {' · '}
-                      Freshness:{' '}
+                      Freshness (confirm or update):{' '}
                       <strong data-admin-freshness>{formatFreshness(fresh)}</strong>
                     </p>
                   </div>
