@@ -20,20 +20,21 @@ describe('directory vote SEO crawl controls', () => {
     expect(robotsTxt).toContain('Disallow: /nomad_directory/vote/')
   })
 
-  test('SEO.astro omits canonical when effectiveNoIndex is true', () => {
+  test('SEO.astro always emits canonical for seo-checker compliance', () => {
+    expect(seo).toMatch(/^\s*<link rel="canonical" href=\{canonicalUrl\} \/>/m)
+    expect(seo).not.toContain('{!effectiveNoIndex && <link rel="canonical" href={canonicalUrl} />}')
+  })
+
+  test('SEO.astro gates robots meta with effectiveNoIndex without duplicating tags', () => {
     expect(seo).toContain('const effectiveNoIndex = noIndex || !isSearchLandingPage(Astro.url.pathname)')
-    expect(seo).toContain('{!effectiveNoIndex && <link rel="canonical" href={canonicalUrl} />}')
-    expect(seo).not.toMatch(/^\s*<link rel="canonical" href=\{canonicalUrl\} \/>/m)
-  })
-
-  test('SEO.astro keeps canonical on indexable pages via effectiveNoIndex gate', () => {
     expect(seo).toContain('<meta name="robots" content={effectiveNoIndex ? "noindex, nofollow" : "index, follow"} />')
-    expect(seo).toMatch(/!effectiveNoIndex && <link rel="canonical"/)
+    expect(seo.match(/<meta name="robots"/g)?.length).toBe(1)
   })
 
-  test('vote.astro relies on SEO meta robots without X-Robots-Tag header', () => {
+  test('vote.astro keeps noIndex, skips X-Robots-Tag, and does not self-canonicalize', () => {
     expect(votePage).toContain('noIndex: true')
     expect(votePage).not.toContain('X-Robots-Tag')
-    expect(seo).toContain('<meta name="robots" content={effectiveNoIndex ? "noindex, nofollow" : "index, follow"} />')
+    expect(votePage).not.toContain("canonical: 'https://nomad-magazine.com/nomad_directory/vote/'")
+    expect(votePage).toContain("canonical: 'https://nomad-magazine.com/nomad_directory/'")
   })
 })
