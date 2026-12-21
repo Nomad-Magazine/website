@@ -1,0 +1,269 @@
+---
+import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
+import { createSupabaseServerClient } from '~/utils/supabase-server'
+import { workspaceError } from '~/utils/directory-workspace'
+import {
+  formatTestimonialTitle,
+  validateTestimonialAdminEdit,
+  type SiteTestimonial,
+  type TestimonialStatus,
+} from '~/utils/site-testimonials'
+
+const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
+const { data: isAdmin } = await supabase.rpc('directory_is_admin')
+if (!isAdmin) return Astro.redirect('/console/', 303)
+
+const {
+  data: { user },
+} = await supabase.auth.getUser()
+
+let error = ''
+let notice = ''
+let rows: SiteTestimonial[] = []
+
+const tabParam = Astro.url.searchParams.get('status') || 'pending'
+const activeTab: TestimonialStatus =
+  tabParam === 'approved' || tabParam === 'rejected' || tabParam === 'pending' ? tabParam : 'pending'
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData()
+  const kind = String(form.get('kind') || '')
+  const id = String(form.get('id') || '').trim()
+  try {
+    if (!id) throw new Error('Testimonial not found.')
+
+    if (kind === 'approve' || kind === 'reject' || kind === 'unpublish') {
+      const nextStatus: TestimonialStatus =
+        kind === 'approve' ? 'approved' : kind === 'unpublish' ? 'pending' : 'rejected'
+      const { error: updateError } = await supabase
+        .from('site_testimonials')
+        .update({
+          status: nextStatus,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: user?.id ?? null,
+        })
+        .eq('id', id)
+      if (updateError) throw updateError
+      notice =
+        kind === 'approve'
+          ? 'Testimonial approved and published.'
+          : kind === 'unpublish'
+            ? 'Testimonial unpublished — back in Pending.'
+            : 'Testimonial rejected.'
+    } else if (kind === 'save') {
+      const edited = validateTestimonialAdminEdit({
+        author_name: form.get('author_name'),
+        author_role: form.get('author_role'),
+        company_name: form.get('company_name'),
+        author_url: form.get('author_url'),
+        quote: form.get('quote'),
+      })
+      if (!edited.ok) {
+        error = edited.error
+      } else {
+        const nextStatusRaw = String(form.get('next_status') || '').trim()
+        const publishNow = nextStatusRaw === 'approved'
+        const { error: updateError } = await supabase
+          .from('site_testimonials')
+          .update({
+            author_name: edited.payload.author_name,
+            author_role: edited.payload.author_role,
+            company_name: edited.payload.company_name,
+            author_url: edited.payload.author_url,
+            quote: edited.payload.quote,
+            ...(publishNow
+              ? {
+                  status: 'approved' as const,
+                  reviewed_at: new Date().toISOString(),
+                  reviewed_by: user?.id ?? null,
+                }
+              : {}),
+          })
+          .eq('id', id)
+        if (updateError) throw updateError
+        notice = publishNow ? 'Saved and approved.' : 'Edits saved.'
+      }
+    } else if (kind === 'delete') {
+      const { error: deleteError } = await supabase.from('site_testimonials').delete().eq('id', id)
+      if (deleteError) throw deleteError
+      notice = 'Testimonial deleted.'
+    } else {
+      error = 'Unknown action.'
+    }
+  } catch (err) {
+    error = workspaceError(err)
+  }
+
+  if (!error && notice) {
+    const statusAfter =
+      kind === 'approve' || (kind === 'save' && String(form.get('next_status') || '') === 'approved')
+        ? 'approved'
+        : kind === 'reject'
+          ? 'rejected'
+          : kind === 'unpublish' || kind === 'delete'
+            ? 'pending'
+            : activeTab
+    const params = new URLSearchParams({ saved: '1', msg: notice, status: statusAfter })
+    return Astro.redirect(`/console/admin/testimonials/?${params.toString()}`, 303)
+  }
+}
+
+try {
+  const { data, error: loadError } = await supabase
+    .from('site_testimonials')
+    .select('id, author_name, author_role, company_name, author_url, quote, status, created_at, reviewed_at, reviewed_by')
+    .eq('status', activeTab)
+    .order('created_at', { ascending: false })
+    .limit(100)
+  if (loadError) throw loadError
+  rows = (data ?? []) as SiteTestimonial[]
+} catch (err) {
+  error = error || workspaceError(err)
+}
+
+const counts = { pending: 0, approved: 0, rejected: 0 }
+try {
+  const [pending, approved, rejected] = await Promise.all([
+    supabase.from('site_testimonials').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    supabase.from('site_testimonials').select('id', { count: 'exact', head: true }).eq('status', 'approved'),
+    supabase.from('site_testimonials').select('id', { count: 'exact', head: true }).eq('status', 'rejected'),
+  ])
+  counts.pending = pending.count ?? 0
+  counts.approved = approved.count ?? 0
+  counts.rejected = rejected.count ?? 0
+} catch {
+  /* counts are best-effort */
+}
+
+const savedMsg = Astro.url.searchParams.get('msg') || ''
+const formatDate = (value: string) =>
+  new Date(value).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  })
+---
+
+<ConsoleLayout title="Testimonials" currentPage="testimonials">
+  <h2>Site testimonials</h2>
+  <p class="muted">
+    Review reader submissions from <a class="link" href="/add-testimonials/">/add-testimonials/</a>. Approved quotes
+    appear in the public testimonials section.
+  </p>
+
+  {error && <p role="alert" class="notice error">{error}</p>}
+  {(Astro.url.searchParams.has('saved') || savedMsg) && (
+    <p class="notice" role="status">{savedMsg || 'Saved.'}</p>
+  )}
+
+  <nav class="actions" aria-label="Filter testimonials by status" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:1rem 0 1.25rem;">
+    {
+      (['pending', 'approved', 'rejected'] as TestimonialStatus[]).map((status) => (
+        <a
+          class="button"
+          href={`/console/admin/testimonials/?status=${status}`}
+          aria-current={activeTab === status ? 'page' : undefined}
+          style={activeTab === status ? undefined : 'background:#e7e5e4;border-color:#d6d3d1;'}
+        >
+          {status[0].toUpperCase() + status.slice(1)} ({counts[status]})
+        </a>
+      ))
+    }
+  </nav>
+
+  {
+    rows.length === 0 ? (
+      <section class="panel">
+        <p class="muted">No {activeTab} testimonials right now.</p>
+      </section>
+    ) : (
+      rows.map((row) => {
+        const title = formatTestimonialTitle(row.author_role, row.company_name)
+        return (
+          <section class="panel actions" data-testimonial-id={row.id}>
+            <div class="field">
+              <p class="muted" style="margin:0 0 0.5rem;">
+                Submitted {formatDate(row.created_at)} UTC
+                {row.reviewed_at ? ` · Reviewed ${formatDate(row.reviewed_at)} UTC` : ''}
+              </p>
+            </div>
+
+            <form method="POST" action={`/console/admin/testimonials/?status=${activeTab}`} aria-label={`Edit testimonial from ${row.author_name}`}>
+              <input type="hidden" name="id" value={row.id} />
+              <input type="hidden" name="kind" value="save" />
+
+              <div class="field">
+                <label for={`name-${row.id}`}>Name</label>
+                <input id={`name-${row.id}`} name="author_name" required minlength="2" maxlength="120" value={row.author_name} />
+              </div>
+              <div class="field" style="margin-top:0.75rem;">
+                <label for={`role-${row.id}`}>Role / Title</label>
+                <input id={`role-${row.id}`} name="author_role" maxlength="160" value={row.author_role} />
+              </div>
+              <div class="field" style="margin-top:0.75rem;">
+                <label for={`company-${row.id}`}>Company / Project</label>
+                <input id={`company-${row.id}`} name="company_name" maxlength="160" value={row.company_name} />
+              </div>
+              <div class="field" style="margin-top:0.75rem;">
+                <label for={`url-${row.id}`}>Website or LinkedIn</label>
+                <input id={`url-${row.id}`} name="author_url" type="url" maxlength="500" value={row.author_url} />
+              </div>
+              <div class="field" style="margin-top:0.75rem;">
+                <label for={`quote-${row.id}`}>Quote</label>
+                <textarea id={`quote-${row.id}`} name="quote" required minlength="40" maxlength="2000" rows="5">{row.quote}</textarea>
+              </div>
+              {title && <p class="muted" style="margin-top:0.5rem;">Preview line: {title}</p>}
+
+              <div class="actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem;">
+                <button class="button secondary" type="submit">Save edits</button>
+                {row.status !== 'approved' && (
+                  <button class="button" type="submit" name="next_status" value="approved">
+                    Save &amp; Approve
+                  </button>
+                )}
+              </div>
+            </form>
+
+            <div class="actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.75rem;">
+              {row.status === 'pending' && (
+                <form method="POST" action={`/console/admin/testimonials/?status=${activeTab}`} aria-label={`Approve testimonial from ${row.author_name}`}>
+                  <input type="hidden" name="id" value={row.id} />
+                  <input type="hidden" name="kind" value="approve" />
+                  <button class="button" type="submit">Approve</button>
+                </form>
+              )}
+              {row.status !== 'rejected' && (
+                <form method="POST" action={`/console/admin/testimonials/?status=${activeTab}`} aria-label={`Reject testimonial from ${row.author_name}`}>
+                  <input type="hidden" name="id" value={row.id} />
+                  <input type="hidden" name="kind" value="reject" />
+                  <button class="button secondary" type="submit">Reject</button>
+                </form>
+              )}
+              {row.status === 'approved' && (
+                <form method="POST" action={`/console/admin/testimonials/?status=${activeTab}`} aria-label={`Unpublish testimonial from ${row.author_name}`}>
+                  <input type="hidden" name="id" value={row.id} />
+                  <input type="hidden" name="kind" value="unpublish" />
+                  <button class="button secondary" type="submit">Unpublish</button>
+                </form>
+              )}
+              <form
+                method="POST"
+                action={`/console/admin/testimonials/?status=${activeTab}`}
+                aria-label={`Delete testimonial from ${row.author_name}`}
+                onsubmit="return confirm('Delete this testimonial permanently?');"
+              >
+                <input type="hidden" name="id" value={row.id} />
+                <input type="hidden" name="kind" value="delete" />
+                <button class="button secondary" type="submit">Delete</button>
+              </form>
+            </div>
+          </section>
+        )
+      })
+    )
+  }
+</ConsoleLayout>

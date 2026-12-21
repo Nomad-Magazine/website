@@ -1,9 +1,8 @@
 ---
-export const prerender = true;
+export const prerender = true
 
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 
-// Placeholder URLs for "Seen at" logos
 const seenAtLogos = [
   {
     name: 'Running Remote',
@@ -19,11 +18,16 @@ const seenAtLogos = [
   },
 ]
 
+const title = 'Add Your Testimonial - Share Your Nomad Magazine Experience'
+const description =
+  'Share your Nomad Magazine experience with the community. Leave a short testimonial about what you love — we review every note before it appears on the site.'
+
 const seo: SEOProps = {
-  title: 'Add Your Testimonial - Share Your Nomad Magazine Experience',
-  description: 'Share your experience with Nomad Magazine! Tell us what you love about NGM and help inspire other digital nomads in our community.',
+  title,
+  description,
   image: `${Astro.site}images/magazine-hold-against-chest.webp`,
-  keywords: 'nomad magazine testimonial, nomad magazine review, digital nomad feedback, nomad community testimonials',
+  keywords:
+    'nomad magazine testimonial, nomad magazine review, digital nomad feedback, nomad community testimonials',
   ogType: 'website',
   ldJSON: {
     '@context': 'https://schema.org',
@@ -46,20 +50,389 @@ const seo: SEOProps = {
 ---
 
 <Layout seo={seo}>
+  <section class="testimonial-page" aria-labelledby="testimonial-heading">
+    <div class="testimonial-shell">
+      <header class="testimonial-intro">
+        <p class="testimonial-eyebrow">Community voices</p>
+        <h1 id="testimonial-heading">Share Your Nomad Magazine Experience</h1>
+        <p class="testimonial-lede">
+          Tell readers what the magazine means to you. Every note is reviewed before it appears on the site.
+        </p>
+      </header>
 
-  <!-- Form Container -->
-  <div class="rounded-2xl bg-gray-50 py-24">
-    <div class="mx-auto max-w-4xl px-4 text-center mb-8">
-      <h1 class="text-4xl font-bold text-gray-900 mb-4">Share Your Nomad Magazine Experience</h1>
-      <p class="text-lg text-gray-600">Tell us what you love about NGM and help inspire other digital nomads</p>
+      <div class="testimonial-panel" data-testimonial-root>
+        <form
+          id="site-testimonial-form"
+          class="testimonial-form"
+          aria-label="Submit a Nomad Magazine testimonial"
+          data-testimonial-form
+        >
+          <div class="field-group">
+            <label for="author_name" class="field-label">Name <span class="required">*</span></label>
+            <input
+              type="text"
+              id="author_name"
+              name="author_name"
+              class="testimonial-input"
+              required
+              minlength="2"
+              maxlength="120"
+              autocomplete="name"
+              placeholder="Your name"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="author_role" class="field-label">Role / Title <span class="optional">(optional)</span></label>
+            <input
+              type="text"
+              id="author_role"
+              name="author_role"
+              class="testimonial-input"
+              maxlength="160"
+              autocomplete="organization-title"
+              placeholder="Writer, founder, reader…"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="company_name" class="field-label">Company / Project <span class="optional">(optional)</span></label>
+            <input
+              type="text"
+              id="company_name"
+              name="company_name"
+              class="testimonial-input"
+              maxlength="160"
+              autocomplete="organization"
+              placeholder="Brand or project name"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="author_url" class="field-label">Website or LinkedIn <span class="optional">(optional)</span></label>
+            <input
+              type="url"
+              id="author_url"
+              name="author_url"
+              class="testimonial-input"
+              maxlength="500"
+              autocomplete="url"
+              placeholder="https://"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="quote" class="field-label">Your testimonial <span class="required">*</span></label>
+            <textarea
+              id="quote"
+              name="quote"
+              class="testimonial-input testimonial-textarea"
+              required
+              minlength="40"
+              maxlength="2000"
+              rows="6"
+              placeholder="What do you love about Nomad Magazine?"
+            ></textarea>
+            <p class="field-hint">At least 40 characters. Keep it genuine — short or long is fine.</p>
+          </div>
+
+          <!-- Honeypot: leave empty -->
+          <div class="hp-field" aria-hidden="true">
+            <label for="company_site">Company site</label>
+            <input
+              type="text"
+              id="company_site"
+              name="company_site"
+              tabindex="-1"
+              autocomplete="off"
+            />
+          </div>
+
+          <p class="form-error" role="alert" hidden data-testimonial-error></p>
+
+          <button type="submit" class="testimonial-submit" data-testimonial-submit>
+            Send my testimonial
+          </button>
+        </form>
+
+        <div class="testimonial-thanks" hidden data-testimonial-thanks role="status">
+          <h2>Thank you</h2>
+          <p>Your testimonial is waiting for review. We read every submission and will publish it when it is ready.</p>
+          <a href="/" class="testimonial-home-link">Back to the homepage</a>
+        </div>
+      </div>
     </div>
-    <iframe src="https://form.smartsuite.com/s4tmc086/cNnFe6QPe5?header=false" width="100%" height="600px" title="Add Your Testimonial Form"></iframe>
-  </div>
-  <!-- Seen At Section -->
+  </section>
+
   <div
     class="flex flex-row flex-wrap items-end justify-center gap-4 bg-[url('/images/page-effect.webp')] bg-cover py-4 pt-24"
   >
     <span class="text-neutral-400">Seen at:</span>
-    {seenAtLogos.map((logo) => <img loading="lazy" decoding="async" src={logo.url} alt={logo.name} class="h-8 object-contain" />)}
+    {
+      seenAtLogos.map((logo) => (
+        <img loading="lazy" decoding="async" src={logo.url} alt={logo.name} class="h-8 object-contain" />
+      ))
+    }
   </div>
 </Layout>
+
+<style>
+  .testimonial-page {
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255, 210, 31, 0.28), transparent 55%),
+      linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%);
+    padding: 4rem 1rem 3rem;
+  }
+
+  .testimonial-shell {
+    margin: 0 auto;
+    max-width: 40rem;
+  }
+
+  .testimonial-intro {
+    margin-bottom: 2rem;
+    text-align: center;
+  }
+
+  .testimonial-eyebrow {
+    margin: 0 0 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #78716c;
+  }
+
+  .testimonial-intro h1 {
+    margin: 0 0 1rem;
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-weight: 800;
+    line-height: 1.15;
+    color: #1c1917;
+  }
+
+  .testimonial-lede {
+    margin: 0 auto;
+    max-width: 34rem;
+    font-size: 1.05rem;
+    line-height: 1.55;
+    color: #57534e;
+  }
+
+  .testimonial-panel {
+    border-radius: 1rem;
+    border: 1px solid rgba(28, 25, 23, 0.08);
+    background: #fff;
+    box-shadow: 0 12px 40px rgba(28, 25, 23, 0.06);
+    padding: 1.75rem 1.5rem 2rem;
+  }
+
+  @media (min-width: 640px) {
+    .testimonial-panel {
+      padding: 2rem 2.25rem 2.25rem;
+    }
+  }
+
+  .field-group {
+    margin-bottom: 1.15rem;
+  }
+
+  .field-label {
+    display: block;
+    margin-bottom: 0.45rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #1c1917;
+  }
+
+  .field-label .required {
+    color: #b91c1c;
+  }
+
+  .field-label .optional {
+    font-weight: 500;
+    color: #a8a29e;
+  }
+
+  .field-hint {
+    margin: 0.4rem 0 0;
+    font-size: 0.85rem;
+    color: #78716c;
+  }
+
+  .testimonial-input {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid #d6d3d1;
+    border-radius: 0.65rem;
+    background: #fafaf9;
+    color: #1c1917;
+    font-size: 1rem;
+    line-height: 1.4;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .testimonial-input:focus-visible {
+    outline: none;
+    border-color: #1c1917;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(255, 210, 31, 0.45);
+  }
+
+  .testimonial-textarea {
+    resize: vertical;
+    min-height: 9rem;
+  }
+
+  .hp-field {
+    position: absolute;
+    left: -10000px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .form-error {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.65rem;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 0.95rem;
+  }
+
+  .testimonial-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-top: 0.25rem;
+    padding: 0.9rem 1.25rem;
+    border: none;
+    border-radius: 0.65rem;
+    background: #ffd21f;
+    color: #1c1917;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+
+  .testimonial-submit:hover {
+    background: #f5c400;
+  }
+
+  .testimonial-submit:active {
+    transform: translateY(1px);
+  }
+
+  .testimonial-submit:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+
+  .testimonial-thanks {
+    text-align: center;
+    padding: 1.5rem 0.5rem;
+  }
+
+  .testimonial-thanks h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: #1c1917;
+  }
+
+  .testimonial-thanks p {
+    margin: 0 auto 1.5rem;
+    max-width: 28rem;
+    font-size: 1.05rem;
+    line-height: 1.55;
+    color: #57534e;
+  }
+
+  .testimonial-home-link {
+    display: inline-flex;
+    font-weight: 700;
+    color: #1c1917;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>
+
+<script>
+  ;(() => {
+    const root = document.querySelector('[data-testimonial-root]')
+    const form = document.querySelector('[data-testimonial-form]')
+    const thanks = document.querySelector('[data-testimonial-thanks]')
+    const errorEl = document.querySelector('[data-testimonial-error]')
+    const submitBtn = document.querySelector('[data-testimonial-submit]')
+    if (
+      !(root instanceof HTMLElement) ||
+      !(form instanceof HTMLFormElement) ||
+      !(thanks instanceof HTMLElement) ||
+      !(errorEl instanceof HTMLElement) ||
+      !(submitBtn instanceof HTMLButtonElement)
+    ) {
+      return
+    }
+
+    const showError = (message: string) => {
+      errorEl.textContent = message
+      errorEl.hidden = false
+    }
+
+    const clearError = () => {
+      errorEl.textContent = ''
+      errorEl.hidden = true
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault()
+      clearError()
+
+      const data = new FormData(form)
+      const payload = {
+        author_name: String(data.get('author_name') || ''),
+        author_role: String(data.get('author_role') || ''),
+        company_name: String(data.get('company_name') || ''),
+        author_url: String(data.get('author_url') || ''),
+        quote: String(data.get('quote') || ''),
+        company_site: String(data.get('company_site') || ''),
+      }
+
+      submitBtn.disabled = true
+      const original = submitBtn.textContent
+      submitBtn.textContent = 'Sending…'
+
+      try {
+        const response = await fetch('/api/testimonials/submit/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        })
+        const result = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+        if (!response.ok || !result.ok) {
+          showError(result.error || 'Something went wrong. Please try again.')
+          return
+        }
+        form.hidden = true
+        thanks.hidden = false
+        thanks.focus?.()
+      } catch {
+        showError('Something went wrong. Please try again.')
+      } finally {
+        submitBtn.disabled = false
+        submitBtn.textContent = original || 'Send my testimonial'
+      }
+    })
+  })()
+</script>
