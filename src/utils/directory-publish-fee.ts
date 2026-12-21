@@ -359,3 +359,70 @@ export function publishFeeCheckoutLineItem(options: {
     },
   }
 }
+
+const PUBLISH_FEE_INVOICE_DESCRIPTION = 'Nomad Directory one-time permanent listing fee'
+
+export type BuildPublishFeeCheckoutSessionParamsInput = {
+  listingId: string
+  category: string
+  successUrl: string
+  cancelUrl: string
+  lineItems: Stripe.Checkout.SessionCreateParams.LineItem[]
+  metadata: Stripe.MetadataParam
+  /** Existing Stripe Customer from a prior sponsorship, when available. */
+  stripeCustomerId?: string | null
+  /** Auth user email — used only when creating a new Checkout customer. */
+  customerEmail?: string | null
+}
+
+/**
+ * VAT-ready Checkout session params for the one-time €19 publish fee.
+ * Handles Stripe's `mode: payment` + `tax_id_collection` + `invoice_creation`
+ * customer rules so mutually exclusive fields are never set together.
+ */
+export function buildPublishFeeCheckoutSessionParams(
+  input: BuildPublishFeeCheckoutSessionParamsInput,
+): Stripe.Checkout.SessionCreateParams {
+  const listingId = input.listingId
+  const category = input.category
+  const stripeCustomerId = String(input.stripeCustomerId || '').trim()
+  const customerEmail = String(input.customerEmail || '').trim()
+
+  const base: Stripe.Checkout.SessionCreateParams = {
+    mode: 'payment',
+    // Keep Checkout in EUR — matches Boost/Review (apiVersion 2026-02-25.clover).
+    adaptive_pricing: { enabled: false },
+    line_items: input.lineItems,
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    client_reference_id: listingId,
+    billing_address_collection: 'required',
+    tax_id_collection: { enabled: true },
+    invoice_creation: {
+      enabled: true,
+      invoice_data: {
+        description: PUBLISH_FEE_INVOICE_DESCRIPTION,
+        metadata: {
+          product_type: PUBLISH_FEE_PRODUCT_TYPE,
+          listing_id: listingId,
+          category,
+        },
+      },
+    },
+    metadata: input.metadata,
+  }
+
+  if (stripeCustomerId) {
+    return {
+      ...base,
+      customer: stripeCustomerId,
+      customer_update: { name: 'auto', address: 'auto' },
+    }
+  }
+
+  return {
+    ...base,
+    customer_creation: 'always',
+    ...(customerEmail ? { customer_email: customerEmail } : {}),
+  }
+}
