@@ -359,7 +359,7 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
               Hidden from the Nomad Directory. Your votes and details are kept.
               {boostNote
                 ? ` ${boostNote}`
-                : ' You can Boost again any time after you show the listing.'}
+                : ' You can Promote again any time after you show the listing.'}
             </p>
           )}
           {awaitingPublishFee && (
@@ -380,7 +380,7 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
           {unpaidPlan && (
             <div class="notice actions" data-complete-boost="1" style="margin-top: 0.75rem;">
               <p style="margin: 0 0 0.5rem;">
-                <strong>Complete your Boost payment</strong> — {unpaidPlan.label} ({unpaidPlan.price}).
+                <strong>Complete your Featured payment</strong> — {unpaidPlan.label} ({unpaidPlan.price}).
               </p>
               <button
                 type="button"
@@ -388,7 +388,7 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
                 data-listing-id={listing.id}
                 data-plan={boostPlan}
               >
-                Complete Boost payment
+                Complete Featured payment
               </button>
             </div>
           )}
@@ -757,10 +757,10 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
           body: JSON.stringify({ listing_id: listingId, plan }),
         })
         const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
-        if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Boost checkout.')
+        if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Featured checkout.')
         window.location.href = data.url
       } catch (err) {
-        alert(err instanceof Error ? err.message : 'Could not start Boost checkout.')
+        alert(err instanceof Error ? err.message : 'Could not start Featured checkout.')
         button.disabled = false
       }
     })

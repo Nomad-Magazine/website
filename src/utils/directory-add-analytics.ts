@@ -3,9 +3,12 @@
  * No PII: never send emails, names, or free-text that could identify a person.
  */
 
+import type { DirectoryAddFormVariant } from './directory-add-form-variant'
+
 export type DirectoryAddBoostPlan = 'free' | 'monthly' | 'yearly'
 
 export type DirectoryAddFunnelEvent =
+  | 'directory_add_variant_impression'
   | 'directory_add_step_view'
   | 'directory_add_step_complete'
   | 'directory_add_boost_selected'
@@ -22,6 +25,22 @@ export type DirectoryAddErrorType = 'validation_step' | 'cross_browser_fallback'
 
 type Gtag = (command: 'event', name: string, params: Record<string, unknown>) => void
 
+let activeFormVariant: DirectoryAddFormVariant | null = null
+
+/** Attach form_variant to every subsequent funnel event (call once after A/B assignment). */
+export function setDirectoryAddFormVariant(variant: DirectoryAddFormVariant | null): void {
+  activeFormVariant = variant
+}
+
+export function getDirectoryAddFormVariant(): DirectoryAddFormVariant | null {
+  return activeFormVariant
+}
+
+function withVariant(params: Record<string, string | number | boolean>): Record<string, string | number | boolean> {
+  if (!activeFormVariant) return { ...params }
+  return { form_variant: activeFormVariant, ...params }
+}
+
 /** Fire a GA4 event when gtag is available; never throw. */
 export function trackDirectoryAddEvent(
   name: DirectoryAddFunnelEvent,
@@ -30,10 +49,25 @@ export function trackDirectoryAddEvent(
   try {
     const gtag = (typeof window !== 'undefined' ? (window as unknown as { gtag?: Gtag }).gtag : undefined)
     if (typeof gtag !== 'function') return
-    gtag('event', name, { ...params })
+    gtag('event', name, withVariant(params))
   } catch {
     /* Tracking must never block the wizard. */
   }
+}
+
+let lastVariantImpression: DirectoryAddFormVariant | null = null
+
+/** Fire once per assigned variant per page load (deduped). */
+export function trackDirectoryAddVariantImpression(variant: DirectoryAddFormVariant): void {
+  if (lastVariantImpression === variant) return
+  lastVariantImpression = variant
+  setDirectoryAddFormVariant(variant)
+  trackDirectoryAddEvent('directory_add_variant_impression', { form_variant: variant })
+}
+
+/** Test helper — resets the variant-impression dedupe latch. */
+export function resetDirectoryAddVariantImpressionDedupe(): void {
+  lastVariantImpression = null
 }
 
 export function trackDirectoryAddStepView(stepName: string, stepNumber: number): void {

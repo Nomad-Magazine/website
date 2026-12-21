@@ -15,7 +15,9 @@ describe('add-listing personalised step titles', () => {
     expect(page).toContain("What's your contact email?")
     expect(page).toContain("Last step — we'll send a code so we know it's you.")
     expect(page).toContain("Last step — we'll send a code so we know it's you, then you can pay with Stripe.")
-    expect(page).toContain('Any special offer for our readers? (optional)')
+    expect(page).toContain('Any special offer for our readers?')
+    expect(page).toContain('(optional)')
+    expect(page).toContain('Exclusive discount or offer for Nomad Magazine readers?')
   })
 
   test('does not keep the old statement-style step titles', () => {

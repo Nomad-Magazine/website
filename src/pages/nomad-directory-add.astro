@@ -93,7 +93,7 @@ const linkButton =
           <div class="h-2 rounded-full bg-gray-200 overflow-hidden" aria-hidden="true">
             <div id="progress-bar" class="h-full bg-yellow-400 rounded-full transition-all duration-300" style={`width:${100 / ADD_LISTING_STEPS.length}%`}></div>
           </div>
-          <ol class="hidden sm:grid mt-3 text-xs text-gray-600" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
+          <ol id="progress-steps" class="hidden sm:grid mt-3 text-xs text-gray-600" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
             {ADD_LISTING_STEPS.map((step, index) => (
               <li data-progress-step={step.id} class="text-center">{index + 1}. {step.label}</li>
             ))}
@@ -145,14 +145,17 @@ const linkButton =
               <p id="location-hint" class={hintClass}>For coworkings, colivings, or projects focused on one country. Leave it empty if you're online or work worldwide.</p>
               <p id="location-error" class:list={[errorClass, 'hidden']}></p>
             </div>
-            <details id="offer-details" class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
-              <summary class="cursor-pointer text-sm font-semibold text-gray-900">Any special offer for our readers? (optional)</summary>
-              <div class="mt-3">
-                <label for="special_offer" class={labelClass}>Member offer</label>
-                <textarea id="special_offer" name="special_offer" rows="3" maxlength="4000" placeholder="e.g. 10% off the first month with code NOMAD10" class={fieldClass} aria-describedby="special_offer-error"></textarea>
-                <p id="special_offer-error" class:list={[errorClass, 'hidden']}></p>
-              </div>
-            </details>
+            <div id="offer-block" class="space-y-2">
+              <label for="special_offer" class={labelClass}>
+                <span data-offer-label="multi">Any special offer for our readers? <span class="text-gray-500 font-normal">(optional)</span></span>
+                <span data-offer-label="single" class="hidden">Exclusive discount or offer for Nomad Magazine readers? <span class="text-gray-500 font-normal">(optional)</span></span>
+              </label>
+              <p id="special-offer-hint" class:list={[hintClass, 'hidden']} data-offer-hint>
+                Something nomads won’t want to say no to. It helps us promote your brand — keep it short.
+              </p>
+              <textarea id="special_offer" name="special_offer" rows="3" maxlength="4000" placeholder="e.g. 10% off the first month with code NOMAD10" class={fieldClass} aria-describedby="special-offer-hint special_offer-error"></textarea>
+              <p id="special_offer-error" class:list={[errorClass, 'hidden']}></p>
+            </div>
           </section>
 
           <section data-step="logo" class="space-y-5" hidden>
@@ -375,7 +378,7 @@ const linkButton =
           <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Featured spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
           <p id="done-publish-fee-pending" class="hidden text-gray-700 text-sm">Your listing is saved. Pay the one-time €19 publish fee to send it for review — or finish payment later from My listings.</p>
           <p id="done-publish-fee-unconfirmed" class="hidden text-gray-700 text-sm">We could not confirm the €19 publish fee yet. Finish payment below, or try again from My listings — we only mark the listing submitted after payment is verified.</p>
-          <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Boost payment was not completed — complete payment to reserve a Featured spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
+          <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Featured payment was not completed — complete payment to reserve a Featured spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
           <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review as a free listing.</p>
           <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Featured spot opens.</p>
           <div id="done-boost-waitlist-offer" class="hidden space-y-2 rounded-xl border border-orange-200 bg-white/70 px-4 py-3 text-sm text-orange-950">
@@ -421,7 +424,6 @@ const linkButton =
 <script>
   import {
     ADD_LISTING_BOOST_PLANS,
-    ADD_LISTING_STEPS,
     emptyAddListing,
     mergeAddListingDraft,
     normalizeEmailOtp,
@@ -430,6 +432,12 @@ const linkButton =
     type AddListingStepId,
     type AddListingValues,
   } from '~/utils/directory-add-listing'
+  import {
+    addListingStepsForVariant,
+    assignDirectoryAddFormVariantFromWindow,
+    sectionsVisibleForStep,
+    type DirectoryAddFormVariant,
+  } from '~/utils/directory-add-form-variant'
   import { REVIEW_OFFER_COPY, reviewOfferAfterBoostPayment, type ReviewOffer } from '~/utils/directory-review-offer'
   import {
     boostPlanAfterSoldOutClears,
@@ -444,6 +452,7 @@ const linkButton =
     trackDirectoryAddPublishFeePaid,
     trackDirectoryAddStepComplete,
     trackDirectoryAddStepView,
+    trackDirectoryAddVariantImpression,
   } from '~/utils/directory-add-analytics'
   import {
     DIRECTORY_PUBLISH_FEE_CONFIG,
@@ -459,6 +468,10 @@ const linkButton =
   const form = document.getElementById('wizard') as HTMLFormElement
   const categories: string[] = JSON.parse(root.dataset.categories || '[]')
   const signedInEmail = root.dataset.signedInEmail || ''
+  const formVariant: DirectoryAddFormVariant = assignDirectoryAddFormVariantFromWindow()
+  const ADD_LISTING_STEPS = addListingStepsForVariant(formVariant)
+  root.dataset.formVariant = formVariant
+  trackDirectoryAddVariantImpression(formVariant)
   const publishFeeRuntimeConfig = {
     ...DIRECTORY_PUBLISH_FEE_CONFIG,
     enabled: root.dataset.publishFeeEnabled === '1',
@@ -494,6 +507,16 @@ const linkButton =
   }
   const state = load()
   let logoSaveFailed = false
+
+  function applyVariantChrome() {
+    const single = formVariant === 'single_page'
+    document.querySelectorAll<HTMLElement>('[data-offer-label]').forEach((el) => {
+      el.classList.toggle('hidden', el.dataset.offerLabel !== (single ? 'single' : 'multi'))
+    })
+    const hint = document.querySelector<HTMLElement>('[data-offer-hint]')
+    if (hint) hint.classList.toggle('hidden', !single)
+  }
+  applyVariantChrome()
 
   function save() {
     try {
@@ -537,7 +560,6 @@ const linkButton =
     }
     const boost = form.querySelector<HTMLInputElement>(`input[name="boost"][value="${state.values.boost}"]`)
     if (boost) boost.checked = true
-    if (state.values.special_offer) (byId<HTMLDetailsElement>('offer-details')).open = true
     updateCount()
     renderLogo()
   }
@@ -568,10 +590,7 @@ const linkButton =
       if (input) input.setAttribute('aria-invalid', message ? 'true' : 'false')
       if (message && !first) first = name
     }
-    if (first) {
-      if (first === 'special_offer') byId<HTMLDetailsElement>('offer-details').open = true
-      field(first)?.focus()
-    }
+    if (first) field(first)?.focus()
     return !first
   }
 
@@ -683,6 +702,17 @@ const linkButton =
   }
 
   function updatePaidHints() {
+    // Single-page: plan is chosen after email, so only mention publish fee here when gated.
+    if (formVariant === 'single_page') {
+      const gated = gatedCategorySelected()
+      byId('verify-paid-hint').classList.toggle('hidden', !gated || Boolean(signedInEmail))
+      byId('check-email-paid-hint').classList.toggle('hidden', !gated)
+      byId('verify-paid-hint').textContent =
+        'Confirm your email, then choose Featured options. Crowded categories need a one-time €19 publish fee.'
+      byId('check-email-paid-hint').textContent =
+        'Confirm your email, then choose Featured options. Crowded categories need a one-time €19 publish fee.'
+      return
+    }
     const paid = needsStripeAfterSubmit()
     byId('verify-paid-hint').classList.toggle('hidden', !paid || Boolean(signedInEmail))
     byId('check-email-paid-hint').classList.toggle('hidden', !paid)
@@ -690,8 +720,8 @@ const linkButton =
       byId('verify-paid-hint').textContent = 'Confirm your email, then pay the one-time €19 publish fee with Stripe.'
       byId('check-email-paid-hint').textContent = 'Confirm your email, then pay the one-time €19 publish fee with Stripe.'
     } else if (isPaidBoost() && gatedCategorySelected()) {
-      byId('verify-paid-hint').textContent = 'Confirm your email, then pay the €19 publish fee, then Spotlight Boost with Stripe.'
-      byId('check-email-paid-hint').textContent = 'Confirm your email, then pay securely with Stripe (publish fee, then Boost).'
+      byId('verify-paid-hint').textContent = 'Confirm your email, then pay the €19 publish fee, then Spotlight with Stripe.'
+      byId('check-email-paid-hint').textContent = 'Confirm your email, then pay securely with Stripe (publish fee, then Spotlight).'
     } else if (isPaidBoost()) {
       byId('verify-paid-hint').textContent = 'Confirm your email, then pay securely with Stripe.'
       byId('check-email-paid-hint').textContent = 'Confirm your email, then pay securely with Stripe.'
@@ -701,12 +731,21 @@ const linkButton =
   function updateNextLabel() {
     const step = ADD_LISTING_STEPS[state.step].id
     if (step === 'boost') {
-      const label = boostContinueLabel()
+      const label =
+        formVariant === 'single_page'
+          ? isPaidBoost()
+            ? 'Publish & pay securely'
+            : gatedCategorySelected()
+              ? 'Publish — €19 fee next'
+              : 'Publish free listing'
+          : boostContinueLabel()
       nextButton.textContent = label
       const mobileNext = byId<HTMLButtonElement>('boost-mobile-next')
       if (mobileNext) mobileNext.textContent = label
     } else if (step === 'verify') {
-      if (signedInEmail) {
+      if (formVariant === 'single_page') {
+        nextButton.textContent = signedInEmail ? 'Continue to Promote' : 'Send verification code'
+      } else if (signedInEmail) {
         nextButton.textContent = needsStripeAfterSubmit() ? 'Submit, then pay with Stripe' : 'Submit for review'
       } else {
         nextButton.textContent = needsStripeAfterSubmit() ? 'Send code — then pay with Stripe' : 'Send verification code'
@@ -717,7 +756,7 @@ const linkButton =
   function updateBoostMobileCta() {
     const onBoost = ADD_LISTING_STEPS[state.step].id === 'boost'
     const nav = byId('wizard-nav')
-    // On small screens the Boost CTA lives under the plan cards; hide the bottom nav there.
+    // On small screens the Promote CTA lives under the plan cards; hide the bottom nav there.
     nav.classList.toggle('max-sm:hidden', onBoost)
   }
 
@@ -739,7 +778,7 @@ const linkButton =
       copy.textContent = 'Pay the one-time €19 fee to send your listing for review.'
     } else if (mode === 'checkout') {
       heading.textContent = 'Listing submitted — opening secure checkout…'
-      copy.textContent = 'Your listing is in review. Pay securely with Stripe to start Boost.'
+      copy.textContent = 'Your listing is in review. Pay securely with Stripe to start Featured.'
     } else if (mode === 'paid') {
       heading.textContent = 'Sending your listing for review…'
       copy.textContent = 'Your email is verified. Next: pay securely with Stripe.'
@@ -749,11 +788,22 @@ const linkButton =
     }
   }
 
+  function rebuildProgressSteps() {
+    const list = byId('progress-steps')
+    if (!list) return
+    list.style.gridTemplateColumns = `repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`
+    list.innerHTML = ADD_LISTING_STEPS.map(
+      (step, index) => `<li data-progress-step="${step.id}" class="text-center">${index + 1}. ${step.label}</li>`,
+    ).join('')
+  }
+  rebuildProgressSteps()
+
   function renderStep(focus = false) {
     const total = ADD_LISTING_STEPS.length
     const current = ADD_LISTING_STEPS[state.step]
+    const visible = new Set(sectionsVisibleForStep(current.id, formVariant))
     form.querySelectorAll<HTMLElement>('[data-step]').forEach((section) => {
-      section.hidden = section.dataset.step !== current.id
+      section.hidden = !visible.has(section.dataset.step || '')
     })
     byId('progress-label').textContent = `Step ${state.step + 1} of ${total}`
     byId('progress-name').textContent = current.label
@@ -772,14 +822,19 @@ const linkButton =
       byId('verify-email-field').classList.toggle('hidden', Boolean(signedInEmail))
       byId('verify-signed-in').classList.toggle('hidden', !signedInEmail)
       byId('verify-signed-in-email').textContent = signedInEmail
+      const promoteNext = formVariant === 'single_page'
       if (signedInEmail) {
-        byId('verify-intro').textContent = isPaidBoost()
-          ? 'Last step — add your name, then pay securely with Stripe.'
-          : 'Last step — add your name and send your listing for review.'
+        byId('verify-intro').textContent = promoteNext
+          ? 'Confirm your name, then choose Featured options.'
+          : isPaidBoost()
+            ? 'Last step — add your name, then pay securely with Stripe.'
+            : 'Last step — add your name and send your listing for review.'
       } else {
-        byId('verify-intro').textContent = isPaidBoost()
-          ? "Last step — we'll send a code so we know it's you, then you can pay with Stripe."
-          : "Last step — we'll send a code so we know it's you."
+        byId('verify-intro').textContent = promoteNext
+          ? "We'll send a code so we know it's you, then you can choose Featured options."
+          : isPaidBoost()
+            ? "Last step — we'll send a code so we know it's you, then you can pay with Stripe."
+            : "Last step — we'll send a code so we know it's you."
       }
       updatePaidHints()
     }
@@ -789,7 +844,8 @@ const linkButton =
     updateBoostMobileCta()
     trackDirectoryAddStepView(current.id, state.step + 1)
     if (focus) {
-      const heading = form.querySelector<HTMLElement>(`[data-step="${current.id}"] h2`)
+      const firstVisible = sectionsVisibleForStep(current.id, formVariant)[0]
+      const heading = form.querySelector<HTMLElement>(`[data-step="${firstVisible}"] h2`)
       heading?.setAttribute('tabindex', '-1')
       heading?.focus({ preventScroll: true })
       root.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -803,9 +859,19 @@ const linkButton =
         ? ['description', 'location', 'special_offer']
         : step === 'logo'
           ? ['logo']
-          : step === 'verify'
-            ? ['email', 'contact_first_name', 'contact_last_name']
-            : []
+          : step === 'details'
+            ? ['title', 'category', 'website', 'description', 'location', 'special_offer', 'logo']
+            : step === 'verify'
+              ? ['email', 'contact_first_name', 'contact_last_name']
+              : []
+  }
+
+  function goToPromoteStep() {
+    const index = ADD_LISTING_STEPS.findIndex((step) => step.id === 'boost')
+    state.step = index >= 0 ? index : ADD_LISTING_STEPS.length - 1
+    save()
+    showView('wizard')
+    renderStep(true)
   }
 
   const PENDING_BOOST_KEY = 'nomad-directory-add-pending-boost'
@@ -879,7 +945,7 @@ const linkButton =
     })
     const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string; code?: string }
     if (!response.ok || !data.url) {
-      throw new BoostCheckoutError(data.error || 'Could not start Boost checkout.', data.code || (response.status === 409 ? 'sold_out' : undefined))
+      throw new BoostCheckoutError(data.error || 'Could not start Featured checkout.', data.code || (response.status === 409 ? 'sold_out' : undefined))
     }
     trackDirectoryAddEvent('directory_add_checkout_redirect', { boost_plan: plan })
     window.location.href = data.url
@@ -1073,7 +1139,7 @@ const linkButton =
       consoleLink.className = primaryButton
     } else if (options.mode === 'paid' && options.plan) {
       const confirmed = Boolean(options.paymentConfirmed)
-      byId('done-heading').textContent = confirmed ? 'Submitted — Boost paid' : 'Submitted for review'
+      byId('done-heading').textContent = confirmed ? 'Submitted — Featured paid' : 'Submitted for review'
       byId('done-boost-paid-lead').textContent = confirmed
         ? 'Payment received'
         : "Payment submitted. We'll confirm by email."
@@ -1107,7 +1173,7 @@ const linkButton =
       }
       consoleLink.className = primaryButton
     } else if (options.mode === 'canceled' && options.plan && options.listingId) {
-      byId('done-heading').textContent = 'Submitted — complete Boost payment'
+      byId('done-heading').textContent = 'Submitted — complete Featured payment'
       byId('done-boost-canceled').classList.remove('hidden')
       payBtn.hidden = false
       consoleLink.className = secondaryButton
@@ -1126,7 +1192,7 @@ const linkButton =
             })
             return
           }
-          showAlert(err instanceof Error ? err.message : 'Could not start Boost checkout.')
+          showAlert(err instanceof Error ? err.message : 'Could not start Featured checkout.')
           payBtn.disabled = false
         }
       }
@@ -1453,7 +1519,7 @@ const linkButton =
   backButton.addEventListener('click', () => {
     if (state.step === 0) return
     readForm()
-    // Keep an explicit free selection when returning to Boost (do not let readForm drop it).
+    // Keep an explicit free selection when returning to Promote (do not let readForm drop it).
     if (explicitFreeChoice) {
       state.values.boost = 'free'
       const free = form.querySelector<HTMLInputElement>('input[name="boost"][value="free"]')
@@ -1484,12 +1550,24 @@ const linkButton =
     }
     trackDirectoryAddStepComplete(current, state.step + 1)
     if (current === 'boost') trackDirectoryAddBoostSelected(state.values.boost)
-    if (current === 'verify' && signedInEmail) {
+    // Variant B: Promote is last — submit from that step (after email is verified).
+    if (formVariant === 'single_page' && current === 'boost') {
       save()
       await submitListing()
       return
     }
-    if (current === 'business') state.values.website = (field('website')!.value = state.values.website.trim())
+    if (current === 'verify' && signedInEmail) {
+      save()
+      if (formVariant === 'single_page') {
+        goToPromoteStep()
+        return
+      }
+      await submitListing()
+      return
+    }
+    if (current === 'business' || current === 'details') {
+      state.values.website = (field('website')!.value = state.values.website.trim())
+    }
     if (current !== 'verify') {
       state.step += 1
       save()
@@ -1520,6 +1598,10 @@ const linkButton =
     try {
       const ok = await verifyOtpCode(state.sentTo || state.values.email.trim(), byId<HTMLInputElement>('email-otp').value)
       if (!ok) return
+      if (formVariant === 'single_page') {
+        goToPromoteStep()
+        return
+      }
       await submitListing()
     } finally {
       button.disabled = false
@@ -1730,12 +1812,18 @@ const linkButton =
         '/nomad-directory-add/?boost=canceled&listing_id=' + encodeURIComponent(boostListingId) + '&plan=' + plan,
       )
     } else if (params.get('verified') === '1' && signedInEmail) {
-      // Opened from the email link (or signed in via the account page): submit the form saved in this browser.
+      // Opened from the email link (or signed in via the account page): continue the form saved in this browser.
       trackDirectoryAddEvent('directory_add_email_verified', { method: 'link' })
-      if (hasDraft && state.step === ADD_LISTING_STEPS.length - 1) void submitListing()
+      if (formVariant === 'single_page' && hasDraft) {
+        goToPromoteStep()
+      } else if (hasDraft && state.step === ADD_LISTING_STEPS.length - 1) void submitListing()
       else if (hasDraft) showView('wizard')
       else showView('missing')
-    } else if (state.sentTo && !signedInEmail && state.step === ADD_LISTING_STEPS.length - 1) {
+    } else if (
+      state.sentTo &&
+      !signedInEmail &&
+      ADD_LISTING_STEPS[state.step]?.id === 'verify'
+    ) {
       byId('sent-to').textContent = state.sentTo
       updatePaidHints()
       showView('check-email')

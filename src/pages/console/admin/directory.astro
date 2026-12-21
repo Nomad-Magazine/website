@@ -167,7 +167,7 @@ if (Astro.request.method === 'POST') {
       if (hasActiveBoost) {
         const liveCount = await countLiveSponsoredListings(listingId)
         if (approvingWouldExceedLiveSponsoredCap(liveCount, true, SPOTLIGHT_MAX_SPONSORED)) {
-          error = `Cannot approve: all ${SPOTLIGHT_MAX_SPONSORED} live Sponsored spots are taken. Request changes, or Reject and refund the Boost, until a spot opens.`
+          error = `Cannot approve: all ${SPOTLIGHT_MAX_SPONSORED} live Sponsored spots are taken. Request changes, or Reject and refund the Featured payment, until a spot opens.`
           skipReview = true
         }
       }
@@ -265,8 +265,8 @@ if (Astro.request.method === 'POST') {
               if (result.ok) {
                 boostRefunded = result.refunded
                 refundNotice = result.refunded
-                  ? 'Paid Boost refunded and subscription canceled.'
-                  : 'Boost subscription canceled (no charge found to refund).'
+                  ? 'Paid Featured refunded and subscription canceled.'
+                  : 'Featured subscription canceled (no charge found to refund).'
                 try {
                   const { error: clearPlanError } = await serviceClient()
                     .from('directory_managed_listings')
@@ -282,15 +282,15 @@ if (Astro.request.method === 'POST') {
                   /* best-effort */
                 }
               } else {
-                refundNotice = 'Paid Boost — automatic refund failed. Refund needed in Stripe.'
+                refundNotice = 'Paid Featured — automatic refund failed. Refund needed in Stripe.'
                 console.error('[DIRECTORY] Boost refund on reject failed', listingId, result.error)
               }
             } else if (row) {
-              refundNotice = 'Paid Boost — refund needed (Stripe not configured).'
+              refundNotice = 'Paid Featured — refund needed (Stripe not configured).'
             }
           }
         } catch (refundError) {
-          refundNotice = 'Paid Boost — automatic refund failed. Refund needed in Stripe.'
+          refundNotice = 'Paid Featured — automatic refund failed. Refund needed in Stripe.'
           console.error('[DIRECTORY] Boost refund on reject threw', listingId, refundError)
         }
         try {
@@ -629,7 +629,7 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
         )}
         {boostPlan && (
           <p class="muted" style="margin-top: 0.35rem;" data-boost-plan={boostPlan}>
-            Boost plan: <strong>{boostPlanAdminLabel(boostPlan)}</strong>
+            Spotlight plan: <strong>{boostPlanAdminLabel(boostPlan)}</strong>
             {badge === 'paid' && (
               <span class="tag approved" style="margin-left: 0.5rem;" data-boost-badge="paid">Paid</span>
             )}
@@ -664,7 +664,7 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
         )}
         {badge === 'paid' && sponsorship && (
           <p class="muted" style="margin-top: 0.25rem;" data-paid-boost="1">
-            Stripe {sponsorship.plan} · status {sponsorship.status}. Use Reject and refund to cancel and refund; Request changes keeps the paid Boost.
+            Stripe {sponsorship.plan} · status {sponsorship.status}. Use Reject and refund to cancel and refund; Request changes keeps the paid Featured spot.
           </p>
         )}
         {(publishFeeBadge === 'paid' || publishFeeBadge === 'manual_refund') && (
@@ -791,7 +791,7 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
   <section class="panel actions" data-admin-sponsorships-link>
     <h2>Sponsorships</h2>
     <p class="muted">
-      Manage manual / comped Spotlight placements and review Stripe Boost rows on the Sponsorships page.
+      Manage manual / comped Spotlight placements and review Stripe Featured rows on the Sponsorships page.
       {liveSponsoredCount ? ` ${liveSponsoredCount}/${SPOTLIGHT_MAX_SPONSORED} live sponsored slots occupied.` : ''}
     </p>
     <p class="actions" style="margin-top: 0.75rem;">
