@@ -23,6 +23,13 @@ import { checkoutSessionPaymentConfirmed } from '~/utils/directory-boost-checkou
 import { getDirectoryEntries } from '~/utils/directory'
 import { countSponsoredSalesOccupied } from '~/utils/directory-review-store'
 import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
+import DirectoryVerifiedUpsell from '~/components/DirectoryVerifiedUpsell.astro'
+import {
+  VERIFIED_OFFER_COPY,
+  checkoutSessionMatchesVerifiedOwner,
+  isVerifiedOrderActive,
+  type DirectoryVerifiedOrder,
+} from '~/utils/directory-verified-offer'
 
 // Legacy Stripe / approval-email links landed on /console/?review=… or ?review_listing=…
 const legacyReview = Astro.url.searchParams.get('review')
@@ -39,6 +46,7 @@ let listings: WorkspaceListing[] = [],
   autoLinked: { listing_id: string; title: string }[] = [],
   error = ''
 const sponsorships = new Map<string, DirectorySponsorship>()
+const verifiedByListing = new Map<string, DirectoryVerifiedOrder>()
 let sponsoredSoldOut = false
 const publishFeeFlash = Astro.url.searchParams.get('publish_fee')
 const publishFeeSessionId = Astro.url.searchParams.get('session_id')?.trim() || ''
@@ -68,6 +76,33 @@ if (publishFeeFlash === 'paid' && publishFeeSessionId && publishFeeListingId) {
 } else if (publishFeeFlash === 'paid') {
   publishFeePaidConfirmed = false
 }
+const verifiedFlash = Astro.url.searchParams.get('verified')
+const verifiedSessionId = Astro.url.searchParams.get('session_id')?.trim() || ''
+const verifiedListingIdParam = Astro.url.searchParams.get('listing_id')?.trim() || ''
+let verifiedPaidConfirmed: boolean | null = null
+if (verifiedFlash === 'paid' && verifiedSessionId && verifiedListingIdParam) {
+  try {
+    const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
+    const {
+      data: { user: verifiedUser },
+    } = await supabase.auth.getUser()
+    if (stripeSecretKey && verifiedUser) {
+      const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
+      const session = await stripe.checkout.sessions.retrieve(verifiedSessionId)
+      if (checkoutSessionMatchesVerifiedOwner(session, verifiedUser.id, verifiedListingIdParam)) {
+        verifiedPaidConfirmed = checkoutSessionPaymentConfirmed(session)
+      } else {
+        verifiedPaidConfirmed = false
+      }
+    } else {
+      verifiedPaidConfirmed = false
+    }
+  } catch {
+    verifiedPaidConfirmed = false
+  }
+} else if (verifiedFlash === 'paid') {
+  verifiedPaidConfirmed = false
+}
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const result = await supabase.rpc('directory_claim_listing', { p_legacy_id: String(form.get('legacy_id') || '') })
@@ -94,6 +129,17 @@ try {
 } catch (err) {
   error = workspaceError(err)
 }
+{
+  const { data: verifiedRows, error: verifiedError } = await supabase
+    .from('directory_verified_orders')
+    .select('*')
+  if (!verifiedError) {
+    for (const row of (verifiedRows ?? []) as DirectoryVerifiedOrder[]) {
+      if (!isVerifiedOrderActive(row)) continue
+      verifiedByListing.set(row.listing_id, row)
+    }
+  }
+}
 const directory = await getDirectoryEntries()
 const { data: isAdmin } = await supabase.rpc('directory_is_admin')
 
@@ -105,6 +151,8 @@ const visibilityFlash = Astro.url.searchParams.get('visibility')
 const smartsuiteFlash = Astro.url.searchParams.get('smartsuite') === '0'
 const confirmParam = Astro.url.searchParams.get('confirm')?.trim() || ''
 const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
+const confirmedListingId = Astro.url.searchParams.get('confirmed_listing')?.trim() || ''
+const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isListingOwnerHidden(l))
 ---
 
 <ConsoleLayout title="My listings" currentPage="dashboard">
@@ -158,6 +206,27 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
     publishFeeFlash === 'canceled' && (
       <p role="status" class="notice" data-publish-fee-return="canceled">
         Publish fee checkout was canceled. Pay €19 below when you are ready to submit for review.
+      </p>
+    )
+  }
+  {
+    verifiedFlash === 'paid' && verifiedPaidConfirmed === true && (
+      <p role="status" class="notice" data-verified-return="confirmed">
+        {VERIFIED_OFFER_COPY.consolePaidFlash}
+      </p>
+    )
+  }
+  {
+    verifiedFlash === 'paid' && verifiedPaidConfirmed !== true && (
+      <p role="status" class="notice" data-verified-return="pending">
+        Verified payment is still confirming. If you were charged, wait a moment and refresh.
+      </p>
+    )
+  }
+  {
+    verifiedFlash === 'canceled' && (
+      <p role="status" class="notice" data-verified-return="canceled">
+        {VERIFIED_OFFER_COPY.consoleCanceledFlash}
       </p>
     )
   }
@@ -241,6 +310,22 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
       const confirmedLabel = formatConfirmedOn(listing.last_confirmed_at)
       const confirmTarget = listingMatchesConfirmParam(listing, confirmParam)
       const awaitingPublishFee = !hidden && Boolean(listing.awaiting_publish_fee) && listing.status === 'draft' && !listing.published
+      const hasActiveVerified = verifiedByListing.has(listing.id)
+      const upsellForThisListing =
+        Boolean(confirmedListingId) &&
+        (confirmedListingId === listing.id || confirmedListingId === listing.legacy_id)
+      const upsellAfterCanceled =
+        verifiedFlash === 'canceled' &&
+        (!verifiedListingIdParam ||
+          verifiedListingIdParam === listing.id ||
+          verifiedListingIdParam === listing.legacy_id)
+      const showVerifiedUpsell =
+        canConfirm &&
+        !hidden &&
+        !hasActiveVerified &&
+        (upsellForThisListing ||
+          upsellAfterCanceled ||
+          (confirmFlash && !confirmedListingId && confirmablePublished.length === 1))
       return (
         <section
           class="panel listing-card"
@@ -337,6 +422,21 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
                 >
                   This listing is still accurate
                 </button>
+                {!hasActiveVerified && (
+                  <div data-verified-upsell-host={listing.id} class="listing-verified-upsell-host">
+                    <DirectoryVerifiedUpsell
+                      listingId={listing.id}
+                      visible={showVerifiedUpsell}
+                      returnTo="console"
+                      theme="console"
+                    />
+                  </div>
+                )}
+                {hasActiveVerified && (
+                  <p class="muted" role="status" data-verified-active={listing.id}>
+                    Verified 2027 is active on this listing.
+                  </p>
+                )}
               </div>
             )}
             {publiclyVisible && (
@@ -462,6 +562,8 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
     showListingConfirmFlash,
     showListingConfirmedOnLabel,
   } from '~/utils/directory-confirm-ui'
+  import { showVerifiedUpsellAfterConfirm } from '~/utils/directory-verified-ui'
+  import { trackDirectoryVerifiedPaid } from '~/utils/directory-verified-analytics'
 
   const closeMenu = (root: HTMLElement) => {
     const trigger = root.querySelector<HTMLButtonElement>('.console-more-trigger')!
@@ -725,9 +827,11 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
           const iso = data.last_confirmed_at || new Date().toISOString()
           showListingConfirmedOnLabel(listingId, iso, formatConfirmedLabel)
           showListingConfirmFlash()
+          showVerifiedUpsellAfterConfirm(listingId)
           const url = new URL(window.location.href)
           url.searchParams.delete('confirm')
           url.searchParams.set('confirmed', '1')
+          url.searchParams.set('confirmed_listing', listingId)
           window.history.replaceState({}, '', url.pathname + url.search)
         } catch (uiErr) {
           console.error('[DIRECTORY] confirm UI update failed after save', uiErr)
@@ -743,6 +847,12 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
       }
     })
   })
+
+  const verifiedPaidParam = new URLSearchParams(window.location.search).get('verified')
+  const verifiedListingReturn = new URLSearchParams(window.location.search).get('listing_id')?.trim() || ''
+  if (verifiedPaidParam === 'paid' && verifiedListingReturn) {
+    trackDirectoryVerifiedPaid({ listing_id: verifiedListingReturn })
+  }
 
   // Email deep link: /console/?confirm=<listing id or legacy id> → focus confirm button.
   const confirmListingParam = new URLSearchParams(window.location.search).get('confirm')?.trim()
@@ -778,5 +888,10 @@ const confirmFlash = Astro.url.searchParams.get('confirmed') === '1'
   .owner-console .listing-confirmed-on {
     margin: 0;
     font-size: 0.875rem;
+  }
+  .owner-console .listing-verified-upsell-host {
+    width: 100%;
+    max-width: 36rem;
+    margin-top: 0.75rem;
   }
 </style>

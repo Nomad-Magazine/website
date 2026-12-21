@@ -7,22 +7,31 @@ import { DIRECTORY_VOTING_PAGES } from '~/const/directoryVoting'
 import { getDirectoryEntriesFromRecords, getDirectoryCategories, directoryCategoryUrl, getPublishedDirectoryRecords } from '~/utils/directory'
 import { fetchReportRecords } from '~/utils/smartsuite'
 import { buildSpotlightListings } from '~/utils/directory-spotlight'
+import { sortDirectoryEntriesByPriority } from '~/utils/directory-verified-offer'
 import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
 
-const [managedRecords, updates, activeSponsorRows] = await Promise.all([
+const [managedRecords, updates, activeSponsorRows, activeVerifiedRows] = await Promise.all([
   getPublishedDirectoryRecords().catch(() => null),
   readPublicDirectory<PublicUpdate>('directory_public_updates').catch(() => []),
   readPublicDirectory<{ listing_id: string }>('directory_public_active_sponsorships').catch(() => []),
+  readPublicDirectory<{ listing_id: string }>('directory_public_active_verified').catch(() => []),
 ])
 const records = managedRecords ?? (await fetchReportRecords('6857167d82358a0f5e038c3f')).records
-const entries = getDirectoryEntriesFromRecords(records)
+const unsortedEntries = getDirectoryEntriesFromRecords(records)
 const recordsById = new Map(records.map((record) => [String(record.id), record as Record<string, unknown>]))
-const spotlightListings = buildSpotlightListings(entries, recordsById)
+const spotlightListings = buildSpotlightListings(unsortedEntries, recordsById)
 const sponsoredListingIds = new Set(
   activeSponsorRows.map((row) => row.listing_id).filter(Boolean),
 )
+const verifiedListingIds = new Set(
+  activeVerifiedRows.map((row) => row.listing_id).filter(Boolean),
+)
+const entries = sortDirectoryEntriesByPriority(unsortedEntries, {
+  sponsoredIds: sponsoredListingIds,
+  verifiedIds: verifiedListingIds,
+})
 const showVotesOnMain = DIRECTORY_VOTING_PAGES.main
 if (managedRecords === null && !entries.length) {
   Astro.response.status = 503
@@ -242,7 +251,7 @@ const seo: SEOProps = {
             </div>
 
             <!-- Cards -->
-            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} sponsoredListing={sponsoredListingIds.has(entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
+            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} sponsoredListing={sponsoredListingIds.has(entry.id)} verifiedListing={verifiedListingIds.has(entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
 
             <!-- Empty state -->
             <div id="empty-state" class="hidden text-center py-20">
@@ -295,12 +304,14 @@ const seo: SEOProps = {
 <script is:inline>
   const ITEMS_PER_PAGE = 20;
   const originalCards = Array.from(document.querySelectorAll('[data-entry]'));
-  const allItems = originalCards.map(card => ({
+  const allItems = originalCards.map((card, index) => ({
     id: card.id,
     title: card.dataset.title || '',
     category: card.dataset.category || '',
     country: card.dataset.country || '',
     searchText: (card.dataset.search || '').toLowerCase(),
+    priority: Number(card.dataset.priority || '2'),
+    originalIndex: index,
   }));
   const cardById = new Map(originalCards.map(card => [card.id,card]));
   let filtered = [];
@@ -669,6 +680,13 @@ const seo: SEOProps = {
     });
     if (currentSort === 'az') filtered.sort((a, b) => a.title.localeCompare(b.title));
     else if (currentSort === 'za') filtered.sort((a, b) => b.title.localeCompare(a.title));
+    else {
+      filtered.sort((a, b) => {
+        const priorityDiff = (a.priority ?? 2) - (b.priority ?? 2);
+        if (priorityDiff !== 0) return priorityDiff;
+        return (a.originalIndex ?? 0) - (b.originalIndex ?? 0);
+      });
+    }
     if (resetPage !== false) currentPage = 1;
     if (currentPage > pageCount()) currentPage = pageCount();
     renderGrid();

@@ -11,6 +11,7 @@ export async function readPublicDirectory<T>(
     | 'directory_public_awards'
     | 'directory_award_leaderboard'
     | 'directory_public_active_sponsorships'
+    | 'directory_public_active_verified'
     | 'directory_owner_hidden_listing_ids',
   args: Record<string, unknown> = {},
 ): Promise<T[]> {

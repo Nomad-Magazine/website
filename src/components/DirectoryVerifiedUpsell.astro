@@ -1,0 +1,142 @@
+---
+import MaterialSymbolsCheck from '~icons/material-symbols/check'
+import { VERIFIED_OFFER_COPY } from '~/utils/directory-verified-offer'
+
+interface Props {
+  listingId: string
+  /** When false, the card stays hidden until confirm succeeds client-side. */
+  visible?: boolean
+  returnTo?: 'console' | 'boost'
+  theme?: 'light' | 'console'
+  id?: string
+}
+
+const {
+  listingId,
+  visible = true,
+  returnTo = 'console',
+  theme = 'console',
+  id,
+} = Astro.props
+
+const light = theme === 'light'
+---
+
+<aside
+  id={id}
+  class:list={[
+    'directory-verified-upsell rounded-2xl border p-5 md:p-6 space-y-4',
+    light ? 'border-yellow-300 bg-white shadow-sm' : 'border-amber-200 bg-amber-50',
+  ]}
+  data-verified-upsell={listingId}
+  data-listing-id={listingId}
+  data-return-to={returnTo}
+  data-verified-upsell-visible={visible ? '1' : undefined}
+  hidden={!visible}
+>
+  <div>
+    <h3 class="text-lg md:text-xl font-bold text-gray-900">{VERIFIED_OFFER_COPY.heading}</h3>
+    <p class="mt-2 text-sm font-semibold text-gray-800">{VERIFIED_OFFER_COPY.priceLine}</p>
+  </div>
+  <ul class="space-y-2">
+    {
+      VERIFIED_OFFER_COPY.benefits.map((line) => (
+        <li class="flex items-start gap-2 text-sm text-gray-700">
+          <MaterialSymbolsCheck class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          <span>{line}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="text-xs text-gray-500">{VERIFIED_OFFER_COPY.finePrint}</p>
+  <div class="flex flex-col sm:flex-row gap-3 pt-1">
+    <button
+      type="button"
+      class="directory-verified-checkout inline-flex items-center justify-center px-6 py-3 bg-amber-500 hover:bg-amber-600 text-black font-semibold rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2"
+      data-verified-checkout
+    >
+      {VERIFIED_OFFER_COPY.button}
+    </button>
+    <button
+      type="button"
+      class="directory-verified-dismiss inline-flex items-center justify-center px-5 py-3 border border-gray-300 text-gray-800 bg-white rounded-lg hover:bg-gray-50 transition-colors focus-visible:ring-2 focus-visible:ring-amber-400"
+      data-verified-dismiss
+    >
+      {VERIFIED_OFFER_COPY.dismiss}
+    </button>
+  </div>
+  <p class="directory-verified-offer-error hidden text-sm text-red-700" role="alert" data-verified-error></p>
+</aside>
+
+<script>
+  import {
+    trackDirectoryVerifiedUpsellClick,
+    trackDirectoryVerifiedUpsellDismiss,
+    trackDirectoryVerifiedUpsellView,
+  } from '~/utils/directory-verified-analytics'
+
+  function bindVerifiedUpsells() {
+    document.querySelectorAll<HTMLElement>('.directory-verified-upsell').forEach((root) => {
+      if (root.dataset.bound === '1') return
+      root.dataset.bound = '1'
+      const checkoutBtn = root.querySelector<HTMLButtonElement>('[data-verified-checkout]')
+      const dismissBtn = root.querySelector<HTMLButtonElement>('[data-verified-dismiss]')
+      const errorEl = root.querySelector<HTMLElement>('[data-verified-error]')
+      const listingId = root.dataset.listingId || ''
+      const returnTo = root.dataset.returnTo || 'console'
+
+      const maybeTrackView = () => {
+        if (root.hidden) return
+        if (root.dataset.viewTracked === '1') return
+        root.dataset.viewTracked = '1'
+        trackDirectoryVerifiedUpsellView({ listing_id: listingId })
+      }
+      maybeTrackView()
+
+      const observer = new MutationObserver(() => maybeTrackView())
+      observer.observe(root, { attributes: true, attributeFilter: ['hidden', 'data-verified-upsell-visible'] })
+
+      dismissBtn?.addEventListener('click', () => {
+        root.hidden = true
+        root.removeAttribute('data-verified-upsell-visible')
+        trackDirectoryVerifiedUpsellDismiss({ listing_id: listingId })
+        try {
+          sessionStorage.setItem(`verified-upsell-dismissed:${listingId}`, '1')
+        } catch {
+          /* private mode */
+        }
+      })
+
+      checkoutBtn?.addEventListener('click', async () => {
+        if (!listingId) return
+        checkoutBtn.disabled = true
+        if (errorEl) {
+          errorEl.classList.add('hidden')
+          errorEl.textContent = ''
+        }
+        trackDirectoryVerifiedUpsellClick({ listing_id: listingId })
+        try {
+          const response = await fetch('/api/directory-verified-checkout/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ listing_id: listingId, return_to: returnTo }),
+          })
+          const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
+          if (!response.ok || !data.url) {
+            throw new Error(data.error || 'Could not start checkout.')
+          }
+          window.location.href = data.url
+        } catch (err) {
+          if (errorEl) {
+            errorEl.textContent = err instanceof Error ? err.message : 'Could not start checkout.'
+            errorEl.classList.remove('hidden')
+          }
+          checkoutBtn.disabled = false
+        }
+      })
+    })
+  }
+
+  bindVerifiedUpsells()
+  document.addEventListener('astro:page-load', bindVerifiedUpsells)
+</script>

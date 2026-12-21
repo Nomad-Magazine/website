@@ -7,13 +7,16 @@ import '~/styles/directory.css'
 let updates: PublicUpdate[] = [],
   unavailable = false
 let sponsoredListingIds = new Set<string>()
+let verifiedListingIds = new Set<string>()
 try {
-  const [updateRows, activeSponsorRows] = await Promise.all([
+  const [updateRows, activeSponsorRows, activeVerifiedRows] = await Promise.all([
     readPublicDirectory<PublicUpdate>('directory_public_updates'),
     readPublicDirectory<{ listing_id: string }>('directory_public_active_sponsorships').catch(() => []),
+    readPublicDirectory<{ listing_id: string }>('directory_public_active_verified').catch(() => []),
   ])
   updates = updateRows
   sponsoredListingIds = new Set(activeSponsorRows.map((row) => row.listing_id).filter(Boolean))
+  verifiedListingIds = new Set(activeVerifiedRows.map((row) => row.listing_id).filter(Boolean))
 } catch {
   unavailable = true
   Astro.response.status = 503
@@ -56,6 +59,7 @@ const seo: SEOProps = {
                   href={update.payload.url}
                   rel={directoryOutboundRel(update.payload.url, {
                     sponsoredListing: sponsoredListingIds.has(update.listing_id),
+                    verifiedListing: verifiedListingIds.has(update.listing_id),
                   })}
                   target="_blank"
                   aria-label={`Read ${update.payload.title} (opens in new tab)`}
