@@ -38,8 +38,10 @@ const NON_AFFILIATE_ONLY_PARAMS = new Set([
 ])
 
 export type DirectoryOutboundRelOptions = {
-  /** True when the listing has an active paid sponsorship / Boost. */
+  /** True when the listing has an active paid sponsorship / Boost / Featured. */
   sponsoredListing?: boolean
+  /** True when the listing has an active Verified 2027 placement. */
+  verifiedListing?: boolean
 }
 
 function hostnameOf(url: URL): string {
@@ -103,13 +105,13 @@ export function isDirectoryAffiliateUrl(url: string | null | undefined): boolean
 
 /**
  * rel attribute for directory Visit / update outbound anchors.
- * Sponsored listing or affiliate URL → sponsored; otherwise ugc.
+ * Sponsored / Verified listing or affiliate URL → sponsored; otherwise ugc.
  */
 export function directoryOutboundRel(
   url: string | null | undefined,
   options: DirectoryOutboundRelOptions = {},
 ): string {
-  if (options.sponsoredListing) return DIRECTORY_OUTBOUND_SPONSORED
+  if (options.sponsoredListing || options.verifiedListing) return DIRECTORY_OUTBOUND_SPONSORED
   if (isDirectoryAffiliateUrl(url)) return DIRECTORY_OUTBOUND_SPONSORED
   return DIRECTORY_OUTBOUND_UGC
 }

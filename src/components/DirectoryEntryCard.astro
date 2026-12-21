@@ -4,6 +4,7 @@ import type { DirectoryEntry } from '~/utils/directory'
 import DirectoryVote from './DirectoryVote.astro'
 import { directoryLogoBoxClass, directoryLogoImageClassFor, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 import { directoryOutboundRel } from '~/utils/directory-outbound-rel'
+import { VERIFIED_BADGE_LABEL } from '~/utils/directory-verified-offer'
 interface Props {
   entry: DirectoryEntry
   updates?: PublicUpdate[]
@@ -13,12 +14,23 @@ interface Props {
   browseCard?: boolean
   openWebsiteOnCardClick?: boolean
   sponsoredListing?: boolean
+  verifiedListing?: boolean
 }
-const { entry, updates = [], votes, country = '', locationLabel = '', browseCard = false, openWebsiteOnCardClick = false, sponsoredListing = false } = Astro.props
+const {
+  entry,
+  updates = [],
+  votes,
+  country = '',
+  locationLabel = '',
+  browseCard = false,
+  openWebsiteOnCardClick = false,
+  sponsoredListing = false,
+  verifiedListing = false,
+} = Astro.props
 const description = entry.description?.trim() || (browseCard ? 'Description not available' : entry.description)
 const resolvedCountry = country || entry.country
 const searchBlob = `${entry.title} ${entry.description} ${entry.category} ${entry.offer} ${entry.location} ${resolvedCountry} ${locationLabel}`.toLowerCase()
-const visitRel = directoryOutboundRel(entry.website, { sponsoredListing })
+const visitRel = directoryOutboundRel(entry.website, { sponsoredListing, verifiedListing })
 ---
 
 <article
@@ -31,6 +43,9 @@ const visitRel = directoryOutboundRel(entry.website, { sponsoredListing })
   data-search={searchBlob}
   data-country={resolvedCountry || undefined}
   data-location={entry.location.toLowerCase()}
+  data-sponsored={sponsoredListing ? '1' : undefined}
+  data-verified={verifiedListing ? '1' : undefined}
+  data-priority={sponsoredListing ? '0' : verifiedListing ? '1' : '2'}
   data-link={openWebsiteOnCardClick && entry.website ? entry.website : undefined}
   class="group w-full min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 transition duration-300 hover:bg-white/10 lg:p-5"
   style={openWebsiteOnCardClick && entry.website ? 'cursor:pointer' : undefined}
@@ -54,6 +69,14 @@ const visitRel = directoryOutboundRel(entry.website, { sponsoredListing })
       <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
         <h3 class="text-base leading-tight font-bold text-white transition-colors group-hover:text-yellow-400">{entry.title}</h3>
         <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+          {verifiedListing && (
+            <span
+              class="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-300"
+              data-verified-badge
+            >
+              {VERIFIED_BADGE_LABEL}
+            </span>
+          )}
           <span class="rounded-full border border-yellow-400/30 bg-yellow-400/20 px-2.5 py-0.5 text-xs font-medium text-yellow-400">{entry.category}</span>
           {browseCard && locationLabel && (
             <span class="rounded-full border border-blue-600/30 bg-blue-600/20 px-2.5 py-0.5 text-xs font-medium text-blue-400">{locationLabel}</span>
@@ -90,7 +113,7 @@ const visitRel = directoryOutboundRel(entry.website, { sponsoredListing })
                 <a
                   href={update.payload.url}
                   target="_blank"
-                  rel={directoryOutboundRel(update.payload.url, { sponsoredListing })}
+                  rel={directoryOutboundRel(update.payload.url, { sponsoredListing, verifiedListing })}
                   aria-label={`Read ${update.payload.title} (opens in new tab)`}
                   class="text-blue-300 underline"
                 >

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Before — confirm thank-you (no upsell)</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", "Helvetica Neue", sans-serif; }
+    body { margin: 0; background: #f6f4ef; color: #1a1a1a; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    .notice { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 0.85rem 1rem; border-radius: 12px; margin-bottom: 1.25rem; }
+    .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; color: #6b7280; margin: 0 0 0.35rem; }
+    h2 { margin: 0 0 0.5rem; font-size: 1.75rem; }
+    .muted { color: #6b7280; }
+    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 1.25rem; margin-top: 1.5rem; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .tag { display: inline-block; background: #dcfce7; color: #166534; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px; }
+    .listing-preview { display: flex; gap: 1rem; margin: 1rem 0; }
+    .logo { width: 64px; height: 64px; border-radius: 12px; background: linear-gradient(135deg,#fde68a,#f59e0b); display: grid; place-items: center; font-weight: 700; }
+    .button { display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; padding: 0.65rem 1rem; font-weight: 600; border: 0; cursor: pointer; }
+    .button.secondary { background: #fff; border: 1px solid #d1d5db; color: #111; }
+    .listing-confirm { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; margin-top: 1rem; }
+    .listing-confirmed-on { margin: 0; font-size: 0.875rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="notice" role="status">Thanks — we recorded that your listing is still accurate.</p>
+    <p class="eyebrow">Your space in the nomad community</p>
+    <h2>Make your next connection.</h2>
+    <p class="muted">Manage your listings, share what’s new and bring your offers to nomads.</p>
+    <section class="panel">
+      <span class="tag">Published</span>
+      <div class="listing-preview">
+        <div class="logo" aria-hidden="true">N</div>
+        <div>
+          <h3 style="margin:0 0 .35rem;">Nomad Example Co</h3>
+          <p class="muted" style="margin:0;">TravelTech · Remote</p>
+          <p class="muted">Tools for location-independent teams.</p>
+        </div>
+      </div>
+      <div class="listing-confirm">
+        <p class="muted listing-confirmed-on" role="status">Confirmed on 21 Dec 2026</p>
+        <button type="button" class="button secondary">This listing is still accurate</button>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
