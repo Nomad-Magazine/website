@@ -10,9 +10,9 @@ created_at: 2026-12-21T10:00:00.000Z
 updated_at: 2026-12-21T10:00:00.000Z
 pubDate: 2026-12-21T10:00:00.000Z
 heroImage: /images/feven-mehereteab-digital-nomad-hero.webp
-heroImageAlt: Painted illustration of a laptop, coffee, passport and house keys on a sunny balcony table above terracotta rooftops, with a plane in the sky
+heroImageAlt: Colorful painted editorial illustration of Feven Mehereteab smiling at a Barcelona mosaic balcony table with a laptop, coffee and house keys, uniting sunlit Christ the Redeemer in Rio de Janeiro on the left and glowing Antarctica glaciers on the right
 head_image: /images/feven-mehereteab-digital-nomad-hero.webp
-head_image_alt: Painted illustration of a laptop, coffee, passport and house keys on a sunny balcony table above terracotta rooftops, with a plane in the sky
+head_image_alt: Colorful painted editorial illustration of Feven Mehereteab smiling at a Barcelona mosaic balcony table with a laptop, coffee and house keys, uniting sunlit Christ the Redeemer in Rio de Janeiro on the left and glowing Antarctica glaciers on the right
 keywords: how to become a digital nomad, part-time digital nomad, digital nomad lifestyle, working remotely while travelling, home base, remote work, Barcelona, digital nomad budget
 tag: Digital Nomad, Remote Work, Lifestyle, Travel, Barcelona
 published: true
@@ -32,7 +32,7 @@ Maybe there is a sunset too. Maybe a yoga class.
 
 And somehow they are always smiling.
 
-I love to travel, and being able to work while travelling has given me a lot of freedom. <mark style="background-color: #fff59d;">But even I have to say: it rarely looks like all the Instagram photos.</mark>
+I love to travel, and being able to work while travelling has given me a lot of freedom. <mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">But even I have to say: it rarely looks like all the Instagram photos.</mark>
 
 There are emails. Deadlines. Bad Wi-Fi. Time zones. Laundry. Calls you have to take when you would rather be outside. And occasionally… you are paying €8 for a coffee because it happens to be the only place with a decent connection.
 
@@ -44,13 +44,13 @@ You also might not want to give up your entire life to become a digital nomad. T
 
 I moved to Barcelona more than 10 years ago. Over the years, I built a freelance career, travelled more and learned that having a flexible, remote lifestyle does not have to mean constantly moving around with everything you own in a suitcase.
 
-If you want to become a digital nomad, you can start smaller than you think!
+<mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">If you want to become a digital nomad, you can start smaller than you think!</mark>
 
 <div style="clear: both;"></div>
 
 ## You Don't Have to Become a Full-Time Digital Nomad
 
-The first thing I would tell anyone thinking about becoming a digital nomad is: don't assume you have to become one overnight.
+The first thing I would tell anyone thinking about becoming a digital nomad is: <mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">don't assume you have to become one overnight.</mark>
 
 You don't have to sell your furniture.
 
@@ -66,7 +66,7 @@ For me, having a home in Barcelona and being able to travel has always made more
 
 ## Test Working Remotely While Travelling
 
-<img src="/images/feven-mehereteab-test-trip-sticker.webp" alt="Illustrated sticker of a traveler in headphones working at a café table while the man next to her talks loudly on a video call" width="900" height="900" loading="lazy" decoding="async" style="float: right; width: min(100%, 260px); max-width: 42%; height: auto; margin: 0.25rem 0 1rem 1.25rem; border-radius: 8px;" />
+<img src="/images/feven-mehereteab-test-trip-sticker.webp" alt="Colorful editorial sticker of a sunlit café table with a laptop whose Wi-Fi waves turn into paper airplanes, a patterned espresso cup, headphones, sunglasses and tropical flowers" width="900" height="900" loading="lazy" decoding="async" style="float: right; width: min(100%, 260px); max-width: 42%; height: auto; margin: 0.25rem 0 1rem 1.25rem; border-radius: 8px;" />
 
 If you currently work remotely, take your laptop somewhere and try it.
 
@@ -78,7 +78,7 @@ This sounds obvious, but travelling and working are two very different things.
 
 I have had days where I was somewhere amazing and had the whole afternoon to explore, except I was sitting there thinking about the work I still had to finish…
 
-<mark style="background-color: #fff59d;">That is the reality nobody puts next to the pretty laptop photo.</mark>
+<mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">That is the reality nobody puts next to the pretty laptop photo.</mark>
 
 But you also learn what makes working abroad work for you. A proper desk, reliable Wi-Fi and a quiet place for calls can make a huge difference.
 
@@ -94,7 +94,7 @@ You won't know until you try.
 
 ## You Don't Need a New Career to Become a Digital Nomad
 
-Another thing that gets overlooked is that you might already have a job that can become more flexible.
+Another thing that gets overlooked is that <mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">you might already have a job that can become more flexible.</mark>
 
 If you work remotely, you're already halfway there. If you don't, you can start to ask questions before you start to write your resignation letter.
 
@@ -134,11 +134,11 @@ You still need something people are willing to pay you for. Marketing, design, w
 
 Building a remote career takes time, but the good thing is that you can start while you still have your current job.
 
-You don't need to have everything figured out before you begin.
+<mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">You don't need to have everything figured out before you begin.</mark>
 
 ## Work Out What You Need to Earn
 
-<img src="/images/feven-mehereteab-budget-maths-sticker.webp" alt="Illustrated sticker of a travel budget notebook, a calculator, euro coins, a ticket and a coffee" width="900" height="900" loading="lazy" decoding="async" style="float: left; width: min(100%, 240px); max-width: 42%; height: auto; margin: 0.25rem 1.25rem 1rem 0; border-radius: 8px;" />
+<img src="/images/feven-mehereteab-budget-maths-sticker.webp" alt="Colorful editorial sticker of a vintage coral-and-gold balancing scale weighing a sunlit apartment, house key and coffee mug against a miniature airplane, stacked coins, calculator and travel notebook" width="900" height="900" loading="lazy" decoding="async" style="float: left; width: min(100%, 240px); max-width: 42%; height: auto; margin: 0.25rem 1.25rem 1rem 0; border-radius: 8px;" />
 
 Before deciding you can live anywhere in the world for €700 a month, it helps to do the maths.
 
@@ -146,7 +146,7 @@ Accommodation. Flights. Insurance. Transport. Food. Coworking. Visas. Experience
 
 And what happens if you don't have work for a month?
 
-The digital nomad lifestyle can be cheaper in some places, which is one of the reasons it appeals to so many people. <mark style="background-color: #fff59d;">But cheap does not mean better.</mark>
+The digital nomad lifestyle can be cheaper in some places, which is one of the reasons it appeals to so many people. <mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">But cheap does not mean better.</mark>
 
 I have travelled to places where accommodation and food were very affordable, but I wouldn't want to live there for six months.
 
@@ -158,7 +158,7 @@ Your version of living abroad doesn't have to look like somebody else's.
 
 ## You Don't Have to Travel All the Time to Be a Digital Nomad
 
-<img src="/images/feven-mehereteab-home-base-sticker.webp" alt="Illustrated sticker of an apartment doorway with keys on a hook and a packed suitcase and backpack ready to go" width="900" height="900" loading="lazy" decoding="async" style="float: right; width: min(100%, 260px); max-width: 42%; height: auto; margin: 0.25rem 0 1rem 1.25rem; border-radius: 8px;" />
+<img src="/images/feven-mehereteab-home-base-sticker.webp" alt="Colorful editorial sticker of a Gaudí mosaic arched doorway framing cozy indoor plants and hanging keys on one side and turquoise ocean waves, snowy mountains and a patterned coral suitcase on the other" width="900" height="900" loading="lazy" decoding="async" style="float: right; width: min(100%, 260px); max-width: 42%; height: auto; margin: 0.25rem 0 1rem 1.25rem; border-radius: 8px;" />
 
 One of the things I like about the digital nomad lifestyle is that you get to choose how much you move.
 
@@ -166,7 +166,7 @@ You don't need to visit a new country every Monday or live out of a backpack. St
 
 I also think there's too much pressure in the digital nomad world to always be somewhere new. I like having a home base in Barcelona, coming back after a long trip and having my own things around me. But I also love being able to pack my bag and leave when I want to.
 
-I like having a home to come back to, but I still want to explore new places whenever I get the chance. I don't see why I should have to choose between the two.
+<mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">I like having a home to come back to, but I still want to explore new places whenever I get the chance. I don't see why I should have to choose between the two.</mark>
 
 <div style="clear: both;"></div>
 
@@ -180,7 +180,7 @@ The planning… The costs… The early mornings… The mistakes… The days when
 
 Over the years, I started documenting more of that practical side on my travel blog too: how much trips cost, how I plan them, where I feel comfortable travelling solo and the things I wish I had known before going.
 
-A beautiful destination photo makes you want to book a flight, but knowing what the trip will involve helps you decide whether it's right for you.
+<mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">A beautiful destination photo makes you want to book a flight, but knowing what the trip will involve helps you decide whether it's right for you.</mark>
 
 <div style="clear: both;"></div>
 
@@ -198,7 +198,7 @@ You won't know until you try.
 
 The biggest thing I have learned from living abroad, freelancing and travelling for years: you don't have to make a big decision that changes everything.
 
-You can build a different lifestyle gradually. You can keep the parts of your current life that you love. You can make room for more travel without making travel your entire life. You can have a home and still want to see the world. You can have a career and still want more freedom. And you can start with something as simple as taking your laptop somewhere new and seeing how it feels. <mark style="background-color: #fff59d;">You don't need to quit everything. You just need to start creating a life that gives you more options.</mark>
+You can build a different lifestyle gradually. You can keep the parts of your current life that you love. You can make room for more travel without making travel your entire life. You can have a home and still want to see the world. You can have a career and still want more freedom. And you can start with something as simple as taking your laptop somewhere new and seeing how it feels. <mark style="background-color: #fde047; padding: 0.05em 0.18em; border-radius: 2px;">You don't need to quit everything. You just need to start creating a life that gives you more options.</mark>
 
 ## About the author
 
