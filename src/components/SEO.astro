@@ -49,6 +49,7 @@ const titleFix = title || (image.split('/').pop() || '.').split('.')[0]
 const canonicalUrl = ensureTrailingSlash(new URL(canonical, Astro.site))
 const socialImage = new URL(image, Astro.site).href
 const pageSchema = ldJSON ?? createWebPageSchema({ name: title, description, url: canonicalUrl, image: socialImage })
+const effectiveNoIndex = noIndex || !isSearchLandingPage(Astro.url.pathname)
 ---
 
 <link rel="sitemap" href="/sitemap-index.xml" />
@@ -64,7 +65,7 @@ const pageSchema = ldJSON ?? createWebPageSchema({ name: title, description, url
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <meta name="keywords" content={keywords} />
 
-<link rel="canonical" href={canonicalUrl} />
+{!effectiveNoIndex && <link rel="canonical" href={canonicalUrl} />}
 <link rel="apple-touch-icon" href="/favicon.png" />
 <link rel="icon" href="/favicon.png" sizes="any" />
 
@@ -85,7 +86,7 @@ const pageSchema = ldJSON ?? createWebPageSchema({ name: title, description, url
 <meta property="og:image" content={socialImage} />
 <meta property="og:image:type" content="image/webp" />
 <meta property="article:author" content={author} />
-<meta name="robots" content={noIndex || !isSearchLandingPage(Astro.url.pathname) ? "noindex, nofollow" : "index, follow"} />
+<meta name="robots" content={effectiveNoIndex ? "noindex, nofollow" : "index, follow"} />
 
 {
   audio && (
