@@ -10,9 +10,9 @@ created_at: 2026-12-21T10:00:00.000Z
 updated_at: 2026-12-21T10:00:00.000Z
 pubDate: 2026-12-21T10:00:00.000Z
 heroImage: /images/feven-mehereteab-digital-nomad-hero.webp
-heroImageAlt: Hand-drawn ink and gouache editorial illustration of a smiling traveler in a beanie at a café table with a laptop, yellow mug and brass house key, flanked by a sketched hill with Christ the Redeemer in Rio on the left and a turquoise Antarctic iceberg with a tiny red boat on the right
+heroImageAlt: Photo of Feven Mehereteab smiling at the camera in a beanie and blue expedition jacket, set into a hand-drawn ink and gouache illustration of a café table with a laptop, yellow mug and brass key, between a sketched Christ the Redeemer hill in Rio and turquoise Antarctic icebergs with a tiny red boat
 head_image: /images/feven-mehereteab-digital-nomad-hero.webp
-head_image_alt: Hand-drawn ink and gouache editorial illustration of a smiling traveler in a beanie at a café table with a laptop, yellow mug and brass house key, flanked by a sketched hill with Christ the Redeemer in Rio on the left and a turquoise Antarctic iceberg with a tiny red boat on the right
+head_image_alt: Photo of Feven Mehereteab smiling at the camera in a beanie and blue expedition jacket, set into a hand-drawn ink and gouache illustration of a café table with a laptop, yellow mug and brass key, between a sketched Christ the Redeemer hill in Rio and turquoise Antarctic icebergs with a tiny red boat
 keywords: how to become a digital nomad, part-time digital nomad, digital nomad lifestyle, working remotely while travelling, home base, remote work, Barcelona, digital nomad budget
 tag: Digital Nomad, Remote Work, Lifestyle, Travel, Barcelona
 published: true
