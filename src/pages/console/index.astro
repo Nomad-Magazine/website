@@ -563,7 +563,7 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
     showListingConfirmedOnLabel,
   } from '~/utils/directory-confirm-ui'
   import { showVerifiedUpsellAfterConfirm } from '~/utils/directory-verified-ui'
-  import { trackDirectoryVerifiedPaid } from '~/utils/directory-verified-analytics'
+  import { trackDirectoryVerifiedPaidOnce } from '~/utils/directory-verified-analytics'
 
   const closeMenu = (root: HTMLElement) => {
     const trigger = root.querySelector<HTMLButtonElement>('.console-more-trigger')!
@@ -848,10 +848,18 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
     })
   })
 
-  const verifiedPaidParam = new URLSearchParams(window.location.search).get('verified')
-  const verifiedListingReturn = new URLSearchParams(window.location.search).get('listing_id')?.trim() || ''
+  const verifiedReturnParams = new URLSearchParams(window.location.search)
+  const verifiedPaidParam = verifiedReturnParams.get('verified')
+  const verifiedListingReturn = verifiedReturnParams.get('listing_id')?.trim() || ''
+  const verifiedSessionReturn = verifiedReturnParams.get('session_id')?.trim() || ''
+  const verifiedServerConfirmed = Boolean(document.querySelector('[data-verified-return="confirmed"]'))
   if (verifiedPaidParam === 'paid' && verifiedListingReturn) {
-    trackDirectoryVerifiedPaid({ listing_id: verifiedListingReturn })
+    trackDirectoryVerifiedPaidOnce({
+      serverConfirmed: verifiedServerConfirmed,
+      listingId: verifiedListingReturn,
+      sessionId: verifiedSessionReturn,
+      storage: typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+    })
   }
 
   // Email deep link: /console/?confirm=<listing id or legacy id> → focus confirm button.

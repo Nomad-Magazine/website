@@ -139,8 +139,9 @@ export function listingEligibleForVerifiedCheckout(
   if (!listing || listing.owner_id !== userId) return { ok: false, error: 'Listing unavailable.', status: 403 }
   if (listing.owner_hidden) return { ok: false, error: 'Hidden listings cannot buy Verified.', status: 400 }
   if (listing.published == null) return { ok: false, error: 'Only live listings can buy Verified.', status: 400 }
-  if (listing.status && listing.status !== 'approved' && listing.status !== 'pending') {
-    return { ok: false, error: 'Only published listings can buy Verified.', status: 400 }
+  // Match directory_public_active_verified(): only approved listings appear as Verified.
+  if (listing.status !== 'approved') {
+    return { ok: false, error: 'Only approved listings can buy Verified.', status: 400 }
   }
   return { ok: true }
 }

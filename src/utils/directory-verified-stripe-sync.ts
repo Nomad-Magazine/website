@@ -1,5 +1,6 @@
 import type Stripe from 'stripe'
 import {
+  duplicateVerifiedRefundIdempotencyKey,
   isActiveVerifiedUniqueViolation,
   isDirectoryVerifiedMetadata,
   verifiedAmountCents,
@@ -10,8 +11,9 @@ import {
   findVerifiedOrderBySessionId,
   insertVerifiedOrder,
   markVerifiedOrderRefunded,
+  prepareListingForVerifiedRepurchase,
 } from './directory-verified-store'
-import { duplicateVerifiedRefundIdempotencyKey } from './directory-verified-offer'
+import { isStripeAlreadyRefundedError } from './directory-review-guards'
 
 function paymentIntentId(session: Stripe.Checkout.Session): string | null {
   const pi = session.payment_intent
@@ -31,7 +33,29 @@ async function refundDuplicateVerifiedPayment(
     )
     return { ok: true }
   } catch (error) {
+    // Webhook retries: Stripe may already have refunded on the first attempt.
+    if (isStripeAlreadyRefundedError(error)) return { ok: true }
     return { ok: false, error: error instanceof Error ? error.message : String(error ?? 'refund failed') }
+  }
+}
+
+async function refundDuplicateOrThrow(
+  stripe: Stripe,
+  options: { paymentIntent: string | null; sessionId: string; listingId: string },
+): Promise<void> {
+  console.warn('[directory-verified] listing already has active Verified; refunding duplicate', {
+    sessionId: options.sessionId,
+    listingId: options.listingId,
+  })
+  if (!options.paymentIntent) {
+    throw new Error('Duplicate verified payment missing payment_intent; cannot refund')
+  }
+  const refund = await refundDuplicateVerifiedPayment(stripe, {
+    paymentIntent: options.paymentIntent,
+    sessionId: options.sessionId,
+  })
+  if (!refund.ok) {
+    throw new Error(`Duplicate verified refund failed: ${refund.error}`)
   }
 }
 
@@ -71,6 +95,13 @@ export async function syncDirectoryVerifiedCheckout(
     session.created ? new Date(session.created * 1000) : new Date(),
   ).toISOString()
 
+  // Lapse expired paid rows before insert so a stale unique index hit never triggers a false duplicate refund.
+  const prepared = await prepareListingForVerifiedRepurchase(listingId)
+  if (prepared.hasActive) {
+    await refundDuplicateOrThrow(stripe, { paymentIntent, sessionId: session.id, listingId })
+    return true
+  }
+
   try {
     await insertVerifiedOrder({
       listingId,
@@ -84,20 +115,7 @@ export async function syncDirectoryVerifiedCheckout(
     })
   } catch (error) {
     if (isActiveVerifiedUniqueViolation(error)) {
-      console.warn('[directory-verified] listing already has active Verified; refunding duplicate', {
-        sessionId: session.id,
-        listingId,
-      })
-      if (!paymentIntent) {
-        throw new Error('Duplicate verified payment missing payment_intent; cannot refund')
-      }
-      const refund = await refundDuplicateVerifiedPayment(stripe, {
-        paymentIntent,
-        sessionId: session.id,
-      })
-      if (!refund.ok) {
-        throw new Error(`Duplicate verified refund failed: ${refund.error}`)
-      }
+      await refundDuplicateOrThrow(stripe, { paymentIntent, sessionId: session.id, listingId })
       // Leave the existing active order alone; do not insert a refunded row for the duplicate session.
       return true
     }

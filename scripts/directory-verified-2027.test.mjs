@@ -24,8 +24,14 @@ import {
 } from '../src/utils/directory-verified-offer.ts'
 import { showVerifiedUpsellAfterConfirm } from '../src/utils/directory-verified-ui.ts'
 import { directoryOutboundRel, DIRECTORY_OUTBOUND_SPONSORED, DIRECTORY_OUTBOUND_UGC } from '../src/utils/directory-outbound-rel.ts'
+import {
+  directoryVerifiedPaidStorageKey,
+  shouldTrackDirectoryVerifiedPaid,
+  trackDirectoryVerifiedPaidOnce,
+} from '../src/utils/directory-verified-analytics.ts'
+import { isStripeAlreadyRefundedError } from '../src/utils/directory-review-guards.ts'
 
-const migrationPath = join(import.meta.dir, '../supabase/migrations/20261221000001_directory_verified_2027.sql')
+const migrationPath = join(import.meta.dir, '../supabase/migrations/20261221000002_directory_verified_2027.sql')
 const OWNER = '00000000-0000-4000-8000-000000000001'
 const LISTING = '11111111-1111-4111-8111-111111111111'
 
@@ -91,7 +97,7 @@ describe('directory verified 2027 offer helpers', () => {
     )
   })
 
-  test('eligibility requires owner + live listing', () => {
+  test('eligibility requires owner + approved live listing (matches public RPC)', () => {
     expect(
       listingEligibleForVerifiedCheckout(
         { owner_id: OWNER, published: { title: 'x' }, status: 'approved' },
@@ -106,13 +112,26 @@ describe('directory verified 2027 offer helpers', () => {
     ).toBe(false)
     expect(
       listingEligibleForVerifiedCheckout(
-        { owner_id: OWNER, published: { title: 'x' }, owner_hidden: true },
+        { owner_id: OWNER, published: { title: 'x' }, owner_hidden: true, status: 'approved' },
+        OWNER,
+      ).ok,
+    ).toBe(false)
+    // Pending published listings must not be charged — public Verified RPC requires approved.
+    expect(
+      listingEligibleForVerifiedCheckout(
+        { owner_id: OWNER, published: { title: 'x' }, status: 'pending' },
+        OWNER,
+      ),
+    ).toEqual({ ok: false, error: 'Only approved listings can buy Verified.', status: 400 })
+    expect(
+      listingEligibleForVerifiedCheckout(
+        { owner_id: OWNER, published: { title: 'x' }, status: 'draft' },
         OWNER,
       ).ok,
     ).toBe(false)
     expect(
       listingEligibleForVerifiedCheckout(
-        { owner_id: 'other', published: { title: 'x' } },
+        { owner_id: 'other', published: { title: 'x' }, status: 'approved' },
         OWNER,
       ).status,
     ).toBe(403)
@@ -310,7 +329,85 @@ describe('directory verified 2027 migration (PGlite)', () => {
   })
 })
 
+describe('directory verified paid GA4 gating + dedupe', () => {
+  test('storage key prefers session_id then listing_id', () => {
+    expect(directoryVerifiedPaidStorageKey({ sessionId: 'cs_abc', listingId: LISTING })).toBe(
+      'directory_verified_paid:cs_abc',
+    )
+    expect(directoryVerifiedPaidStorageKey({ listingId: LISTING })).toBe(
+      `directory_verified_paid:listing:${LISTING}`,
+    )
+    expect(directoryVerifiedPaidStorageKey({})).toBe(null)
+  })
+
+  test('only tracks when server-confirmed and not already tracked', () => {
+    expect(
+      shouldTrackDirectoryVerifiedPaid({
+        serverConfirmed: false,
+        listingId: LISTING,
+        sessionId: 'cs_1',
+      }).track,
+    ).toBe(false)
+    expect(
+      shouldTrackDirectoryVerifiedPaid({
+        serverConfirmed: true,
+        listingId: LISTING,
+        sessionId: 'cs_1',
+        alreadyTracked: true,
+      }).track,
+    ).toBe(false)
+    expect(
+      shouldTrackDirectoryVerifiedPaid({
+        serverConfirmed: true,
+        listingId: LISTING,
+        sessionId: 'cs_1',
+      }),
+    ).toEqual({ track: true, storageKey: 'directory_verified_paid:cs_1' })
+  })
+
+  test('trackDirectoryVerifiedPaidOnce dedupes via storage', () => {
+    const store = new Map()
+    const storage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, v),
+    }
+    const calls = []
+    globalThis.window = {
+      gtag: (_cmd, name, params) => calls.push({ name, params }),
+    }
+    expect(
+      trackDirectoryVerifiedPaidOnce({
+        serverConfirmed: true,
+        listingId: LISTING,
+        sessionId: 'cs_dedupe',
+        storage,
+      }),
+    ).toBe(true)
+    expect(
+      trackDirectoryVerifiedPaidOnce({
+        serverConfirmed: true,
+        listingId: LISTING,
+        sessionId: 'cs_dedupe',
+        storage,
+      }),
+    ).toBe(false)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].name).toBe('directory_verified_paid')
+    delete globalThis.window
+  })
+})
+
 describe('directory verified checkout + webhook source contracts', () => {
+  test('migration file is 20261221000002 (no collision with manual sponsorships)', () => {
+    const migrationsDir = join(import.meta.dir, '../supabase/migrations')
+    expect(readFileSync(join(migrationsDir, '20261221000002_directory_verified_2027.sql'), 'utf8')).toContain(
+      'directory_verified_orders',
+    )
+    expect(readFileSync(join(migrationsDir, '20261221000001_directory_manual_sponsorships.sql'), 'utf8')).toContain(
+      'directory_manual_sponsorships',
+    )
+  })
+
   test('checkout API uses mode payment and inline product_type', () => {
     const src = readFileSync(join(import.meta.dir, '../src/pages/api/directory-verified-checkout.ts'), 'utf8')
     expect(src).toContain("mode: 'payment'")
@@ -326,11 +423,23 @@ describe('directory verified checkout + webhook source contracts', () => {
     expect(src).toContain('syncDirectoryVerifiedCheckout')
   })
 
-  test('stripe sync inserts paid order with verified_until', () => {
+  test('stripe sync lapses expired rows before insert and treats already-refunded as success', () => {
     const src = readFileSync(join(import.meta.dir, '../src/utils/directory-verified-stripe-sync.ts'), 'utf8')
     expect(src).toContain('insertVerifiedOrder')
     expect(src).toContain('verifiedUntilFromPaidAt')
     expect(src).toContain('isActiveVerifiedUniqueViolation')
+    expect(src).toContain('prepareListingForVerifiedRepurchase')
+    expect(src).toContain('isStripeAlreadyRefundedError')
     expect(src).toContain("session.mode !== 'payment'")
+    expect(isStripeAlreadyRefundedError({ code: 'charge_already_refunded', message: 'x' })).toBe(true)
+    expect(isStripeAlreadyRefundedError(new Error('already been refunded'))).toBe(true)
+    expect(isStripeAlreadyRefundedError(new Error('card declined'))).toBe(false)
+  })
+
+  test('console only fires paid GA4 after server-confirmed return + dedupe helper', () => {
+    const src = readFileSync(join(import.meta.dir, '../src/pages/console/index.astro'), 'utf8')
+    expect(src).toContain('trackDirectoryVerifiedPaidOnce')
+    expect(src).toContain('[data-verified-return="confirmed"]')
+    expect(src).toContain('verifiedServerConfirmed')
   })
 })
