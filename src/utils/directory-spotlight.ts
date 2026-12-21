@@ -1,6 +1,7 @@
 import { COUNTRY_TO_CONTINENT } from './directory-routes.mjs'
 import { directoryLogoBoxClassFor, directoryLogoImageClassFor } from '../const/nomadDirectoryWhiteLogos'
 import type { DirectoryEntry } from './directory'
+import { directoryOutboundRel } from './directory-outbound-rel'
 import { getListingScreenshot } from './directory-screenshots'
 
 export const SPOTLIGHT_NEW_DAYS = 30
@@ -13,6 +14,7 @@ export type SpotlightListing = {
   image: string
   /** Null when no static website shot exists — card renders a branded logo hero fallback. */
   screenshot: string | null
+  /** Validated `http://` / `https://` website URL, or empty when missing/invalid. */
   website: string
   addedAt: string
   country: string
@@ -20,6 +22,61 @@ export type SpotlightListing = {
   logoBoxClass: string
   logoImageClass: string
   badgeLabel?: string
+}
+
+/** Accept only http(s) listing websites; reject javascript:/empty/malformed. */
+export function spotlightSafeWebsite(website: string | null | undefined): string | null {
+  const raw = String(website ?? '').trim()
+  if (!raw) return null
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    return parsed.href
+  } catch {
+    return null
+  }
+}
+
+/** In-page hash when the listing card exists; otherwise the directory deep link. */
+export function spotlightDirectoryHref(id: string, listingPresentOnPage = false): string {
+  return listingPresentOnPage ? `#listing-${id}` : `/nomad_directory/#listing-${id}`
+}
+
+export type SpotlightCardLink = {
+  href: string
+  /** Set only for validated external websites. */
+  target: '_blank' | null
+  /** Outbound SEO rel via directoryOutboundRel; null for same-site directory fallback. */
+  rel: string | null
+  external: boolean
+}
+
+/**
+ * Spotlight card destination: validated website → new tab + directoryOutboundRel;
+ * otherwise fall back to the directory listing anchor (same tab).
+ */
+export function spotlightCardLink(
+  listing: Pick<SpotlightListing, 'id' | 'website'>,
+  options: {
+    sponsoredListing?: boolean
+    verifiedListing?: boolean
+    directoryHref?: string
+  } = {},
+): SpotlightCardLink {
+  const safe = spotlightSafeWebsite(listing.website)
+  const directoryHref = options.directoryHref ?? spotlightDirectoryHref(listing.id)
+  if (!safe) {
+    return { href: directoryHref, target: null, rel: null, external: false }
+  }
+  return {
+    href: safe,
+    target: '_blank',
+    rel: directoryOutboundRel(safe, {
+      sponsoredListing: options.sponsoredListing,
+      verifiedListing: options.verifiedListing,
+    }),
+    external: true,
+  }
 }
 
 export type BuildSpotlightListingsOptions = {
@@ -78,7 +135,7 @@ export function buildSpotlightListings(
       description,
       image,
       screenshot,
-      website: String(entry.website || '').trim(),
+      website: spotlightSafeWebsite(entry.website) || '',
       addedAt: getRecordAddedAt(recordsById.get(entry.id)),
       country,
       continent: country ? COUNTRY_TO_CONTINENT[country] || '' : '',
