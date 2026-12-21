@@ -1,5 +1,6 @@
 ---
 import SubstackFollow from '~/components/SubstackFollow.astro'
+import SubscribeInput from '~/components/SubscribeInput.astro'
 import { latestEditionPath } from '~/const/latestEdition'
 
 // Using simple SVG strings instead of icon imports to avoid build issues
@@ -31,8 +32,8 @@ const footerSections = [
   {
     title: 'Community & Resources',
     links: [
+      { text: 'Newsletter', url: '/newsletter/' },
       { text: 'Follow on Substack', url: 'https://substack.com/@nomadmagazinecom' },
-      { text: 'Email Newsletter', url: '/newsletter/' },
       { text: 'Digital Nomad Wiki', url: '/digital-nomad-wiki/' },
       { text: 'Submit Review', url: '/add-testimonials/' },
     ]
@@ -89,35 +90,29 @@ const footerSections = [
         ))}
       </div>
       
-      <!-- Substack CTA Section -->
-      <div class="mb-12 pt-8 border-t border-gray-200">
+      <!-- Newsletter signup + Substack (desktop) -->
+      <div class="mb-12 hidden pt-8 border-t border-gray-200 md:block">
         <div class="text-center max-w-2xl mx-auto">
           <p class="text-2xl font-bold text-gray-900 mb-4">
-            Follow Nomad Magazine on Substack
+            Join Our Global Nomad Community
           </p>
           <p class="text-gray-600 mb-6">
-            New articles and updates publish on Substack. Prefer email for future newsletters? Use our newsletter page.
+            Subscribe by email for future newsletters, or follow Nomad Magazine on Substack for new stories.
           </p>
+          <div class="mb-6 text-left">
+            <SubscribeInput tag="newsletter" />
+          </div>
           <div class="flex flex-col sm:flex-row gap-4 justify-center items-center">
-            <a 
-              href="https://substack.com/@nomadmagazinecom"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Follow Nomad Magazine on Substack (opens in new tab)"
+            <a
+              href="/newsletter/"
               class="inline-flex items-center px-6 py-3 bg-yellow-400 text-black font-bold rounded-lg hover:bg-yellow-300 transition-colors duration-200"
             >
-              Follow on Substack
+              Newsletter page
               <svg class="ml-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
               </svg>
             </a>
             <SubstackFollow />
-            <a 
-              href="/newsletter/" 
-              class="text-sm text-gray-600 hover:text-yellow-600 underline"
-            >
-              Email newsletter sign-up →
-            </a>
           </div>
         </div>
       </div>
@@ -183,28 +178,22 @@ const footerSections = [
         ))}
       </div>
       
-      <!-- Mobile Substack Section -->
+      <!-- Mobile Newsletter + Substack -->
       <div class="mb-8 text-center border-t border-gray-200 pt-8">
         <p class="text-xl font-bold text-gray-900 mb-3">
-          Follow on Substack
+          Join Our Community
         </p>
+        <div class="mb-4 text-left">
+          <SubscribeInput tag="newsletter" />
+        </div>
         <div class="flex flex-col gap-3">
-          <a 
-            href="https://substack.com/@nomadmagazinecom"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Follow Nomad Magazine on Substack (opens in new tab)"
+          <a
+            href="/newsletter/"
             class="inline-flex items-center justify-center px-6 py-3 bg-yellow-400 text-black font-bold rounded-lg hover:bg-yellow-300 transition-colors duration-200"
           >
-            Follow on Substack
+            Newsletter page
           </a>
           <SubstackFollow />
-          <a 
-            href="/newsletter/" 
-            class="text-sm text-gray-600 hover:text-yellow-600 underline"
-          >
-            Email newsletter sign-up →
-          </a>
         </div>
       </div>
       
