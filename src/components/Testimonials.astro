@@ -70,9 +70,18 @@ interface Props {
 }
 
 const { sectionClass }: Props = Astro.props
+
+const palette = [
+  'bg-linear-to-br from-yellow-50 to-orange-50 border-2 border-yellow-200',
+  'bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-200',
+  'bg-linear-to-br from-green-50 to-emerald-50 border border-green-200',
+  'bg-linear-to-br from-purple-50 to-violet-50 border border-purple-200',
+  'bg-linear-to-br from-pink-50 to-rose-50 border border-pink-200',
+  'bg-gray-50 border border-gray-200',
+]
 ---
 
-<section id="Testimonials" class:list={['py-20 bg-white', sectionClass]}>
+<section id="Testimonials" class:list={['py-20 bg-white', sectionClass]} data-testimonials-section>
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <div class="text-center mb-12">
       <h2 class="text-3xl font-bold text-gray-900 mb-4">What Our Readers Say</h2>
@@ -86,22 +95,10 @@ const { sectionClass }: Props = Astro.props
     </div>
     
     <!-- Masonry-style layout for better balance -->
-    <div class="columns-1 gap-8 md:columns-2 lg:columns-3 max-w-6xl mx-auto space-y-0">
+    <div class="columns-1 gap-8 md:columns-2 lg:columns-3 max-w-6xl mx-auto space-y-0" data-testimonials-grid>
       {
         sortedTestimonials.map((testimonial, index) => (
-          <div class={`p-8 rounded-2xl transition hover:scale-105 mb-8 break-inside-avoid ${
-            index % 6 === 0 
-              ? 'bg-linear-to-br from-yellow-50 to-orange-50 border-2 border-yellow-200' 
-              : index % 6 === 1 
-              ? 'bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-200'
-              : index % 6 === 2
-              ? 'bg-linear-to-br from-green-50 to-emerald-50 border border-green-200'
-              : index % 6 === 3
-              ? 'bg-linear-to-br from-purple-50 to-violet-50 border border-purple-200'
-              : index % 6 === 4
-              ? 'bg-linear-to-br from-pink-50 to-rose-50 border border-pink-200'
-              : 'bg-gray-50 border border-gray-200'
-          }`}>
+          <div class={`p-8 rounded-2xl transition hover:scale-105 mb-8 break-inside-avoid ${palette[index % palette.length]}`} data-static-testimonial>
             <div class="mb-4">
               <BiQuote class="h-8 w-8 text-gray-600 opacity-60" />
             </div>
@@ -125,6 +122,95 @@ const { sectionClass }: Props = Astro.props
     </div>
   </div>
 </section>
+
+<script>
+  ;(() => {
+    const grid = document.querySelector('[data-testimonials-grid]')
+    if (!(grid instanceof HTMLElement)) return
+
+    const palette = [
+      'bg-linear-to-br from-yellow-50 to-orange-50 border-2 border-yellow-200',
+      'bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-200',
+      'bg-linear-to-br from-green-50 to-emerald-50 border border-green-200',
+      'bg-linear-to-br from-purple-50 to-violet-50 border border-purple-200',
+      'bg-linear-to-br from-pink-50 to-rose-50 border border-pink-200',
+      'bg-gray-50 border border-gray-200',
+    ]
+
+    const formatTitle = (role: string, company: string) => {
+      const r = role.trim()
+      const c = company.trim()
+      if (r && c) return `${r.toUpperCase()} @ ${c.toUpperCase()}`
+      if (r) return r.toUpperCase()
+      if (c) return c.toUpperCase()
+      return ''
+    }
+
+    const escapeHtml = (value: string) =>
+      value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+
+    type Approved = {
+      id: string
+      author_name: string
+      author_role: string
+      company_name: string
+      author_url: string
+      quote: string
+    }
+
+    const renderCard = (item: Approved, index: number) => {
+      const title = formatTitle(item.author_role || '', item.company_name || '')
+      const authorHtml = item.author_url
+        ? `<a href="${escapeHtml(item.author_url)}" class="font-bold text-gray-900 underline-offset-2 hover:underline" rel="noopener noreferrer" target="_blank" aria-label="${escapeHtml(item.author_name)} (opens in new tab)">${escapeHtml(item.author_name)}</a>`
+        : `<p class="font-bold text-gray-900">${escapeHtml(item.author_name)}</p>`
+      const el = document.createElement('div')
+      el.className = `p-8 rounded-2xl transition hover:scale-105 mb-8 break-inside-avoid ${palette[index % palette.length]}`
+      el.setAttribute('data-approved-testimonial', item.id)
+      el.innerHTML = `
+        <div class="mb-4" aria-hidden="true">
+          <svg class="h-8 w-8 text-gray-600 opacity-60" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.17 6A5.17 5.17 0 0 0 2 11.17V18h7.17v-6.83H5.5A3.67 3.67 0 0 1 9.17 7.5V6zm9.66 0A5.17 5.17 0 0 0 11.66 11.17V18H18.83v-6.83h-3.67A3.67 3.67 0 0 1 18.83 7.5V6z"/></svg>
+        </div>
+        <p class="text-gray-700 leading-relaxed mb-6">${escapeHtml(item.quote)}</p>
+        <div class="flex items-center">
+          <div>
+            ${authorHtml}
+            ${title ? `<p class="text-sm text-gray-600">${escapeHtml(title)}</p>` : ''}
+          </div>
+        </div>
+      `
+      return el
+    }
+
+    fetch('/api/testimonials/approved/', { credentials: 'omit' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        const payload = data as { testimonials?: Approved[] } | null
+        const list = Array.isArray(payload?.testimonials) ? payload!.testimonials! : []
+        if (!list.length) return
+        const staticAuthors = new Set(
+          Array.from(grid.querySelectorAll('[data-static-testimonial] .font-bold'))
+            .map((node) => node.textContent?.trim().toLowerCase())
+            .filter((value): value is string => Boolean(value)),
+        )
+        let offset = grid.querySelectorAll('[data-static-testimonial]').length
+        for (const item of list) {
+          if (!item?.quote || !item?.author_name) continue
+          if (staticAuthors.has(item.author_name.trim().toLowerCase())) continue
+          const card = renderCard(item, offset)
+          grid.insertBefore(card, grid.firstChild)
+          offset += 1
+        }
+      })
+      .catch(() => {
+        /* keep static testimonials */
+      })
+  })()
+</script>
 
 <style>
 .line-clamp-4 {
