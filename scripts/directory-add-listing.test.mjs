@@ -37,7 +37,7 @@ const valid = {
 describe('add-listing wizard', () => {
   test('steps end with the upsell and email verification', () => {
     expect(ADD_LISTING_STEPS.map((step) => step.id)).toEqual(['business', 'about', 'logo', 'boost', 'verify'])
-    expect(ADD_LISTING_STEPS.find((step) => step.id === 'boost')?.label).toBe('Boost')
+    expect(ADD_LISTING_STEPS.find((step) => step.id === 'boost')?.label).toBe('Promote')
   })
 
   test('boost plans keep Stripe prices and recommend monthly by default', () => {
@@ -68,7 +68,7 @@ describe('add-listing wizard', () => {
     expect(ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE).toMatch(/Full refund/)
     expect(CONSOLE_BOOST_ELIGIBILITY_NOTE).toMatch(/pending review/i)
     expect(CONSOLE_BOOST_ADD_LISTING_HREF).toBe('/nomad-directory-add/?plan=monthly')
-    expect(addListingBoostWaitlistNote('yearly')).toContain('Boost waitlist')
+    expect(addListingBoostWaitlistNote('yearly')).toContain('Featured waitlist')
     expect(addListingBoostWaitlistNote('yearly')).toContain('Annual Spotlight')
     expect(ADD_LISTING_BOOST_BENEFITS.length).toBe(3)
     expect(ADD_LISTING_BOOST_BENEFITS.some((line) => /homepage & directory placement/i.test(line))).toBe(true)

@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import {
   resetDirectoryAddBoostSelectedDedupe,
   resetDirectoryAddPublishFeeNoticeDedupe,
+  resetDirectoryAddVariantImpressionDedupe,
+  setDirectoryAddFormVariant,
   trackDirectoryAddBoostSelected,
   trackDirectoryAddError,
   trackDirectoryAddEvent,
@@ -10,17 +12,21 @@ import {
   trackDirectoryAddPublishFeePaid,
   trackDirectoryAddStepComplete,
   trackDirectoryAddStepView,
+  trackDirectoryAddVariantImpression,
 } from '../src/utils/directory-add-analytics'
 
 describe('directory add GA4 funnel helpers', () => {
   test('sends step and funnel events without PII keys', () => {
     resetDirectoryAddBoostSelectedDedupe()
+    resetDirectoryAddVariantImpressionDedupe()
+    setDirectoryAddFormVariant(null)
     const events = []
     globalThis.window = {
       gtag: (command, name, params) => {
         events.push({ command, name, params })
       },
     }
+    trackDirectoryAddVariantImpression('single_page')
     trackDirectoryAddStepView('verify', 5)
     trackDirectoryAddStepComplete('business', 1)
     trackDirectoryAddBoostSelected('yearly')
@@ -33,6 +39,7 @@ describe('directory add GA4 funnel helpers', () => {
 
     expect(events.every((e) => e.command === 'event')).toBe(true)
     expect(events.map((e) => e.name)).toEqual([
+      'directory_add_variant_impression',
       'directory_add_step_view',
       'directory_add_step_complete',
       'directory_add_boost_selected',
@@ -46,10 +53,15 @@ describe('directory add GA4 funnel helpers', () => {
     const paramsBlob = JSON.stringify(events.map((e) => e.params))
     expect(paramsBlob).not.toMatch(/@/)
     expect(paramsBlob.toLowerCase()).not.toMatch(/first_name|last_name|contact_/)
-    expect(events[0].params).toEqual({ step_name: 'verify', step_number: 5 })
-    expect(events[2].params).toEqual({ boost_plan: 'yearly' })
-    expect(events[7].params).toEqual({ error_type: 'cross_browser_fallback' })
-    expect(events[8].params).toEqual({ error_type: 'validation_step', step_name: 'verify' })
+    expect(events[0].params).toEqual({ form_variant: 'single_page' })
+    expect(events[1].params).toEqual({ form_variant: 'single_page', step_name: 'verify', step_number: 5 })
+    expect(events[3].params).toEqual({ form_variant: 'single_page', boost_plan: 'yearly' })
+    expect(events[8].params).toEqual({ form_variant: 'single_page', error_type: 'cross_browser_fallback' })
+    expect(events[9].params).toEqual({
+      form_variant: 'single_page',
+      error_type: 'validation_step',
+      step_name: 'verify',
+    })
   })
 
   test('directory_add_boost_selected fires once per choice', () => {
@@ -75,6 +87,7 @@ describe('directory add GA4 funnel helpers', () => {
 
   test('publish fee events include category and dedupe the notice', () => {
     resetDirectoryAddPublishFeeNoticeDedupe()
+    setDirectoryAddFormVariant(null)
     const events = []
     globalThis.window = {
       gtag: (command, name, params) => {

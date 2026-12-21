@@ -78,19 +78,19 @@ describe('formatOwnerNotification', () => {
 
   test('boost activated when listing is live', () => {
     expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X', listingIsLive: true }).title).toBe(
-      'Boost is active for X',
+      'Featured is active for X',
     )
-    expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X' }).title).toBe('Boost is active for X')
+    expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X' }).title).toBe('Featured is active for X')
   })
 
   test('boost payment received when listing is not yet published', () => {
     expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X', listingIsLive: false }).title).toBe(
-      'Boost payment received for X, live once your listing is approved',
+      'Featured payment received for X, live once your listing is approved',
     )
   })
 
   test('boost ended', () => {
-    expect(formatOwnerNotification({ type: 'boost_ended', listingTitle: 'X' }).title).toBe('Boost ended for X')
+    expect(formatOwnerNotification({ type: 'boost_ended', listingTitle: 'X' }).title).toBe('Featured ended for X')
     expect(formatOwnerNotification({ type: 'boost_activated', listingTitle: 'X' }).link).toBe('/console/boost/')
   })
 })

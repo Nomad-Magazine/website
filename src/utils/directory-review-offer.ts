@@ -31,7 +31,7 @@ export const REVIEW_OFFER_COPY = {
   bundleLine: 'Review page + 1 month in a Featured spot — €149 one-time',
   pageLine: 'Review page — €129 one-time',
   benefits: [
-    'A permanent, SEO-structured page about your business that stays up after any Boost ends',
+    'A permanent, SEO-structured page about your business that stays up after any Spotlight ends',
     'Built to be easy for Google, Bing and AI search tools to read.',
     'A direct link to your website',
   ] as const,

@@ -15,7 +15,7 @@ export async function cancelBoostSubscriptionAtPeriodEnd(options: {
     return { attempted: false, canceled: false }
   }
   if (!stripeSecretKey) {
-    const notice = 'Boost subscription could not be canceled automatically (Stripe not configured).'
+    const notice = 'Featured subscription could not be canceled automatically (Stripe not configured).'
     console.warn('[DIRECTORY] hide listing: Stripe secret missing; skip cancel_at_period_end', listingId)
     return { attempted: true, canceled: false, notice }
   }
@@ -26,7 +26,7 @@ export async function cancelBoostSubscriptionAtPeriodEnd(options: {
     })
     return { attempted: true, canceled: true }
   } catch (error) {
-    const notice = 'Boost subscription could not be scheduled to cancel; manage it from Boost or billing.'
+    const notice = 'Featured subscription could not be scheduled to cancel; manage it from Promote or billing.'
     console.warn('[DIRECTORY] hide listing: cancel_at_period_end failed', listingId, error)
     return { attempted: true, canceled: false, notice }
   }

@@ -1,14 +1,27 @@
 import type { ListingPayload } from './directory-workspace'
 
-/** Steps of the public add-listing wizard (/nomad-directory-add/), in order. */
+/** Multi-step control (Variant A) for /nomad-directory-add/. Step id `boost` is internal; label is user-facing. */
 export const ADD_LISTING_STEPS = [
   { id: 'business', label: 'Business' },
   { id: 'about', label: 'Details' },
   { id: 'logo', label: 'Logo' },
-  { id: 'boost', label: 'Boost' },
+  { id: 'boost', label: 'Promote' },
   { id: 'verify', label: 'Email' },
 ] as const
-export type AddListingStepId = (typeof ADD_LISTING_STEPS)[number]['id']
+
+/**
+ * Single-page treatment (Variant B): all listing fields on one scrollable step,
+ * then verify email, then promote/publish.
+ */
+export const ADD_LISTING_STEPS_SINGLE_PAGE = [
+  { id: 'details', label: 'Listing' },
+  { id: 'verify', label: 'Email' },
+  { id: 'boost', label: 'Promote' },
+] as const
+
+export type AddListingStepId =
+  | (typeof ADD_LISTING_STEPS)[number]['id']
+  | (typeof ADD_LISTING_STEPS_SINGLE_PAGE)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
 export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string; newsletter_opt_in: boolean }
 export type AddListingErrors = Partial<Record<keyof AddListingValues | 'logo', string>>
@@ -33,7 +46,7 @@ export const emptyAddListing: AddListingValues = {
   description: '',
   location: '',
   special_offer: '',
-  // Monthly is the conversion default; free is a third plan card on the Boost step.
+  // Monthly is the conversion default; free is a third plan card on the Promote step.
   boost: 'monthly',
   email: '',
   contact_first_name: '',
@@ -50,7 +63,7 @@ export function mergeAddListingDraft(saved?: Partial<AddListingValues> | null): 
   return { ...emptyAddListing, ...(saved || {}) }
 }
 
-/** Options shown on the upsell step; paid prices match Stripe Boost (console /console/boost/). */
+/** Options shown on the upsell step; paid prices match Stripe Spotlight (console /console/boost/). */
 export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPlan> = {
   monthly: {
     label: 'Monthly Spotlight',
@@ -86,7 +99,7 @@ export const ADD_LISTING_BOOST_HEADING = 'Get discovered first by nomads plannin
  */
 export const ADD_LISTING_BOOST_SUBLINE = 'Stand out from 260+ listings. Only 4 Featured spots available.'
 
-/** Benefit bullets for the Boost upsell step (shared with the page for a single source of copy). */
+/** Benefit bullets for the Promote / Featured upsell step (shared with the page for a single source of copy). */
 export const ADD_LISTING_BOOST_BENEFITS = [
   'Prime homepage & directory placement: appear first on the Nomad Magazine homepage and at the top of the directory, above the regular listings.',
   'Targeted category & country visibility: reach readers browsing your category or country.',
@@ -114,7 +127,7 @@ export const CONSOLE_BOOST_ELIGIBILITY_NOTE =
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
   'All 4 Featured spots are taken. Submit free now.'
 
-/** Console Boost sold-out banner — waitlist join + spot-open email are real. */
+/** Console Promote sold-out banner — waitlist join + spot-open email are real. */
 export const CONSOLE_BOOST_SOLD_OUT_COPY =
   "All 4 Featured spots are taken. Join the waitlist below and we'll email you when one opens."
 
@@ -130,7 +143,7 @@ export const CONSOLE_BOOST_ADD_LISTING_HREF = '/nomad-directory-add/?plan=monthl
 /** Admin / review note when a free submit happens while Featured spots are full. */
 export function addListingBoostWaitlistNote(preferredPlan: 'monthly' | 'yearly'): string {
   const plan = ADD_LISTING_BOOST_PLANS[preferredPlan]
-  return `Boost waitlist: owner wants ${plan.label} (${plan.price}) when a Featured spot opens.`
+  return `Featured waitlist: owner wants ${plan.label} (${plan.price}) when a Featured spot opens.`
 }
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/
@@ -150,6 +163,7 @@ const fieldsByStep: Record<AddListingStepId, Array<keyof AddListingValues | 'log
   business: ['title', 'category', 'website'],
   about: ['description', 'location', 'special_offer'],
   logo: ['logo'],
+  details: ['title', 'category', 'website', 'description', 'location', 'special_offer', 'logo'],
   boost: ['boost'],
   verify: ['email', 'contact_first_name', 'contact_last_name', 'newsletter_opt_in'],
 }
@@ -222,13 +236,13 @@ export function addListingPayload(values: AddListingValues, image = ''): Listing
 
 export type AddListingBoostPaymentState = 'unpaid' | 'paid' | 'unknown'
 
-/** One line for the admin review email with the Boost plan chosen on the upsell step. */
+/** One line for the admin review email with the Spotlight plan chosen on the upsell step. */
 export function addListingBoostNote(
   boost: AddListingBoost,
   payment: AddListingBoostPaymentState = 'unpaid',
 ): string {
-  if (boost === 'free') return 'Boost: Free listing.'
+  if (boost === 'free') return 'Spotlight: Free listing.'
   const plan = ADD_LISTING_BOOST_PLANS[boost]
   const status = payment === 'paid' ? 'paid' : 'payment pending'
-  return `${plan.label}, ${status} (${plan.price}). Boost goes live only on approval.`
+  return `${plan.label}, ${status} (${plan.price}). Spotlight goes live only on approval.`
 }

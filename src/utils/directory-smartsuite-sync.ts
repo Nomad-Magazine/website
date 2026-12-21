@@ -55,7 +55,7 @@ export function buildSmartSuiteSubmissionNotes(options: {
   const source = options.source || 'nomad-directory-add'
   const boost = boostPlanAdminLabel(options.boostPlan)
   const newsletter = options.newsletterOptIn ? 'yes' : 'no'
-  return `Submitted via ${source}. Boost plan: ${boost}. Newsletter opt-in: ${newsletter}.`
+  return `Submitted via ${source}. Spotlight plan: ${boost}. Newsletter opt-in: ${newsletter}.`
 }
 
 export type SmartSuiteListingFields = {

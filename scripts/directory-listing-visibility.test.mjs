@@ -182,7 +182,7 @@ describe('approve sync published flag', () => {
 describe('boost period note', () => {
   test('formats end date while period is active', () => {
     const note = formatBoostPeriodEndNote('2099-06-01T00:00:00Z', Date.parse('2026-12-14T00:00:00Z'))
-    expect(note).toBe('Your Boost stays active until 1 Jun 2099, then ends. Show again does not restart it.')
+    expect(note).toBe('Your Featured spot stays active until 1 Jun 2099, then ends. Show again does not restart it.')
     expect(formatBoostPeriodEndNote('2020-01-01T00:00:00Z', Date.parse('2026-12-14T00:00:00Z'))).toBeNull()
   })
 })

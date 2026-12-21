@@ -90,5 +90,5 @@ export function formatBoostPeriodEndNote(periodEndIso: string, nowMs = Date.now(
     year: 'numeric',
     timeZone: 'UTC',
   })
-  return `Your Boost stays active until ${date}, then ends. Show again does not restart it.`
+  return `Your Featured spot stays active until ${date}, then ends. Show again does not restart it.`
 }
