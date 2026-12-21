@@ -86,7 +86,9 @@ const seo: SEOProps = {
   noIndex: true,
   title: 'Upvote Your Favorite Nomad Businesses | Nomad Magazine',
   description: 'Support your favorite businesses in the Nomad Directory. Confirm or remove your upvote and help other digital nomads discover useful services and tools.',
-  canonical: 'https://nomad-magazine.com/nomad_directory/vote/',
+  // Point away from /nomad_directory/vote/ (bare path redirects) so Ahrefs
+  // does not report "Canonical points to redirect" on vote query URLs.
+  canonical: 'https://nomad-magazine.com/nomad_directory/',
 }
 ---
 <Layout seo={seo}>
