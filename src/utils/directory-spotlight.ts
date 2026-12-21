@@ -11,12 +11,22 @@ export type SpotlightListing = {
   category: string
   description: string
   image: string
-  screenshot: string
+  /** Null when no static website shot exists — card renders a branded logo hero fallback. */
+  screenshot: string | null
+  website: string
   addedAt: string
   country: string
   continent: string
   logoBoxClass: string
   logoImageClass: string
+  badgeLabel?: string
+}
+
+export type BuildSpotlightListingsOptions = {
+  /** Active sponsored / manual-featured listing ids — always included even without a screenshot. */
+  sponsoredIds?: ReadonlySet<string>
+  /** Optional public badge labels keyed by listing id. */
+  badgeLabels?: ReadonlyMap<string, string>
 }
 
 export function getRecordAddedAt(record: Record<string, unknown> | undefined): string {
@@ -30,32 +40,59 @@ function oneLineDescription(raw: string, max = 120): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
+function hostnameFromWebsite(website: string): string {
+  const raw = String(website || '').trim()
+  if (!raw) return ''
+  try {
+    return new URL(raw).hostname.replace(/^www\./i, '')
+  } catch {
+    return raw.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0] || ''
+  }
+}
+
 export function buildSpotlightListings(
   entries: DirectoryEntry[],
   recordsById: Map<string, Record<string, unknown>>,
+  options: BuildSpotlightListingsOptions = {},
 ): SpotlightListing[] {
+  const sponsoredIds = options.sponsoredIds ?? new Set<string>()
+  const badgeLabels = options.badgeLabels
   const result: SpotlightListing[] = []
   for (const entry of entries) {
+    const isSponsored = sponsoredIds.has(entry.id)
     const screenshot = getListingScreenshot(entry.id)
-    if (!screenshot || !entry.image?.trim()) continue
-    const description = oneLineDescription(entry.description)
+    const image = String(entry.image || '').trim()
+    // Organic cards still require a static shot + logo. Sponsored/manual-featured
+    // listings must never be silently dropped when the shot is missing.
+    if (!isSponsored && (!screenshot || !image)) continue
+    const description =
+      oneLineDescription(entry.description) ||
+      (isSponsored ? oneLineDescription(entry.category || entry.title) : '')
     if (!description) continue
     const country = entry.country || ''
+    const badgeLabel = badgeLabels?.get(entry.id)
     result.push({
       id: entry.id,
       title: entry.title,
       category: entry.category,
       description,
-      image: entry.image,
+      image,
       screenshot,
+      website: String(entry.website || '').trim(),
       addedAt: getRecordAddedAt(recordsById.get(entry.id)),
       country,
       continent: country ? COUNTRY_TO_CONTINENT[country] || '' : '',
       logoBoxClass: directoryLogoBoxClassFor(entry.title),
       logoImageClass: directoryLogoImageClassFor(entry.title),
+      ...(badgeLabel ? { badgeLabel } : {}),
     })
   }
   return result
+}
+
+/** Host label for branded hero fallbacks when no website screenshot exists. */
+export function spotlightFallbackHost(listing: Pick<SpotlightListing, 'website' | 'title'>): string {
+  return hostnameFromWebsite(listing.website) || listing.title
 }
 
 export function isSpotlightListingNew(addedAt: string, nowMs = Date.now()): boolean {

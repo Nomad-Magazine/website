@@ -128,6 +128,11 @@ beforeAll(async () => {
     'utf8',
   )
   await db.exec(stripTx(migration))
+  const labelMigration = readFileSync(
+    join(migrationsDir, '20261221000003_directory_manual_sponsorship_label.sql'),
+    'utf8',
+  )
+  await db.exec(stripTx(labelMigration))
 })
 
 afterAll(async () => {
@@ -135,14 +140,15 @@ afterAll(async () => {
 })
 
 describe('directory_manual_sponsorships (PGlite)', () => {
-  test('admin can add managed and legacy-only comps; public RPC returns both id formats', async () => {
+  test('admin can add managed and legacy-only comps; public RPC returns both id formats + badge_label', async () => {
     const managedId = await db.query(
       `select public.directory_admin_add_manual_sponsorship(
         '${MANAGED}'::uuid,
         null,
         now() - interval '1 day',
         now() + interval '30 days',
-        'comp managed'
+        'comp managed',
+        'Partner'
       ) as id`,
     )
     expect(managedId.rows[0]?.id).toBeTruthy()
@@ -153,7 +159,8 @@ describe('directory_manual_sponsorships (PGlite)', () => {
         null,
         now() - interval '1 day',
         now() + interval '30 days',
-        'comp legacy linked'
+        'comp legacy linked',
+        'Featured'
       ) as id`,
     )
     expect(legacyLinked.rows[0]?.id).toBeTruthy()
@@ -170,12 +177,16 @@ describe('directory_manual_sponsorships (PGlite)', () => {
     expect(unclaimed.rows[0]?.id).toBeTruthy()
 
     const active = await db.query(
-      `select listing_id from public.directory_public_active_sponsorships() order by 1`,
+      `select listing_id, badge_label from public.directory_public_active_sponsorships() order by 1`,
     )
     const ids = active.rows.map((row) => row.listing_id)
     expect(ids).toContain(MANAGED)
     expect(ids).toContain(LEGACY_ID)
     expect(ids).toContain(UNCLAIMED_LEGACY)
+    const byId = new Map(active.rows.map((row) => [row.listing_id, row.badge_label]))
+    expect(byId.get(MANAGED)).toBe('Partner')
+    expect(byId.get(LEGACY_ID)).toBe('Featured')
+    expect(byId.get(UNCLAIMED_LEGACY)).toBe('Featured')
   })
 
   test('scheduled comps are hidden until starts_at; ending removes them', async () => {
@@ -225,9 +236,16 @@ describe('directory_manual_sponsorships (PGlite)', () => {
       `select public.directory_admin_update_manual_sponsorship(
         '${futureId}'::uuid,
         now() + interval '90 days',
-        'extended'
+        'extended',
+        'Sponsored'
       )`,
     )
+
+    const updated = await db.query(
+      `select badge_label, note from public.directory_manual_sponsorships where id = '${futureId}'`,
+    )
+    expect(updated.rows[0].badge_label).toBe('Sponsored')
+    expect(updated.rows[0].note).toBe('extended')
 
     await db.query(`select public.directory_admin_end_manual_sponsorship('${futureId}'::uuid)`)
     active = await db.query(`select listing_id from public.directory_public_active_sponsorships()`)
@@ -237,6 +255,51 @@ describe('directory_manual_sponsorships (PGlite)', () => {
       `select ended_at is not null as ended from public.directory_manual_sponsorships where id = '${futureId}'`,
     )
     expect(ended.rows[0].ended).toBe(true)
+  })
+
+  test('defaults blank badge_label to Featured and rejects oversized labels', async () => {
+    const blankListing = '10000000-0000-4000-8000-000000000088'
+    await db.exec(`
+      insert into public.directory_managed_listings(id, owner_id, draft, published, status)
+      values (
+        '${blankListing}',
+        '${OWNER}',
+        '{"title":"Blank Label","category":"App"}'::jsonb,
+        '{"title":"Blank Label","category":"App"}'::jsonb,
+        'approved'
+      )
+    `)
+    const blank = await db.query(
+      `select public.directory_admin_add_manual_sponsorship(
+        '${blankListing}'::uuid,
+        null,
+        now() - interval '1 hour',
+        now() + interval '10 days',
+        'blank label',
+        '   '
+      ) as id`,
+    )
+    const row = await db.query(
+      `select badge_label from public.directory_manual_sponsorships where id = '${blank.rows[0].id}'`,
+    )
+    expect(row.rows[0].badge_label).toBe('Featured')
+
+    let rejected = false
+    try {
+      await db.query(
+        `select public.directory_admin_add_manual_sponsorship(
+          '${blankListing}'::uuid,
+          null,
+          now(),
+          now() + interval '10 days',
+          'bad label',
+          '${'x'.repeat(40)}'
+        )`,
+      )
+    } catch {
+      rejected = true
+    }
+    expect(rejected).toBe(true)
   })
 
   test('picker includes managed and unclaimed legacy options', async () => {

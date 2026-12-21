@@ -130,6 +130,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     isSpotlightListingNew,
     selectSpotlightListings,
     selectSpotlightScrollListings,
+    spotlightFallbackHost,
     type SpotlightListing,
   } from '~/utils/directory-spotlight'
 
@@ -142,14 +143,17 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     scrollMax?: number
   }
 
-  async function loadSponsoredIds(): Promise<Set<string>> {
+  async function loadSponsors(): Promise<{ ids: Set<string>; badges: Record<string, string> }> {
     try {
       const response = await fetch('/api/directory-active-sponsors/', { credentials: 'same-origin' })
-      if (!response.ok) return new Set()
-      const data = (await response.json()) as { listing_ids?: string[] }
-      return new Set((data.listing_ids ?? []).filter(Boolean))
+      if (!response.ok) return { ids: new Set(), badges: {} }
+      const data = (await response.json()) as { listing_ids?: string[]; badges?: Record<string, string> }
+      return {
+        ids: new Set((data.listing_ids ?? []).filter(Boolean)),
+        badges: data.badges ?? {},
+      }
     } catch {
-      return new Set()
+      return { ids: new Set(), badges: {} }
     }
   }
 
@@ -174,16 +178,45 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     return 'group flex w-[min(82vw,17.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 transition-colors hover:border-yellow-400/40 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:outline-none max-md:last:mr-1 md:w-auto md:min-w-0 md:shrink md:snap-none'
   }
 
-  function renderCard(item: SpotlightListing, sponsored: boolean, scrollStrip: boolean): string {
-    const label = sponsored ? 'SPONSORED' : isSpotlightListingNew(item.addedAt) ? 'NEW' : 'FEATURED'
+  function renderCard(
+    item: SpotlightListing,
+    sponsored: boolean,
+    scrollStrip: boolean,
+    badgeLabel = 'Sponsored',
+  ): string {
+    const custom = String(item.badgeLabel || badgeLabel || '').trim() || 'Sponsored'
+    const label = sponsored ? custom.toUpperCase() : isSpotlightListingNew(item.addedAt) ? 'NEW' : 'FEATURED'
     const labelClass = sponsored
       ? 'bg-orange-500/95 text-white ring-1 ring-white/30'
       : label === 'NEW'
         ? 'bg-emerald-500/90 text-black'
         : 'bg-yellow-400/95 text-black'
     // Paid Boost disclosure on the card link (homepage + directory).
-    const relAttr = sponsored ? ' rel="sponsored"' : ''
+    const relAttr = sponsored ? ' rel="sponsored noopener noreferrer"' : ''
     const href = listingHref(item.id)
+    const host = spotlightFallbackHost(item)
+    const media = item.screenshot
+      ? `<img
+            src="${esc(item.screenshot)}"
+            alt="${esc(`Website preview of ${item.title}`)}"
+            width="400"
+            height="250"
+            loading="lazy"
+            decoding="async"
+            class="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />`
+      : `<div class="flex h-full w-full flex-col items-center justify-center gap-3 bg-linear-to-br from-neutral-900 via-neutral-800 to-neutral-950 px-4 text-center" data-spotlight-fallback="1">
+            <div class="${esc(item.logoBoxClass)} h-14 w-14 rounded-xl ring-1 ring-white/15">
+              ${
+                item.image
+                  ? `<img src="${esc(item.image)}" alt="" width="56" height="56" loading="lazy" decoding="async" class="${esc(item.logoImageClass)} h-full w-full" aria-hidden="true" />`
+                  : `<span class="flex h-full w-full items-center justify-center text-lg font-bold text-yellow-400" aria-hidden="true">${esc(item.title.charAt(0) || '?')}</span>`
+              }
+            </div>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-white">${esc(item.title)}</p>
+              ${host ? `<p class="mt-0.5 truncate text-[11px] text-gray-400">${esc(host)}</p>` : ''}
+            </div>
+          </div>`
     return `
       <a
         href="${esc(href)}"${relAttr}
@@ -191,15 +224,8 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
         class="${cardClasses(scrollStrip)}"
         aria-label="${esc(`${item.title} — ${item.category}`)}">
         <div class="relative aspect-8/5 w-full overflow-hidden bg-black/40">
-          <span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase ${labelClass}">${label}</span>
-          <img
-            src="${esc(item.screenshot)}"
-            alt="${esc(`Website preview of ${item.title}`)}"
-            width="400"
-            height="250"
-            loading="lazy"
-            decoding="async"
-            class="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]" />
+          <span class="absolute top-2 left-2 z-10 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-tighter uppercase ${labelClass}">${esc(label)}</span>
+          ${media}
         </div>
         <div class="flex min-h-[6.25rem] flex-1 flex-col gap-2 p-3">
           <div class="flex items-start gap-2">
@@ -268,7 +294,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       return
     }
 
-    void loadSponsoredIds().then((sponsoredIds) => {
+    void loadSponsors().then(({ ids: sponsoredIds, badges }) => {
       const chosen = payload.scrollStrip
         ? selectSpotlightScrollListings(
             payload.listings,
@@ -285,7 +311,14 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       }
 
       track.innerHTML = chosen
-        .map((item) => renderCard(item, sponsoredIds.has(item.id), !!payload.scrollStrip))
+        .map((item) =>
+          renderCard(
+            item,
+            sponsoredIds.has(item.id),
+            !!payload.scrollStrip,
+            item.badgeLabel || badges[item.id] || 'Sponsored',
+          ),
+        )
         .join('')
       track.setAttribute('aria-busy', 'false')
 

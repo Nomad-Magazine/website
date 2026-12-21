@@ -3,6 +3,7 @@ export const prerender = false
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import { readPublicDirectory, type PublicUpdate } from '~/utils/directory-public'
 import { directoryOutboundRel } from '~/utils/directory-outbound-rel'
+import { publicSponsorshipBadgeMap, type PublicActiveSponsorship } from '~/utils/directory-manual-sponsorship'
 import '~/styles/directory.css'
 let updates: PublicUpdate[] = [],
   unavailable = false
@@ -11,11 +12,11 @@ let verifiedListingIds = new Set<string>()
 try {
   const [updateRows, activeSponsorRows, activeVerifiedRows] = await Promise.all([
     readPublicDirectory<PublicUpdate>('directory_public_updates'),
-    readPublicDirectory<{ listing_id: string }>('directory_public_active_sponsorships').catch(() => []),
+    readPublicDirectory<PublicActiveSponsorship>('directory_public_active_sponsorships').catch(() => []),
     readPublicDirectory<{ listing_id: string }>('directory_public_active_verified').catch(() => []),
   ])
   updates = updateRows
-  sponsoredListingIds = new Set(activeSponsorRows.map((row) => row.listing_id).filter(Boolean))
+  sponsoredListingIds = new Set(publicSponsorshipBadgeMap(activeSponsorRows).keys())
   verifiedListingIds = new Set(activeVerifiedRows.map((row) => row.listing_id).filter(Boolean))
 } catch {
   unavailable = true

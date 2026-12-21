@@ -7,6 +7,14 @@ export type ManualSponsorshipSource = 'manual' | 'stripe' | 'review'
 
 export type FeaturedCardStatus = 'active' | 'scheduled' | 'expired' | 'ended'
 
+export const DEFAULT_MANUAL_BADGE_LABEL = 'Featured'
+export const DEFAULT_STRIPE_BADGE_LABEL = 'Sponsored'
+export const DEFAULT_REVIEW_BADGE_LABEL = 'Featured'
+export const BADGE_LABEL_PRESETS = ['Featured', 'Sponsored', 'Partner'] as const
+/** Soft UI limit for the custom label field (DB allows 32). */
+export const BADGE_LABEL_UI_MAX = 24
+export const BADGE_LABEL_DB_MAX = 32
+
 export type FeaturedCardRow = {
   id: string
   listing_id: string | null
@@ -19,6 +27,7 @@ export type FeaturedCardRow = {
   starts_at: string
   ends_at: string
   note: string
+  badge_label: string
   editable: boolean
 }
 
@@ -29,9 +38,15 @@ export type ManualSponsorshipRecord = {
   starts_at: string
   ends_at: string
   note?: string | null
+  badge_label?: string | null
   ended_at?: string | null
   created_at?: string
   updated_at?: string
+}
+
+export type PublicActiveSponsorship = {
+  listing_id: string
+  badge_label: string
 }
 
 export type FeaturedListingOption = {
@@ -60,6 +75,68 @@ export function defaultFeaturedEndsAt(now = new Date()): Date {
 
 export function defaultFeaturedEndsAtInputValue(now = new Date()): string {
   return defaultFeaturedEndsAt(now).toISOString().slice(0, 10)
+}
+
+export function normalizeBadgeLabel(
+  raw: string | null | undefined,
+  fallback = DEFAULT_MANUAL_BADGE_LABEL,
+): string {
+  const trimmed = String(raw ?? '').trim()
+  if (!trimmed) return fallback
+  return trimmed.slice(0, BADGE_LABEL_DB_MAX)
+}
+
+export function assertBadgeLabel(
+  raw: string | null | undefined,
+): { ok: true; value: string } | { ok: false; error: string } {
+  const value = String(raw ?? '').trim()
+  if (value.length < 1 || value.length > BADGE_LABEL_DB_MAX) {
+    return { ok: false, error: `Label must be 1–${BADGE_LABEL_DB_MAX} characters.` }
+  }
+  return { ok: true, value: value.slice(0, BADGE_LABEL_DB_MAX) }
+}
+
+export function resolvePublicBadgeLabel(
+  raw: string | null | undefined,
+  source: ManualSponsorshipSource = 'manual',
+): string {
+  const fallback =
+    source === 'stripe'
+      ? DEFAULT_STRIPE_BADGE_LABEL
+      : source === 'review'
+        ? DEFAULT_REVIEW_BADGE_LABEL
+        : DEFAULT_MANUAL_BADGE_LABEL
+  return normalizeBadgeLabel(raw, fallback)
+}
+
+/** End of current calendar month (UTC, last ms of that day). */
+export function endOfMonthUtc(now = new Date()): Date {
+  const year = now.getUTCFullYear()
+  const month = now.getUTCMonth()
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month, lastDay, 23, 59, 59, 999))
+}
+
+export function addDaysUtc(from: Date, days: number): Date {
+  const ms = from.getTime() + days * 24 * 60 * 60 * 1000
+  return new Date(ms)
+}
+
+export type DurationPreset = '30' | '90' | 'eom' | 'custom'
+
+export function endsAtForDurationPreset(
+  startsAt: Date,
+  preset: DurationPreset,
+  customEndsAt?: Date | null,
+): Date {
+  if (preset === '30') return addDaysUtc(startsAt, 30)
+  if (preset === '90') return addDaysUtc(startsAt, 90)
+  if (preset === 'eom') {
+    const eom = endOfMonthUtc(startsAt)
+    return eom.getTime() > startsAt.getTime() ? eom : endOfMonthUtc(addDaysUtc(startsAt, 32))
+  }
+  if (customEndsAt && !Number.isNaN(customEndsAt.getTime())) return customEndsAt
+  return defaultFeaturedEndsAt(startsAt)
 }
 
 export function featuredCardStatus(
@@ -195,6 +272,51 @@ export function isoToDateInput(value: string | null | undefined): string {
   return new Date(ms).toISOString().slice(0, 10)
 }
 
+/** Parse date or datetime-local admin form values into ISO start. */
+export function formValueToStartIso(raw: string): string {
+  const value = String(raw || '').trim()
+  if (!value) return ''
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dateInputToStartIso(value)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
+    const ms = Date.parse(value.length === 16 ? `${value}:00.000Z` : value.endsWith('Z') ? value : `${value}Z`)
+    if (Number.isNaN(ms)) return ''
+    return new Date(ms).toISOString()
+  }
+  const ms = Date.parse(value)
+  if (Number.isNaN(ms)) return ''
+  return new Date(ms).toISOString()
+}
+
+/** Parse date or datetime-local admin form values into ISO end. */
+export function formValueToEndIso(raw: string): string {
+  const value = String(raw || '').trim()
+  if (!value) return ''
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dateInputToEndIso(value)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
+    const ms = Date.parse(value.length === 16 ? `${value}:00.000Z` : value.endsWith('Z') ? value : `${value}Z`)
+    if (Number.isNaN(ms)) return ''
+    return new Date(ms).toISOString()
+  }
+  const ms = Date.parse(value)
+  if (Number.isNaN(ms)) return ''
+  return new Date(ms).toISOString()
+}
+
+export function isoToDatetimeLocalInput(value: string | null | undefined): string {
+  if (!value) return ''
+  const ms = Date.parse(value)
+  if (Number.isNaN(ms)) return ''
+  return new Date(ms).toISOString().slice(0, 16)
+}
+
+export function nowDatetimeLocalInput(now = new Date()): string {
+  return now.toISOString().slice(0, 16)
+}
+
+export function defaultFeaturedEndsAtDatetimeLocal(now = new Date()): string {
+  return defaultFeaturedEndsAt(now).toISOString().slice(0, 16)
+}
+
 export function compareFeaturedCards(a: FeaturedCardRow, b: FeaturedCardRow): number {
   const rank = (status: FeaturedCardStatus) => {
     if (status === 'active') return 0
@@ -226,6 +348,7 @@ export function buildManualFeaturedCard(options: {
     starts_at: options.row.starts_at,
     ends_at: options.row.ends_at,
     note: String(options.row.note || ''),
+    badge_label: resolvePublicBadgeLabel(options.row.badge_label, 'manual'),
     editable: isManualSponsorshipEditable('manual', status),
   }
 }
@@ -264,6 +387,7 @@ export function buildStripeFeaturedCard(options: {
     starts_at: start,
     ends_at: end,
     note: '',
+    badge_label: DEFAULT_STRIPE_BADGE_LABEL,
     editable: false,
   }
 }
@@ -294,8 +418,21 @@ export function buildReviewFeaturedCard(options: {
     starts_at: start,
     ends_at: end,
     note: '',
+    badge_label: DEFAULT_REVIEW_BADGE_LABEL,
     editable: false,
   }
+}
+
+export function publicSponsorshipBadgeMap(
+  rows: Array<{ listing_id?: string | null; badge_label?: string | null }>,
+): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const row of rows) {
+    const id = String(row.listing_id || '').trim()
+    if (!id) continue
+    map.set(id, resolvePublicBadgeLabel(row.badge_label, 'manual'))
+  }
+  return map
 }
 
 export function featuredOptionLabel(option: FeaturedListingOption): string {
