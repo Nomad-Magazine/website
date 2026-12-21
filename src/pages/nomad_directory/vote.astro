@@ -10,7 +10,6 @@ import { markDirectoryVoteVerified, needsDirectoryTurnstile } from '~/utils/dire
 import { requireWorkerSecret } from '~/utils/directory-vote-secrets'
 
 Astro.response.headers.set('Cache-Control', 'private, no-store')
-Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow')
 const id = Astro.url.searchParams.get('listing') || ''
 let returnTo = directoryReturnTo(Astro.url.searchParams.get('return_to'), '/nomad_directory/')
 if (new URL(returnTo, Astro.url).pathname === '/nomad_directory/vote/') returnTo = '/nomad_directory/'
