@@ -4,6 +4,7 @@ import type { DirectoryEntry } from '~/utils/directory'
 import DirectoryVote from './DirectoryVote.astro'
 import { directoryLogoBoxClass, directoryLogoImageClassFor, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 import { directoryOutboundRel } from '~/utils/directory-outbound-rel'
+import { DEFAULT_STRIPE_BADGE_LABEL } from '~/utils/directory-manual-sponsorship'
 import { VERIFIED_BADGE_LABEL } from '~/utils/directory-verified-offer'
 interface Props {
   entry: DirectoryEntry
@@ -14,6 +15,7 @@ interface Props {
   browseCard?: boolean
   openWebsiteOnCardClick?: boolean
   sponsoredListing?: boolean
+  sponsoredBadgeLabel?: string
   verifiedListing?: boolean
 }
 const {
@@ -25,12 +27,14 @@ const {
   browseCard = false,
   openWebsiteOnCardClick = false,
   sponsoredListing = false,
+  sponsoredBadgeLabel = DEFAULT_STRIPE_BADGE_LABEL,
   verifiedListing = false,
 } = Astro.props
 const description = entry.description?.trim() || (browseCard ? 'Description not available' : entry.description)
 const resolvedCountry = country || entry.country
 const searchBlob = `${entry.title} ${entry.description} ${entry.category} ${entry.offer} ${entry.location} ${resolvedCountry} ${locationLabel}`.toLowerCase()
 const visitRel = directoryOutboundRel(entry.website, { sponsoredListing, verifiedListing })
+const sponsorBadge = String(sponsoredBadgeLabel || DEFAULT_STRIPE_BADGE_LABEL).trim() || DEFAULT_STRIPE_BADGE_LABEL
 ---
 
 <article
@@ -69,6 +73,14 @@ const visitRel = directoryOutboundRel(entry.website, { sponsoredListing, verifie
       <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
         <h3 class="text-base leading-tight font-bold text-white transition-colors group-hover:text-yellow-400">{entry.title}</h3>
         <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+          {sponsoredListing && (
+            <span
+              class="rounded-full border border-orange-400/40 bg-orange-500/20 px-2.5 py-0.5 text-xs font-medium text-orange-300"
+              data-sponsored-badge
+            >
+              {sponsorBadge}
+            </span>
+          )}
           {verifiedListing && (
             <span
               class="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-0.5 text-xs font-medium text-emerald-300"

@@ -1,54 +1,550 @@
 ---
 import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
-import { workspaceError } from '~/utils/directory-workspace'
+import { workspaceError, type ListingPayload } from '~/utils/directory-workspace'
 import { isSponsorshipActive, type DirectorySponsorship } from '~/utils/directory-sponsorship'
+import {
+  assertBadgeLabel,
+  assertManualSponsorshipDates,
+  BADGE_LABEL_PRESETS,
+  BADGE_LABEL_UI_MAX,
+  buildManualFeaturedCard,
+  DEFAULT_MANUAL_BADGE_LABEL,
+  defaultFeaturedEndsAtDatetimeLocal,
+  featuredCardStatusLabel,
+  featuredOptionLabel,
+  featuredSourceLabel,
+  formValueToEndIso,
+  formValueToStartIso,
+  isoToDatetimeLocalInput,
+  nowDatetimeLocalInput,
+  parseFeaturedOptionKey,
+  shouldShowFeaturedCardInAdmin,
+  type FeaturedCardRow,
+  type FeaturedListingOption,
+  type ManualSponsorshipRecord,
+} from '~/utils/directory-manual-sponsorship'
 
-type Row = DirectorySponsorship & { listing_title: string }
+type StripeRow = DirectorySponsorship & { listing_title: string }
 
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 const { data: isAdmin } = await supabase.rpc('directory_is_admin')
 if (!isAdmin) return Astro.redirect('/console/', 303)
 
-let rows: Row[] = []
+let stripeRows: StripeRow[] = []
+let manualCards: FeaturedCardRow[] = []
+let featuredOptions: FeaturedListingOption[] = []
 let error = ''
+let notice = ''
+let loadError = ''
+
+const defaultStart = nowDatetimeLocalInput()
+const defaultEnd = defaultFeaturedEndsAtDatetimeLocal()
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData()
+  const kind = String(form.get('kind') || '')
+  try {
+    if (kind === 'featured_add') {
+      const option = parseFeaturedOptionKey(String(form.get('listing_option') || ''))
+      const startsRaw = String(form.get('starts_at') || '').trim() || defaultStart
+      const endsRaw = String(form.get('ends_at') || '').trim()
+      const note = String(form.get('note') || '').trim()
+      const labelRaw = String(form.get('badge_label') || '').trim() || DEFAULT_MANUAL_BADGE_LABEL
+      const startsAt = formValueToStartIso(startsRaw)
+      const endsAt = formValueToEndIso(endsRaw)
+      const dates = assertManualSponsorshipDates(startsAt, endsAt)
+      const label = assertBadgeLabel(labelRaw)
+      if (!dates.ok) {
+        error = dates.error
+      } else if (!label.ok) {
+        error = label.error
+      } else if (!option.listing_id && !option.legacy_id) {
+        error = 'Pick a published listing.'
+      } else {
+        const { error: addError } = await supabase.rpc('directory_admin_add_manual_sponsorship', {
+          p_listing_id: option.listing_id,
+          p_legacy_id: option.legacy_id,
+          p_starts_at: startsAt,
+          p_ends_at: endsAt,
+          p_note: note,
+          p_badge_label: label.value,
+        })
+        if (addError) throw addError
+        notice = 'Manual sponsorship saved.'
+      }
+    } else if (kind === 'featured_update') {
+      const id = String(form.get('id') || '').trim()
+      const endsRaw = String(form.get('ends_at') || '').trim()
+      const startsRaw = String(form.get('starts_at') || '').trim()
+      const note = String(form.get('note') || '').trim()
+      const labelRaw = String(form.get('badge_label') || '').trim() || DEFAULT_MANUAL_BADGE_LABEL
+      const endsAt = formValueToEndIso(endsRaw)
+      const startsAt = formValueToStartIso(startsRaw) || new Date(0).toISOString()
+      const dates = assertManualSponsorshipDates(startsAt, endsAt)
+      const label = assertBadgeLabel(labelRaw)
+      if (!id) {
+        error = 'Sponsorship not found.'
+      } else if (!dates.ok) {
+        error = dates.error
+      } else if (!label.ok) {
+        error = label.error
+      } else {
+        const { error: updateError } = await supabase.rpc('directory_admin_update_manual_sponsorship', {
+          p_id: id,
+          p_ends_at: endsAt,
+          p_note: note,
+          p_badge_label: label.value,
+        })
+        if (updateError) throw updateError
+        notice = 'Manual sponsorship updated.'
+      }
+    } else if (kind === 'featured_end') {
+      const id = String(form.get('id') || '').trim()
+      if (!id) {
+        error = 'Sponsorship not found.'
+      } else {
+        const { error: endError } = await supabase.rpc('directory_admin_end_manual_sponsorship', { p_id: id })
+        if (endError) throw endError
+        notice = 'Manual sponsorship ended.'
+      }
+    }
+  } catch (err) {
+    error = workspaceError(err)
+  }
+  if (!error && notice) {
+    const params = new URLSearchParams({ saved: '1', msg: notice })
+    return Astro.redirect(`/console/admin/sponsorships/?${params.toString()}#manual-sponsorships`, 303)
+  }
+}
 
 try {
-  const { data: sponsorships, error: sponsorshipError } = await supabase.from('directory_sponsorships').select('*').order('updated_at', { ascending: false })
+  const { data: sponsorships, error: sponsorshipError } = await supabase
+    .from('directory_sponsorships')
+    .select('*')
+    .order('updated_at', { ascending: false })
   if (sponsorshipError) throw sponsorshipError
-  const { data: listings, error: listingsError } = await supabase.from('directory_managed_listings').select('id,published,legacy_id')
+  const { data: listings, error: listingsError } = await supabase
+    .from('directory_managed_listings')
+    .select('id,published,legacy_id,draft')
   if (listingsError) throw listingsError
+
+  const metaByManaged = new Map<string, { title: string; category: string; legacy_id: string | null }>()
+  const metaByLegacy = new Map<string, { title: string; category: string; managed_id: string | null }>()
   const titles = new Map<string, string>()
   for (const listing of listings ?? []) {
-    const payload = listing.published as { title?: string } | null
-    titles.set(listing.id, payload?.title || listing.legacy_id || listing.id)
+    const payload = (listing.published || listing.draft || {}) as ListingPayload
+    const title = String(payload?.title || listing.legacy_id || listing.id)
+    const category = String(payload?.category || '')
+    const legacyId = listing.legacy_id ? String(listing.legacy_id) : null
+    titles.set(listing.id, title)
+    metaByManaged.set(listing.id, { title, category, legacy_id: legacyId })
+    if (legacyId) metaByLegacy.set(legacyId, { title, category, managed_id: listing.id })
   }
-  rows = (sponsorships ?? []).map((row: DirectorySponsorship) => ({
+  stripeRows = (sponsorships ?? []).map((row: DirectorySponsorship) => ({
     ...row,
     listing_title: titles.get(row.listing_id) || row.listing_id,
   }))
+
+  const { data: optionRows, error: optionError } = await supabase.rpc('directory_admin_featured_listing_options')
+  if (optionError) throw optionError
+  featuredOptions = (optionRows as FeaturedListingOption[] | null) ?? []
+  for (const option of featuredOptions) {
+    if (option.managed_id) {
+      metaByManaged.set(option.managed_id, {
+        title: option.title,
+        category: option.category,
+        legacy_id: option.legacy_id,
+      })
+    }
+    if (option.legacy_id) {
+      metaByLegacy.set(option.legacy_id, {
+        title: option.title,
+        category: option.category,
+        managed_id: option.managed_id,
+      })
+    }
+  }
+
+  const { data: manualRows, error: manualError } = await supabase
+    .from('directory_manual_sponsorships')
+    .select('id,listing_id,legacy_id,starts_at,ends_at,note,badge_label,ended_at,created_at,updated_at')
+    .order('updated_at', { ascending: false })
+  if (manualError) throw manualError
+
+  const missingManagedIds = new Set<string>()
+  for (const row of (manualRows ?? []) as ManualSponsorshipRecord[]) {
+    if (row.listing_id && !metaByManaged.has(row.listing_id)) missingManagedIds.add(row.listing_id)
+  }
+  if (missingManagedIds.size) {
+    const { data: extraListings } = await supabase
+      .from('directory_managed_listings')
+      .select('id,legacy_id,published,draft')
+      .in('id', [...missingManagedIds])
+    for (const listing of extraListings ?? []) {
+      const payload = (listing.published || listing.draft || {}) as ListingPayload
+      const title = String(payload.title || listing.legacy_id || listing.id)
+      const category = String(payload.category || '')
+      const legacyId = listing.legacy_id ? String(listing.legacy_id) : null
+      metaByManaged.set(String(listing.id), { title, category, legacy_id: legacyId })
+      if (legacyId) metaByLegacy.set(legacyId, { title, category, managed_id: String(listing.id) })
+    }
+  }
+
+  const nowMs = Date.now()
+  for (const row of (manualRows ?? []) as ManualSponsorshipRecord[]) {
+    if (!shouldShowFeaturedCardInAdmin(row, nowMs)) continue
+    const meta =
+      (row.listing_id && metaByManaged.get(row.listing_id)) ||
+      (row.legacy_id && metaByLegacy.get(row.legacy_id)) ||
+      null
+    manualCards.push(
+      buildManualFeaturedCard({
+        row,
+        title: meta?.title || row.legacy_id || row.listing_id || row.id,
+        category: meta?.category || '',
+        nowMs,
+      }),
+    )
+  }
 } catch (err) {
-  error = workspaceError(err)
+  loadError = workspaceError(err)
+  error = error || loadError
 }
 
 const formatDate = (value: string) =>
-  new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  new Date(value).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  })
+
+const featuredStatusClass = (status: FeaturedCardRow['status']) => {
+  if (status === 'active') return 'approved'
+  if (status === 'scheduled') return 'pending'
+  if (status === 'ended') return 'rejected'
+  return 'tag-draft'
+}
+
+const savedMsg = Astro.url.searchParams.get('msg') || ''
+const labelPresets = [...BADGE_LABEL_PRESETS]
 ---
 
 <ConsoleLayout title="Sponsorships" currentPage="sponsorships">
   <h2>Directory sponsorships</h2>
-  <p class="muted">Stripe-backed Spotlight placements. Active means status is active or trialing and the period end is still in the future.</p>
-  {error && <p role="alert" class="notice error">{error}</p>}
-  {!error && !rows.length && <section class="panel"><p class="muted">No sponsorships yet.</p></section>}
-  {rows.map((row) => (
-    <section class="panel">
+  <p class="muted">
+    Manual comps and Stripe-backed Spotlight placements. Manual cards expire automatically after their end date.
+  </p>
+  {(error || loadError) && <p role="alert" class="notice error">{error || loadError}</p>}
+  {(Astro.url.searchParams.has('saved') || savedMsg) && (
+    <p class="notice actions" role="status" data-manual-saved>
+      {savedMsg || 'Manual sponsorship saved.'}
+    </p>
+  )}
+
+  <section class="panel actions" id="manual-sponsorships" data-admin-manual-sponsorships>
+    <h3>Manual sponsorships</h3>
+    <p class="muted">
+      Choose a brand, set duration and a public badge label (Featured / Sponsored / Partner or custom). Stripe Boost
+      rows stay in the read-only section below.
+    </p>
+    <form
+      method="POST"
+      action="/console/admin/sponsorships/#manual-sponsorships"
+      aria-label="Add manual sponsorship"
+      class="actions"
+      data-manual-add-form
+    >
+      <input type="hidden" name="kind" value="featured_add" />
+      <div class="field">
+        <label for="manual-listing-option">Brand / listing</label>
+        <select
+          id="manual-listing-option"
+          name="listing_option"
+          required
+          aria-label="Select a published listing to sponsor"
+        >
+          <option value="">Select a listing…</option>
+          {featuredOptions.map((option) => (
+            <option value={option.option_key}>{featuredOptionLabel(option)}</option>
+          ))}
+        </select>
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="manual-starts-at">Start</label>
+        <input
+          id="manual-starts-at"
+          name="starts_at"
+          type="datetime-local"
+          value={defaultStart}
+          required
+          data-manual-starts
+        />
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="manual-duration-preset">Duration</label>
+        <select id="manual-duration-preset" aria-label="Quick duration preset" data-manual-duration-preset>
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+          <option value="eom">End of month</option>
+          <option value="custom" selected>Custom</option>
+        </select>
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="manual-ends-at">End</label>
+        <input
+          id="manual-ends-at"
+          name="ends_at"
+          type="datetime-local"
+          value={defaultEnd}
+          required
+          data-manual-ends
+        />
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="manual-badge-preset">Label</label>
+        <select id="manual-badge-preset" aria-label="Badge label preset" data-manual-badge-preset>
+          {labelPresets.map((preset) => (
+            <option value={preset} selected={preset === DEFAULT_MANUAL_BADGE_LABEL}>
+              {preset}
+            </option>
+          ))}
+          <option value="custom">Custom…</option>
+        </select>
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="manual-badge-label">Custom label</label>
+        <input
+          id="manual-badge-label"
+          name="badge_label"
+          type="text"
+          maxlength={BADGE_LABEL_UI_MAX}
+          value={DEFAULT_MANUAL_BADGE_LABEL}
+          required
+          data-manual-badge-label
+        />
+        <p class="muted" style="margin-top: 0.35rem;">Shown on the public Spotlight / sponsored card badge. Max {BADGE_LABEL_UI_MAX} characters.</p>
+      </div>
+      <div class="field" style="margin-top: 0.75rem;">
+        <label for="manual-note">Internal note (optional)</label>
+        <input id="manual-note" name="note" type="text" maxlength="500" placeholder="e.g. Comp for partner launch" />
+      </div>
+      <button type="submit" class="button" style="margin-top: 0.75rem;">Add manual sponsorship</button>
+    </form>
+    <p class="muted" style="margin-top: 1rem;" data-manual-count>
+      <strong>{manualCards.length}</strong> manual placement{manualCards.length === 1 ? '' : 's'} (active, scheduled, or recently closed).
+    </p>
+  </section>
+
+  {
+    !loadError && manualCards.length === 0 && (
+      <section class="panel" data-manual-empty>
+        <p class="muted">No manual sponsorships yet.</p>
+      </section>
+    )
+  }
+
+  {
+    manualCards.map((card) => (
+      <section
+        class="panel"
+        data-manual-card={card.id}
+        data-featured-source={card.source}
+        data-featured-status={card.status}
+      >
+        <div class="row">
+          <div>
+            <h3>{card.title}</h3>
+            <p class="muted" style="margin-top: 0.35rem;">
+              {card.category || 'Uncategorised'}
+              {' · '}
+              {featuredSourceLabel(card.source)}
+              {' · '}
+              Badge: <strong data-manual-badge>{card.badge_label}</strong>
+              {card.public_id && (
+                <>
+                  {' · '}
+                  Public id: <strong data-manual-public-id>{card.public_id}</strong>
+                </>
+              )}
+            </p>
+            <p class="muted" style="margin-top: 0.35rem;">
+              {formatDate(card.starts_at)} → {formatDate(card.ends_at)}
+              {card.note ? ` · ${card.note}` : ''}
+            </p>
+          </div>
+          <span class={`tag ${featuredStatusClass(card.status)}`}>{featuredCardStatusLabel(card.status)}</span>
+        </div>
+        {card.editable && (
+          <div class="actions" style="margin-top: 0.75rem;">
+            <form
+              method="POST"
+              action="/console/admin/sponsorships/#manual-sponsorships"
+              aria-label={`Edit manual sponsorship for ${card.title}`}
+            >
+              <input type="hidden" name="kind" value="featured_update" />
+              <input type="hidden" name="id" value={card.id} />
+              <input type="hidden" name="starts_at" value={isoToDatetimeLocalInput(card.starts_at)} />
+              <div class="field">
+                <label for={`manual-end-${card.id}`}>End</label>
+                <input
+                  id={`manual-end-${card.id}`}
+                  name="ends_at"
+                  type="datetime-local"
+                  value={isoToDatetimeLocalInput(card.ends_at)}
+                  required
+                />
+              </div>
+              <div class="field" style="margin-top: 0.5rem;">
+                <label for={`manual-label-${card.id}`}>Label</label>
+                <input
+                  id={`manual-label-${card.id}`}
+                  name="badge_label"
+                  type="text"
+                  maxlength={BADGE_LABEL_UI_MAX}
+                  value={card.badge_label}
+                  required
+                />
+              </div>
+              <div class="field" style="margin-top: 0.5rem;">
+                <label for={`manual-note-${card.id}`}>Note</label>
+                <input id={`manual-note-${card.id}`} name="note" type="text" maxlength="500" value={card.note} />
+              </div>
+              <div class="actions" style="margin-top: 0.5rem;">
+                <button type="submit" class="button secondary">Save changes</button>
+              </div>
+            </form>
+            <form
+              method="POST"
+              action="/console/admin/sponsorships/#manual-sponsorships"
+              aria-label={`End manual sponsorship for ${card.title}`}
+              style="margin-top: 0.5rem;"
+            >
+              <input type="hidden" name="kind" value="featured_end" />
+              <input type="hidden" name="id" value={card.id} />
+              <button type="submit" class="button secondary">End early</button>
+            </form>
+          </div>
+        )}
+        {card.public_id && (
+          <p class="muted" style="margin-top: 0.5rem;">
+            <a class="link" href={`/nomad_directory/#listing-${card.public_id}`}>
+              Public page
+            </a>
+          </p>
+        )}
+      </section>
+    ))
+  }
+
+  <section class="panel actions" data-admin-stripe-sponsorships style="margin-top: 1.5rem;">
+    <h3>Stripe-backed Spotlight placements</h3>
+    <p class="muted">
+      Read-only Stripe Boost rows. Active means status is active or trialing and the period end is still in the future.
+    </p>
+  </section>
+  {!error && !stripeRows.length && (
+    <section class="panel" data-stripe-empty>
+      <p class="muted">No sponsorships yet.</p>
+    </section>
+  )}
+  {stripeRows.map((row) => (
+    <section class="panel" data-stripe-card={row.listing_id}>
       <div class="row">
         <div>
           <h3>{row.listing_title}</h3>
-          <p class="muted">{row.plan === 'yearly' ? 'Yearly' : 'Monthly'} · period ends {formatDate(row.current_period_end)}</p>
+          <p class="muted">
+            {row.plan === 'yearly' ? 'Yearly' : 'Monthly'} · period ends{' '}
+            {new Date(row.current_period_end).toLocaleDateString('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              timeZone: 'UTC',
+            })}
+          </p>
         </div>
-        <span class={`tag ${isSponsorshipActive(row) ? 'approved' : 'pending'}`}>{isSponsorshipActive(row) ? 'Active' : row.status}</span>
+        <span class={`tag ${isSponsorshipActive(row) ? 'approved' : 'pending'}`}>
+          {isSponsorshipActive(row) ? 'Active' : row.status}
+        </span>
       </div>
     </section>
   ))}
 </ConsoleLayout>
+
+<script is:inline>
+  ;(function () {
+    function pad(n) {
+      return String(n).padStart(2, '0')
+    }
+
+    function toLocalInput(date) {
+      return (
+        date.getUTCFullYear() +
+        '-' +
+        pad(date.getUTCMonth() + 1) +
+        '-' +
+        pad(date.getUTCDate()) +
+        'T' +
+        pad(date.getUTCHours()) +
+        ':' +
+        pad(date.getUTCMinutes())
+      )
+    }
+
+    function parseLocalInput(value) {
+      var raw = String(value || '').trim()
+      if (!raw) return null
+      var ms = Date.parse(raw.length === 16 ? raw + ':00.000Z' : raw.endsWith('Z') ? raw : raw + 'Z')
+      if (Number.isNaN(ms)) return null
+      return new Date(ms)
+    }
+
+    function endOfMonth(from) {
+      var year = from.getUTCFullYear()
+      var month = from.getUTCMonth()
+      var lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+      return new Date(Date.UTC(year, month, lastDay, 23, 59, 59, 999))
+    }
+
+    function applyDurationPreset(starts, preset) {
+      if (preset === '30') return new Date(starts.getTime() + 30 * 24 * 60 * 60 * 1000)
+      if (preset === '90') return new Date(starts.getTime() + 90 * 24 * 60 * 60 * 1000)
+      if (preset === 'eom') {
+        var eom = endOfMonth(starts)
+        if (eom.getTime() > starts.getTime()) return eom
+        return endOfMonth(new Date(starts.getTime() + 32 * 24 * 60 * 60 * 1000))
+      }
+      return null
+    }
+
+    var starts = document.querySelector('[data-manual-starts]')
+    var ends = document.querySelector('[data-manual-ends]')
+    var duration = document.querySelector('[data-manual-duration-preset]')
+    var badgePreset = document.querySelector('[data-manual-badge-preset]')
+    var badgeLabel = document.querySelector('[data-manual-badge-label]')
+
+    function syncEndsFromPreset() {
+      if (!starts || !ends || !duration) return
+      var startDate = parseLocalInput(starts.value)
+      if (!startDate) return
+      var next = applyDurationPreset(startDate, duration.value)
+      if (next) ends.value = toLocalInput(next)
+    }
+
+    if (duration) duration.addEventListener('change', syncEndsFromPreset)
+    if (starts) {
+      starts.addEventListener('change', function () {
+        if (duration && duration.value !== 'custom') syncEndsFromPreset()
+      })
+    }
+    if (badgePreset && badgeLabel) {
+      badgePreset.addEventListener('change', function () {
+        if (badgePreset.value !== 'custom') badgeLabel.value = badgePreset.value
+      })
+    }
+  })()
+</script>

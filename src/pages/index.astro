@@ -5,6 +5,8 @@ import '~/styles/directory.css'
 import { fetchReportRecords } from '~/utils/smartsuite'
 import { getDirectoryEntriesFromRecords, getDirectoryCategories, directoryCategoryUrl, getPublishedDirectoryRecords } from '~/utils/directory'
 import { buildSpotlightListings } from '~/utils/directory-spotlight'
+import { publicSponsorshipBadgeMap, type PublicActiveSponsorship } from '~/utils/directory-manual-sponsorship'
+import { readPublicDirectory } from '~/utils/directory-public'
 import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import About from '~/components/About.astro'
 import Bridge from '~/components/Bridge.astro'
@@ -30,7 +32,10 @@ import SubstackFollow from '~/components/SubstackFollow.astro'
 
 // Fetch real nomad directory data
 // Owner-approved edits (Supabase) are merged over the SmartSuite cache; fall back to the cache alone if Supabase is unreachable.
-const managedRecords = await getPublishedDirectoryRecords().catch(() => null)
+const [managedRecords, activeSponsorRows] = await Promise.all([
+  getPublishedDirectoryRecords().catch(() => null),
+  readPublicDirectory<PublicActiveSponsorship>('directory_public_active_sponsorships').catch(() => []),
+])
 const records = managedRecords ?? (await fetchReportRecords('6857167d82358a0f5e038c3f')).records
 Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate')
 const directoryEntries = getDirectoryEntriesFromRecords(records)
@@ -40,7 +45,12 @@ const directoryRecordsForSpotlight = directoryEntries
 const recordsById = new Map(
   records.map((record: Record<string, unknown>) => [String(record.id), record]),
 )
-const spotlightListings = buildSpotlightListings(directoryRecordsForSpotlight, recordsById)
+const sponsoredBadgeById = publicSponsorshipBadgeMap(activeSponsorRows)
+const sponsoredListingIds = new Set(sponsoredBadgeById.keys())
+const spotlightListings = buildSpotlightListings(directoryRecordsForSpotlight, recordsById, {
+  sponsoredIds: sponsoredListingIds,
+  badgeLabels: sponsoredBadgeById,
+})
 const needs = [
   { name: 'Find your people', category: 'Community', detail: 'Communities & connections', icon: '◎' },
   { name: 'Find your next home', category: 'Coliving', detail: 'Coliving around the world', icon: '⌂' },
