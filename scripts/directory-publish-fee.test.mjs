@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
+  buildPublishFeeCheckoutSessionParams,
   DIRECTORY_PUBLISH_FEE_CONFIG,
   DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   DIRECTORY_PUBLISH_FEE_PRICE_ENV,
@@ -12,6 +13,7 @@ import {
   listingAwaitingPublishFeePayment,
   listingMayReachPendingWithoutPublishFee,
   listingPublishFeeTransitionOk,
+  PUBLISH_FEE_PRODUCT_TYPE,
   publishFeeAdminBadge,
   publishFeeAmountCents,
   publishFeeCheckoutLineItem,
@@ -397,5 +399,106 @@ describe('5 — never mark refunded without Stripe success', () => {
     expect(publishFeeRejectRefundPlan({ status: 'paid', payment_intent: 'pi_123' })).toBe('stripe_refund')
     expect(publishFeeRejectRefundPlan({ status: 'refunded', payment_intent: 'pi_123' })).toBe('skip')
     expect(publishFeeRejectRefundPlan(null)).toBe('skip')
+  })
+})
+
+describe('VAT-ready publish fee Checkout session params', () => {
+  const listingId = '11111111-2222-3333-4444-555555555555'
+  const category = 'Software'
+  const lineItems = [publishFeeCheckoutLineItem({ priceId: null })]
+  const metadata = {
+    product_type: PUBLISH_FEE_PRODUCT_TYPE,
+    listing_id: listingId,
+    category,
+  }
+  const baseInput = {
+    listingId,
+    category,
+    successUrl: 'https://example.com/ok/',
+    cancelUrl: 'https://example.com/cancel/',
+    lineItems,
+    metadata,
+  }
+
+  function assertVatInvoiceFlags(params) {
+    expect(params.mode).toBe('payment')
+    expect(params.adaptive_pricing).toEqual({ enabled: false })
+    expect(params.billing_address_collection).toBe('required')
+    expect(params.tax_id_collection).toEqual({ enabled: true })
+    expect(params.invoice_creation?.enabled).toBe(true)
+    expect(params.invoice_creation?.invoice_data?.description).toBe(
+      'Nomad Directory one-time permanent listing fee',
+    )
+    expect(params.invoice_creation?.invoice_data?.metadata).toEqual({
+      product_type: PUBLISH_FEE_PRODUCT_TYPE,
+      listing_id: listingId,
+      category,
+    })
+  }
+
+  function assertNoMutuallyExclusiveCustomerParams(params) {
+    const hasCustomer = Object.prototype.hasOwnProperty.call(params, 'customer')
+    const hasCustomerCreation = Object.prototype.hasOwnProperty.call(params, 'customer_creation')
+    const hasCustomerEmail = Object.prototype.hasOwnProperty.call(params, 'customer_email')
+    if (hasCustomer) {
+      expect(hasCustomerCreation).toBe(false)
+      expect(hasCustomerEmail).toBe(false)
+    }
+    if (hasCustomerCreation || hasCustomerEmail) {
+      expect(hasCustomer).toBe(false)
+      expect(Object.prototype.hasOwnProperty.call(params, 'customer_update')).toBe(false)
+    }
+  }
+
+  test('existing stripe_customer_id uses customer + customer_update only', () => {
+    const params = buildPublishFeeCheckoutSessionParams({
+      ...baseInput,
+      stripeCustomerId: 'cus_existing_123',
+      customerEmail: 'owner@example.com',
+    })
+    assertVatInvoiceFlags(params)
+    assertNoMutuallyExclusiveCustomerParams(params)
+    expect(params.customer).toBe('cus_existing_123')
+    expect(params.customer_update).toEqual({ name: 'auto', address: 'auto' })
+    expect(params).not.toHaveProperty('customer_creation')
+    expect(params).not.toHaveProperty('customer_email')
+  })
+
+  test('new customer with email uses customer_creation + customer_email', () => {
+    const params = buildPublishFeeCheckoutSessionParams({
+      ...baseInput,
+      stripeCustomerId: null,
+      customerEmail: 'owner@example.com',
+    })
+    assertVatInvoiceFlags(params)
+    assertNoMutuallyExclusiveCustomerParams(params)
+    expect(params.customer_creation).toBe('always')
+    expect(params.customer_email).toBe('owner@example.com')
+    expect(params).not.toHaveProperty('customer')
+    expect(params).not.toHaveProperty('customer_update')
+  })
+
+  test('new customer without email uses customer_creation only', () => {
+    const params = buildPublishFeeCheckoutSessionParams({
+      ...baseInput,
+      stripeCustomerId: '',
+      customerEmail: '',
+    })
+    assertVatInvoiceFlags(params)
+    assertNoMutuallyExclusiveCustomerParams(params)
+    expect(params.customer_creation).toBe('always')
+    expect(params).not.toHaveProperty('customer')
+    expect(params).not.toHaveProperty('customer_email')
+    expect(params).not.toHaveProperty('customer_update')
+  })
+
+  test('checkout API wires the VAT-ready helper', () => {
+    const source = readFileSync(
+      path.join(import.meta.dir, '../src/pages/api/directory-publish-fee-checkout.ts'),
+      'utf8',
+    )
+    expect(source).toContain('buildPublishFeeCheckoutSessionParams')
+    expect(source).toContain('stripeCustomerId: priorBilling?.stripe_customer_id')
+    expect(source).toContain('customerEmail: user.email')
   })
 })
