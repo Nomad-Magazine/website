@@ -145,6 +145,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         source: returnTo === 'add-listing' ? 'add_listing' : 'console',
         site_origin: site,
         gated: isPublishFeeGatedCategory(category, feeConfig) ? '1' : '0',
+        fee_scope: feeConfig.allCategories ? 'all_categories' : 'gated_categories',
       },
     }),
   )
