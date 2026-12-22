@@ -229,6 +229,13 @@ const linkButton =
             >
               <p class="font-semibold text-amber-950" data-publish-fee-notice-heading>{publishFeeCopy.noticeHeading}</p>
               <p class="mt-1" data-publish-fee-notice-body>{publishFeeCopy.noticeBody}</p>
+              <div class="mt-3 rounded-lg border border-amber-200/80 bg-white/60 px-3 py-2.5" data-publish-fee-why>
+                <p class="font-semibold text-amber-950" data-publish-fee-why-heading>{publishFeeCopy.whyFeeHeading}</p>
+                <ul class="mt-1.5 space-y-1.5 text-amber-950/90 list-disc pl-4">
+                  <li data-publish-fee-why-reason>{publishFeeCopy.whyFeeReason}</li>
+                  <li data-publish-fee-why-includes>{publishFeeCopy.whyFeeIncludes}</li>
+                </ul>
+              </div>
             </aside>
             <DirectoryBoostOffer
               includeFree={true}
@@ -291,6 +298,13 @@ const linkButton =
             >
               <p class="font-semibold text-amber-950" data-publish-fee-notice-heading>{publishFeeCopy.noticeHeading}</p>
               <p class="mt-1" data-publish-fee-notice-body>{publishFeeCopy.noticeShort} Confirm your email, then pay securely with Stripe before review. No guaranteed traffic, ranking, or indexing.</p>
+              <div class="mt-3 rounded-lg border border-amber-200/80 bg-white/60 px-3 py-2.5" data-publish-fee-why>
+                <p class="font-semibold text-amber-950" data-publish-fee-why-heading>{publishFeeCopy.whyFeeHeading}</p>
+                <ul class="mt-1.5 space-y-1.5 text-amber-950/90 list-disc pl-4">
+                  <li data-publish-fee-why-reason>{publishFeeCopy.whyFeeReason}</li>
+                  <li data-publish-fee-why-includes>{publishFeeCopy.whyFeeIncludes}</li>
+                </ul>
+              </div>
             </aside>
             <div>
               <h2 class="text-2xl font-bold text-gray-900">What's your contact email?</h2>
@@ -380,7 +394,7 @@ const linkButton =
           <p id="done-publish-fee-pending" class="hidden text-gray-700 text-sm">Your listing is saved. Pay the one-time €19 publish fee to send it for review — or finish payment later from My listings.</p>
           <p id="done-publish-fee-unconfirmed" class="hidden text-gray-700 text-sm">We could not confirm the €19 publish fee yet. Finish payment below, or try again from My listings — we only mark the listing submitted after payment is verified.</p>
           <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Featured payment was not completed — complete payment to reserve a Featured spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
-          <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review as a free listing.</p>
+          <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review without a Featured spot.</p>
           <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Featured spot opens.</p>
           <div id="done-boost-waitlist-offer" class="hidden space-y-2 rounded-xl border border-orange-200 bg-white/70 px-4 py-3 text-sm text-orange-950">
             <label class="flex items-start gap-2 cursor-pointer">
@@ -425,6 +439,7 @@ const linkButton =
 <script>
   import {
     ADD_LISTING_BOOST_PLANS,
+    ADD_LISTING_BOOST_SOLD_OUT_COPY,
     emptyAddListing,
     mergeAddListingDraft,
     normalizeEmailOtp,
@@ -709,6 +724,15 @@ const linkButton =
       noticeBodies[1].textContent =
         `${feeUiCopy.noticeShort} Confirm your email, then pay securely with Stripe before review. No guaranteed traffic, ranking, or indexing.`
     }
+    for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-why-heading]')) {
+      el.textContent = feeUiCopy.whyFeeHeading
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-why-reason]')) {
+      el.textContent = feeUiCopy.whyFeeReason
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-why-includes]')) {
+      el.textContent = feeUiCopy.whyFeeIncludes
+    }
     const cardHeading = byId('card-preview-heading')
     if (cardHeading) cardHeading.textContent = gated ? 'Your directory card preview' : 'Your free directory card'
     const freeLabel = form.querySelector<HTMLElement>('label[for="boost-free"] .font-semibold')
@@ -717,6 +741,10 @@ const linkButton =
     if (freeLabel) freeLabel.textContent = gated ? 'Standard listing' : ADD_LISTING_BOOST_PLANS.free.label
     if (freeBlurb) freeBlurb.textContent = gated ? 'One-time €19 publish fee · no Featured spot' : ADD_LISTING_BOOST_PLANS.free.blurb
     if (freePrice) freePrice.textContent = gated ? '€19' : ADD_LISTING_BOOST_PLANS.free.priceMain
+    const soldOutCopy = form.querySelector<HTMLElement>('[data-boost-sold-out-copy]')
+    if (soldOutCopy) {
+      soldOutCopy.textContent = gated ? feeUiCopy.soldOutSubmit : ADD_LISTING_BOOST_SOLD_OUT_COPY
+    }
     if (gated) trackDirectoryAddPublishFeeNotice(state.values.category)
   }
 
