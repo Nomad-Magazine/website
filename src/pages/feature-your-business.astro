@@ -9,7 +9,6 @@ import {
 } from '~/utils/directory-add-listing'
 import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
 import { featuredSpotsLeftLabel } from '~/utils/directory-boost-availability'
-
 const maxSpots = SPOTLIGHT_MAX_SPONSORED
 const defaultSubline = `Only ${maxSpots} Featured spots available. Starting at €19/month.`
 
@@ -121,6 +120,11 @@ const secondaryButton =
   } from '~/utils/directory-boost-availability'
   import { trackFeatureYourBusinessCta } from '~/utils/feature-your-business-analytics'
   import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
+  import { DIRECTORY_PUBLISH_FEE_CONFIG, publishFeeMarketingCopy } from '~/utils/directory-publish-fee'
+
+  const directoryFeeSoldOutCta = publishFeeMarketingCopy({
+    allCategories: DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
+  }).featureSoldOutCta
 
   let soldOut = false
 
@@ -136,8 +140,8 @@ const secondaryButton =
 
     if (soldOut) {
       primary.href = '/nomad-directory-add/'
-      primary.textContent = 'Add your business for free →'
-      primary.setAttribute('data-track-label', 'Add your business for free')
+      primary.textContent = directoryFeeSoldOutCta
+      primary.setAttribute('data-track-label', directoryFeeSoldOutCta.replace(/\s*→\s*$/, '').trim())
       secondary.textContent = 'Already listed? Join the waitlist →'
       secondary.setAttribute('data-track-label', 'Already listed? Join the waitlist')
     } else {

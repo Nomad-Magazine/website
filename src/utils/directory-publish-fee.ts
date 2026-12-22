@@ -69,14 +69,45 @@ export const PUBLISH_FEE_COPY = {
     'List your business in the Nomad Directory. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.',
   /** Conversion Test 4 — every new listing. */
   heroAll:
-    'List your business in the Nomad Directory. It takes about 3 minutes. Every new listing has a one-time €19 permanent publish fee. Every listing is reviewed before it goes live.',
+    'List your business in the Nomad Directory. It takes about 3 minutes. Every new listing has a one-time €19 permanent publish fee — editing an existing listing stays free. Every listing is reviewed before it goes live.',
   /** Rollback hero when only crowded categories pay. */
   heroGated:
-    'List your business in the Nomad Directory. It takes about 3 minutes. Publishing in some crowded categories is a one-time €19 fee; other categories stay free. Every listing is reviewed before it goes live.',
+    'List your business in the Nomad Directory. It takes about 3 minutes. Most categories are free; high-volume categories (eSIM, TravelTech, Software, App) have a one-time €19 publishing fee. Editing an existing listing stays free. Every listing is reviewed before it goes live.',
   singlePagePaidHint:
     'Confirm your email, then choose Featured options. Every new listing has a one-time €19 permanent publish fee.',
   singlePagePaidHintGated:
     'Confirm your email, then choose Featured options. Crowded categories need a one-time €19 publish fee.',
+  /** Friendly “Why €19?” rationale — shown on the paid step when a fee applies. */
+  whyFeeHeading: 'Why €19?',
+  whyFeeReason:
+    'We receive many new submissions that are hard to verify. The one-time fee helps filter for established projects and keeps the directory reliable for readers.',
+  whyFeeIncludes:
+    'One-time payment for a permanent listing — no subscription. Edits anytime stay free. UTM parameters on your URL are completely fine.',
+  /** Sold-out Featured banner when the €19 publish fee still applies. */
+  soldOutSubmitPaid: 'All 4 Featured spots are taken. You can still submit with the one-time €19 publish fee.',
+  soldOutSubmitPaidGated:
+    'All 4 Featured spots are taken. You can still submit — this category has a one-time €19 publish fee.',
+  /** Marketing CTAs pointing at /nomad-directory-add/ (keyed off allCategories). */
+  marketingTierSubtitleAll: '€19 one-time publish fee',
+  marketingTierSubtitleGated: 'Free for most categories',
+  marketingTierPriceAll: '€19 one-time',
+  marketingTierPriceGated: 'Mostly free',
+  marketingTierBlurbAll:
+    'Submit your project with a one-time €19 permanent publish fee. Editing an existing listing stays free.',
+  marketingTierBlurbGated:
+    'Most categories are free to list. High-volume categories (eSIM, TravelTech, Software, App) have a one-time €19 publishing fee.',
+  marketingCtaAll: 'Submit to Directory',
+  marketingCtaGated: 'Submit to Directory',
+  marketingCtaFree: 'Submit to Directory (Free)',
+  marketingIntroAll:
+    'Start with a Nomad Directory listing (€19 one-time publish fee; edits stay free), then choose your growth path: grow your digital presence or feature in our premium print magazine.',
+  marketingIntroGated:
+    'Start with a Nomad Directory listing — free for most categories, with a one-time €19 fee in high-volume ones — then choose your growth path: grow your digital presence or feature in our premium print magazine.',
+  marketingIntroFree:
+    'Start with our free directory listing, then choose your growth path: grow your digital presence or feature in our premium print magazine.',
+  featureSoldOutCtaAll: 'Add your business →',
+  featureSoldOutCtaGated: 'Add your business →',
+  featureSoldOutCtaFree: 'Add your business for free →',
   consolePayHeading: 'Pay the €19 publish fee to submit for review',
   consolePayButton: 'Pay €19 to submit',
   adminBadgePaid: 'Publish fee paid',
@@ -90,16 +121,28 @@ export const PUBLISH_FEE_COPY = {
     'Publish fee payment is still confirming. If you were charged, wait a moment and refresh — or pay again below if the listing still shows as awaiting payment.',
 } as const
 
-/** Hero / notice strings for the current fee scope (all categories vs crowded-only). */
-export function publishFeeUiCopy(
-  config: Pick<PublishFeeRuntimeConfig, 'allCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
-): {
+export type PublishFeeUiCopy = {
   hero: string
   noticeHeading: string
   noticeBody: string
   noticeShort: string
   singlePagePaidHint: string
-} {
+  whyFeeHeading: string
+  whyFeeReason: string
+  whyFeeIncludes: string
+  soldOutSubmit: string
+  marketingTierSubtitle: string
+  marketingTierPrice: string
+  marketingTierBlurb: string
+  marketingCta: string
+  marketingIntro: string
+  featureSoldOutCta: string
+}
+
+/** Hero / notice / Why €19 strings for the current fee scope (all categories vs crowded-only). */
+export function publishFeeUiCopy(
+  config: Pick<PublishFeeRuntimeConfig, 'allCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+): PublishFeeUiCopy {
   const all =
     typeof config.allCategories === 'boolean'
       ? config.allCategories
@@ -110,6 +153,65 @@ export function publishFeeUiCopy(
     noticeBody: all ? PUBLISH_FEE_COPY.noticeBody : PUBLISH_FEE_COPY.noticeBodyGated,
     noticeShort: all ? PUBLISH_FEE_COPY.noticeShort : PUBLISH_FEE_COPY.noticeShortGated,
     singlePagePaidHint: all ? PUBLISH_FEE_COPY.singlePagePaidHint : PUBLISH_FEE_COPY.singlePagePaidHintGated,
+    whyFeeHeading: PUBLISH_FEE_COPY.whyFeeHeading,
+    whyFeeReason: PUBLISH_FEE_COPY.whyFeeReason,
+    whyFeeIncludes: PUBLISH_FEE_COPY.whyFeeIncludes,
+    soldOutSubmit: all ? PUBLISH_FEE_COPY.soldOutSubmitPaid : PUBLISH_FEE_COPY.soldOutSubmitPaidGated,
+    marketingTierSubtitle: all
+      ? PUBLISH_FEE_COPY.marketingTierSubtitleAll
+      : PUBLISH_FEE_COPY.marketingTierSubtitleGated,
+    marketingTierPrice: all ? PUBLISH_FEE_COPY.marketingTierPriceAll : PUBLISH_FEE_COPY.marketingTierPriceGated,
+    marketingTierBlurb: all ? PUBLISH_FEE_COPY.marketingTierBlurbAll : PUBLISH_FEE_COPY.marketingTierBlurbGated,
+    marketingCta: all ? PUBLISH_FEE_COPY.marketingCtaAll : PUBLISH_FEE_COPY.marketingCtaGated,
+    marketingIntro: all ? PUBLISH_FEE_COPY.marketingIntroAll : PUBLISH_FEE_COPY.marketingIntroGated,
+    featureSoldOutCta: all ? PUBLISH_FEE_COPY.featureSoldOutCtaAll : PUBLISH_FEE_COPY.featureSoldOutCtaGated,
+  }
+}
+
+/**
+ * Marketing CTA copy for prerendered pages that link to /nomad-directory-add/.
+ * Uses `allCategories` when the fee test is the live product intent (Test 4).
+ * Pass `feeEnabled: false` to restore unqualified “free” CTAs when the fee is off.
+ */
+export function publishFeeMarketingCopy(
+  options: {
+    allCategories?: boolean
+    /** When false, restore free-listing marketing copy. Defaults to treating fee as on. */
+    feeEnabled?: boolean
+  } = {},
+): Pick<
+  PublishFeeUiCopy,
+  | 'marketingTierSubtitle'
+  | 'marketingTierPrice'
+  | 'marketingTierBlurb'
+  | 'marketingCta'
+  | 'marketingIntro'
+  | 'featureSoldOutCta'
+> {
+  const feeEnabled = options.feeEnabled !== false
+  if (!feeEnabled) {
+    return {
+      marketingTierSubtitle: 'Free Listing',
+      marketingTierPrice: 'Free',
+      marketingTierBlurb: 'Submit your project for free with or without exclusive offers',
+      marketingCta: PUBLISH_FEE_COPY.marketingCtaFree,
+      marketingIntro: PUBLISH_FEE_COPY.marketingIntroFree,
+      featureSoldOutCta: PUBLISH_FEE_COPY.featureSoldOutCtaFree,
+    }
+  }
+  const ui = publishFeeUiCopy({
+    allCategories:
+      typeof options.allCategories === 'boolean'
+        ? options.allCategories
+        : DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
+  })
+  return {
+    marketingTierSubtitle: ui.marketingTierSubtitle,
+    marketingTierPrice: ui.marketingTierPrice,
+    marketingTierBlurb: ui.marketingTierBlurb,
+    marketingCta: ui.marketingCta,
+    marketingIntro: ui.marketingIntro,
+    featureSoldOutCta: ui.featureSoldOutCta,
   }
 }
 
