@@ -1,5 +1,12 @@
 import type { ListingPayload } from './directory-workspace'
 
+/**
+ * Max trimmed characters for listing descriptions.
+ * Matches directory cards (line-clamp-2) and the location field’s 300-char cap —
+ * long enough for a short summary, short enough to stop essay pastes.
+ */
+export const DIRECTORY_LISTING_DESCRIPTION_MAX = 300
+
 /** Multi-step control (Variant A) for /nomad-directory-add/. Step id `boost` is internal; label is user-facing. */
 export const ADD_LISTING_STEPS = [
   { id: 'business', label: 'Business' },
@@ -190,8 +197,8 @@ export function validateAddListing(
     'description',
     !description
       ? 'Describe your business in a few sentences.'
-      : description.length > 4000
-        ? 'Keep the description under 4,000 characters.'
+      : description.length > DIRECTORY_LISTING_DESCRIPTION_MAX
+        ? `Keep the description under ${DIRECTORY_LISTING_DESCRIPTION_MAX} characters.`
         : false,
   )
   check('location', values.location.trim().length > 300 ? 'Keep the location under 300 characters.' : false)
