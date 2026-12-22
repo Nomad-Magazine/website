@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir, access, unlink, readdir } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import sharp from 'sharp'
 
@@ -184,6 +185,11 @@ async function fileExists(filePath) {
   }
 }
 
+/** Pinned shots with a file on disk are never refreshed, overwritten, or re-excluded. */
+export function shouldSkipPinnedCapture(entry, fileOnDisk) {
+  return Boolean(entry?.pinned === true && fileOnDisk)
+}
+
 async function readExistingBytes(dest) {
   try {
     return await readFile(dest)
@@ -193,6 +199,8 @@ async function readExistingBytes(dest) {
 }
 
 async function removeCapture(listingId, manifest) {
+  // Never delete or un-manifest a pinned shot (refresh/retry must not re-exclude it).
+  if (manifest[listingId]?.pinned === true) return
   const dest = path.join(OUT_DIR, `${listingId}.webp`)
   try {
     await unlink(dest)
@@ -470,13 +478,24 @@ async function captureOne(browser, listing, manifest, exclusions, refresh, exclu
   const relFile = `/images/directory-shots/${listing.id}.webp`
   const dest = path.join(OUT_DIR, `${listing.id}.webp`)
   const retryExcluded = process.argv.includes('--retry-excluded')
+  const existingEntry = manifest[listing.id]
+  const destExists = await fileExists(dest)
+
+  // Pinned + file on disk: skip even under --refresh / --retry-excluded.
+  if (shouldSkipPinnedCapture(existingEntry, destExists)) {
+    delete exclusions[listing.id]
+    if (existingEntry.file !== relFile) {
+      existingEntry.file = relFile
+    }
+    return { status: 'skipped-pinned' }
+  }
 
   if (exclusions[listing.id] && !retryExcluded) {
     await removeCapture(listing.id, manifest)
     return { status: 'skipped-excluded' }
   }
 
-  if (!refresh && (await fileExists(dest)) && manifest[listing.id]?.file === relFile) {
+  if (!refresh && destExists && existingEntry?.file === relFile) {
     return { status: 'skipped' }
   }
 
@@ -539,11 +558,13 @@ async function captureOne(browser, listing, manifest, exclusions, refresh, exclu
 
         await writeFile(dest, webp)
         delete exclusions[listing.id]
-        manifest[listing.id] = {
+        const nextEntry = {
           file: relFile,
           capturedAt: new Date().toISOString(),
           website: listing.website,
         }
+        if (manifest[listing.id]?.pinned === true) nextEntry.pinned = true
+        manifest[listing.id] = nextEntry
         return { status: 'ok' }
       })(),
       CAPTURE_HARD_TIMEOUT_MS + 2_000,
@@ -589,7 +610,7 @@ async function main() {
   const listings = await loadListings()
   const manifest = await loadManifest()
   const exclusions = await loadExclusions()
-  const stats = { ok: 0, failed: 0, skipped: 0, unchanged: 0, 'skipped-excluded': 0 }
+  const stats = { ok: 0, failed: 0, skipped: 0, unchanged: 0, 'skipped-excluded': 0, 'skipped-pinned': 0 }
   const excluded = {}
   const queue = [...listings]
 
@@ -608,6 +629,8 @@ async function main() {
     if (!file.endsWith('.webp')) continue
     const id = file.replace(/\.webp$/, '')
     if (!allowed.has(id)) {
+      // Never delete a pinned shot even if somehow missing from the in-memory manifest keys check.
+      if (manifest[id]?.pinned === true) continue
       await unlink(path.join(OUT_DIR, file)).catch(() => {})
     }
   }
@@ -616,14 +639,17 @@ async function main() {
   await writeFile(EXCLUSIONS_PATH, `${JSON.stringify(exclusions, null, 2)}\n`)
   const good = Object.keys(manifest).length
   console.log(
-    `Done: ${stats.ok || 0} saved, ${stats.unchanged || 0} unchanged, ${stats.failed || 0} failed, ${stats.skipped || 0} skipped, ${stats['skipped-excluded'] || 0} skipped-excluded, manifest ${good} good, exclusions ${Object.keys(exclusions).length}`,
+    `Done: ${stats.ok || 0} saved, ${stats.unchanged || 0} unchanged, ${stats.failed || 0} failed, ${stats.skipped || 0} skipped, ${stats['skipped-excluded'] || 0} skipped-excluded, ${stats['skipped-pinned'] || 0} skipped-pinned, manifest ${good} good, exclusions ${Object.keys(exclusions).length}`,
   )
   if (Object.keys(excluded).length) {
     console.log('Excluded by reason:', JSON.stringify(excluded, null, 2))
   }
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isDirectRun) {
+  main().catch((error) => {
+    console.error(error)
+    process.exit(1)
+  })
+}

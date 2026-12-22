@@ -1,7 +1,7 @@
 import type Stripe from 'stripe'
 
 /**
- * Test 1 — one-time publish fee for NEW listings in crowded categories.
+ * Test 1 / Conversion Test 4 — one-time €19 publish fee for NEW directory listings.
  *
  * Master switch defaults OFF so merging this PR does not start charging.
  * To turn on (together with SQL directory_publish_fee_test_enabled → true):
@@ -9,22 +9,39 @@ import type Stripe from 'stripe'
  *   2. Set `enabled: true` below.
  * First SQL enable stamps launch_at and grandfathers existing rows (ensure_launch_at).
  * Optional: DIRECTORY_PUBLISH_FEE_PRICE_ID for a Stripe Price; unset → inline €19 price_data.
+ *
+ * Conversion Test 4 (~7-day): set `allCategories: true` (alias PUBLISH_FEE_ALL_CATEGORIES)
+ * so every new listing pays. Roll back with a one-line flip to `allCategories: false`
+ * (plus SQL directory_publish_fee_all_categories() → false) to restore the original
+ * 4-category crowded list: eSim, TravelTech, Software, App.
  */
 export const DIRECTORY_PUBLISH_FEE_CONFIG = {
   /** Master switch — OFF until intentionally enabled. */
   enabled: false,
+  /**
+   * Conversion Test 4 — charge ALL categories for new submissions.
+   * Set to `false` to roll back to `gatedCategories` only (one-line revert).
+   */
+  allCategories: true,
   /** EUR cents (19.00 EUR). */
   amountCents: 1900,
   currency: 'eur' as const,
-  /** Exact category labels from DIRECTORY_CATEGORIES / the add-listing select. */
+  /**
+   * Original Test 1 crowded set — used when `allCategories` is false.
+   * Keep this list intact for easy rollback after the ~7-day test.
+   */
   gatedCategories: ['eSim', 'TravelTech', 'Software', 'App'] as const,
 } as const
+
+/** One-line alias for Conversion Test 4 — mirrors `DIRECTORY_PUBLISH_FEE_CONFIG.allCategories`. */
+export const PUBLISH_FEE_ALL_CATEGORIES = DIRECTORY_PUBLISH_FEE_CONFIG.allCategories
 
 export type PublishFeeGatedCategory = (typeof DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories)[number]
 
 /** Runtime config override (enabled may flip via env without changing the const literal type). */
 export type PublishFeeRuntimeConfig = {
   enabled: boolean
+  allCategories?: boolean
   gatedCategories: readonly string[]
   amountCents?: number
   currency?: string
@@ -39,13 +56,58 @@ export const DIRECTORY_PUBLISH_FEE_ENABLED_ENV = 'DIRECTORY_PUBLISH_FEE_ENABLED'
 export const DIRECTORY_PUBLISH_FEE_PRICE_ENV = 'DIRECTORY_PUBLISH_FEE_PRICE_ID'
 
 export const PUBLISH_FEE_COPY = {
-  noticeHeading: 'Publishing fee for this category',
+  noticeHeading: 'One-time €19 publish fee',
+  /** Conversion Test 4 — every new listing. */
   noticeBody:
+    'Every new Nomad Directory listing has a one-time €19 permanent publish fee. You pay securely with Stripe after confirming your email. We review every listing before it goes live — no guaranteed traffic, ranking, or indexing.',
+  /** Rollback copy when only crowded categories pay. */
+  noticeBodyGated:
     'This category is crowded. Publishing a new listing here is a one-time €19 fee. You pay securely with Stripe after confirming your email. We review every listing before it goes live — no guaranteed traffic, ranking, or indexing.',
-  noticeShort: 'One-time €19 to publish in this category. Reviewed before it goes live.',
-  heroFree: 'List your business in the Nomad Directory. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.',
+  noticeShort: 'One-time €19 permanent publish fee. Reviewed before it goes live.',
+  noticeShortGated: 'One-time €19 to publish in this category. Reviewed before it goes live.',
+  heroFree:
+    'List your business in the Nomad Directory. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.',
+  /** Conversion Test 4 — every new listing. */
+  heroAll:
+    'List your business in the Nomad Directory. It takes about 3 minutes. Every new listing has a one-time €19 permanent publish fee — editing an existing listing stays free. Every listing is reviewed before it goes live.',
+  /** Rollback hero when only crowded categories pay. */
   heroGated:
-    'List your business in the Nomad Directory. It takes about 3 minutes. Publishing in some crowded categories is a one-time €19 fee; other categories stay free. Every listing is reviewed before it goes live.',
+    'List your business in the Nomad Directory. It takes about 3 minutes. Most categories are free; high-volume categories (eSIM, TravelTech, Software, App) have a one-time €19 publishing fee. Editing an existing listing stays free. Every listing is reviewed before it goes live.',
+  singlePagePaidHint:
+    'Confirm your email, then choose Featured options. Every new listing has a one-time €19 permanent publish fee.',
+  singlePagePaidHintGated:
+    'Confirm your email, then choose Featured options. Crowded categories need a one-time €19 publish fee.',
+  /** Friendly “Why €19?” rationale — shown on the paid step when a fee applies. */
+  whyFeeHeading: 'Why €19?',
+  whyFeeReason:
+    'We receive many new submissions that are hard to verify. The one-time fee helps filter for established projects and keeps the directory reliable for readers.',
+  whyFeeIncludes:
+    'One-time payment for a permanent listing — no subscription. Edits anytime stay free. UTM parameters on your URL are completely fine.',
+  /** Sold-out Featured banner when the €19 publish fee still applies. */
+  soldOutSubmitPaid: 'All 4 Featured spots are taken. You can still submit with the one-time €19 publish fee.',
+  soldOutSubmitPaidGated:
+    'All 4 Featured spots are taken. You can still submit — this category has a one-time €19 publish fee.',
+  /** Marketing CTAs pointing at /nomad-directory-add/ (keyed off allCategories). */
+  marketingTierSubtitleAll: '€19 one-time publish fee',
+  marketingTierSubtitleGated: 'Free for most categories',
+  marketingTierPriceAll: '€19 one-time',
+  marketingTierPriceGated: 'Mostly free',
+  marketingTierBlurbAll:
+    'Submit your project with a one-time €19 permanent publish fee. Editing an existing listing stays free.',
+  marketingTierBlurbGated:
+    'Most categories are free to list. High-volume categories (eSIM, TravelTech, Software, App) have a one-time €19 publishing fee.',
+  marketingCtaAll: 'Submit to Directory',
+  marketingCtaGated: 'Submit to Directory',
+  marketingCtaFree: 'Submit to Directory (Free)',
+  marketingIntroAll:
+    'Start with a Nomad Directory listing (€19 one-time publish fee; edits stay free), then choose your growth path: grow your digital presence or feature in our premium print magazine.',
+  marketingIntroGated:
+    'Start with a Nomad Directory listing — free for most categories, with a one-time €19 fee in high-volume ones — then choose your growth path: grow your digital presence or feature in our premium print magazine.',
+  marketingIntroFree:
+    'Start with our free directory listing, then choose your growth path: grow your digital presence or feature in our premium print magazine.',
+  featureSoldOutCtaAll: 'Add your business →',
+  featureSoldOutCtaGated: 'Add your business →',
+  featureSoldOutCtaFree: 'Add your business for free →',
   consolePayHeading: 'Pay the €19 publish fee to submit for review',
   consolePayButton: 'Pay €19 to submit',
   adminBadgePaid: 'Publish fee paid',
@@ -58,6 +120,100 @@ export const PUBLISH_FEE_COPY = {
   consolePendingFlash:
     'Publish fee payment is still confirming. If you were charged, wait a moment and refresh — or pay again below if the listing still shows as awaiting payment.',
 } as const
+
+export type PublishFeeUiCopy = {
+  hero: string
+  noticeHeading: string
+  noticeBody: string
+  noticeShort: string
+  singlePagePaidHint: string
+  whyFeeHeading: string
+  whyFeeReason: string
+  whyFeeIncludes: string
+  soldOutSubmit: string
+  marketingTierSubtitle: string
+  marketingTierPrice: string
+  marketingTierBlurb: string
+  marketingCta: string
+  marketingIntro: string
+  featureSoldOutCta: string
+}
+
+/** Hero / notice / Why €19 strings for the current fee scope (all categories vs crowded-only). */
+export function publishFeeUiCopy(
+  config: Pick<PublishFeeRuntimeConfig, 'allCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+): PublishFeeUiCopy {
+  const all =
+    typeof config.allCategories === 'boolean'
+      ? config.allCategories
+      : DIRECTORY_PUBLISH_FEE_CONFIG.allCategories
+  return {
+    hero: all ? PUBLISH_FEE_COPY.heroAll : PUBLISH_FEE_COPY.heroGated,
+    noticeHeading: PUBLISH_FEE_COPY.noticeHeading,
+    noticeBody: all ? PUBLISH_FEE_COPY.noticeBody : PUBLISH_FEE_COPY.noticeBodyGated,
+    noticeShort: all ? PUBLISH_FEE_COPY.noticeShort : PUBLISH_FEE_COPY.noticeShortGated,
+    singlePagePaidHint: all ? PUBLISH_FEE_COPY.singlePagePaidHint : PUBLISH_FEE_COPY.singlePagePaidHintGated,
+    whyFeeHeading: PUBLISH_FEE_COPY.whyFeeHeading,
+    whyFeeReason: PUBLISH_FEE_COPY.whyFeeReason,
+    whyFeeIncludes: PUBLISH_FEE_COPY.whyFeeIncludes,
+    soldOutSubmit: all ? PUBLISH_FEE_COPY.soldOutSubmitPaid : PUBLISH_FEE_COPY.soldOutSubmitPaidGated,
+    marketingTierSubtitle: all
+      ? PUBLISH_FEE_COPY.marketingTierSubtitleAll
+      : PUBLISH_FEE_COPY.marketingTierSubtitleGated,
+    marketingTierPrice: all ? PUBLISH_FEE_COPY.marketingTierPriceAll : PUBLISH_FEE_COPY.marketingTierPriceGated,
+    marketingTierBlurb: all ? PUBLISH_FEE_COPY.marketingTierBlurbAll : PUBLISH_FEE_COPY.marketingTierBlurbGated,
+    marketingCta: all ? PUBLISH_FEE_COPY.marketingCtaAll : PUBLISH_FEE_COPY.marketingCtaGated,
+    marketingIntro: all ? PUBLISH_FEE_COPY.marketingIntroAll : PUBLISH_FEE_COPY.marketingIntroGated,
+    featureSoldOutCta: all ? PUBLISH_FEE_COPY.featureSoldOutCtaAll : PUBLISH_FEE_COPY.featureSoldOutCtaGated,
+  }
+}
+
+/**
+ * Marketing CTA copy for prerendered pages that link to /nomad-directory-add/.
+ * Uses `allCategories` when the fee test is the live product intent (Test 4).
+ * Pass `feeEnabled: false` to restore unqualified “free” CTAs when the fee is off.
+ */
+export function publishFeeMarketingCopy(
+  options: {
+    allCategories?: boolean
+    /** When false, restore free-listing marketing copy. Defaults to treating fee as on. */
+    feeEnabled?: boolean
+  } = {},
+): Pick<
+  PublishFeeUiCopy,
+  | 'marketingTierSubtitle'
+  | 'marketingTierPrice'
+  | 'marketingTierBlurb'
+  | 'marketingCta'
+  | 'marketingIntro'
+  | 'featureSoldOutCta'
+> {
+  const feeEnabled = options.feeEnabled !== false
+  if (!feeEnabled) {
+    return {
+      marketingTierSubtitle: 'Free Listing',
+      marketingTierPrice: 'Free',
+      marketingTierBlurb: 'Submit your project for free with or without exclusive offers',
+      marketingCta: PUBLISH_FEE_COPY.marketingCtaFree,
+      marketingIntro: PUBLISH_FEE_COPY.marketingIntroFree,
+      featureSoldOutCta: PUBLISH_FEE_COPY.featureSoldOutCtaFree,
+    }
+  }
+  const ui = publishFeeUiCopy({
+    allCategories:
+      typeof options.allCategories === 'boolean'
+        ? options.allCategories
+        : DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
+  })
+  return {
+    marketingTierSubtitle: ui.marketingTierSubtitle,
+    marketingTierPrice: ui.marketingTierPrice,
+    marketingTierBlurb: ui.marketingTierBlurb,
+    marketingCta: ui.marketingCta,
+    marketingIntro: ui.marketingIntro,
+    featureSoldOutCta: ui.featureSoldOutCta,
+  }
+}
 
 export type DirectoryPublishFeeOrder = {
   id: string
@@ -107,7 +263,7 @@ export function listingMayReachPendingWithoutPublishFee(options: {
   publishFeeSubject: boolean
   category: string | null | undefined
   hasSatisfiedPublishFee: boolean
-  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
+  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories' | 'allCategories'>
 }): boolean {
   if (!options.publishFeeSubject) return true
   if (options.hasSatisfiedPublishFee) return true
@@ -115,14 +271,18 @@ export function listingMayReachPendingWithoutPublishFee(options: {
 }
 
 /**
- * Category label membership for the crowded set (ignores on/off switch).
+ * Category label membership for the fee set (ignores on/off switch).
  * Mirrors SQL directory_category_is_publish_fee_gated_label.
+ * When allCategories is true, any non-empty category label is gated.
  */
 export function isPublishFeeGatedCategoryLabel(
   category: string | null | undefined,
-  config: Pick<PublishFeeRuntimeConfig, 'gatedCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+  config: Pick<PublishFeeRuntimeConfig, 'gatedCategories' | 'allCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
 ): boolean {
   const label = String(category || '').trim()
+  if (!label) return false
+  const allCategories = config.allCategories ?? DIRECTORY_PUBLISH_FEE_CONFIG.allCategories
+  if (allCategories) return true
   return (config.gatedCategories as readonly string[]).includes(label)
 }
 
@@ -143,7 +303,7 @@ export function shouldBecomePublishFeeSubjectOnUpdate(options: {
   createdAt: string | Date | null | undefined
   /** Null until the fee is first enabled. */
   launchAt: string | Date | null | undefined
-  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
+  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories' | 'allCategories'>
 }): boolean {
   if (options.alreadySubject) return false
   if (options.grandfathered) return false
@@ -169,7 +329,7 @@ export function publishFeeSubjectAfterUpdate(
 /** True when the test is on and this category label is gated. */
 export function isPublishFeeGatedCategory(
   category: string | null | undefined,
-  config: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
+  config: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories' | 'allCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
 ): boolean {
   if (!config.enabled) return false
   return isPublishFeeGatedCategoryLabel(category, config)
@@ -189,7 +349,7 @@ export function requiresPublishFee(options: {
   /** When false, never charge (edit path without a subject flag). */
   isNewListing?: boolean
   hadPublished?: boolean
-  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories'>
+  config?: Pick<PublishFeeRuntimeConfig, 'enabled' | 'gatedCategories' | 'allCategories'>
 }): boolean {
   if (options.hadPublished) return false
   if (options.hasSatisfiedPublishFee) return false
@@ -354,8 +514,75 @@ export function publishFeeCheckoutLineItem(options: {
       unit_amount: amount,
       product_data: {
         name: 'Nomad Directory publish fee',
-        description: 'One-time fee to submit a new listing in a crowded category for review',
+        description: 'One-time permanent fee to submit a new Nomad Directory listing for review',
       },
     },
+  }
+}
+
+const PUBLISH_FEE_INVOICE_DESCRIPTION = 'Nomad Directory one-time permanent listing fee'
+
+export type BuildPublishFeeCheckoutSessionParamsInput = {
+  listingId: string
+  category: string
+  successUrl: string
+  cancelUrl: string
+  lineItems: Stripe.Checkout.SessionCreateParams.LineItem[]
+  metadata: Stripe.MetadataParam
+  /** Existing Stripe Customer from a prior sponsorship, when available. */
+  stripeCustomerId?: string | null
+  /** Auth user email — used only when creating a new Checkout customer. */
+  customerEmail?: string | null
+}
+
+/**
+ * VAT-ready Checkout session params for the one-time €19 publish fee.
+ * Handles Stripe's `mode: payment` + `tax_id_collection` + `invoice_creation`
+ * customer rules so mutually exclusive fields are never set together.
+ */
+export function buildPublishFeeCheckoutSessionParams(
+  input: BuildPublishFeeCheckoutSessionParamsInput,
+): Stripe.Checkout.SessionCreateParams {
+  const listingId = input.listingId
+  const category = input.category
+  const stripeCustomerId = String(input.stripeCustomerId || '').trim()
+  const customerEmail = String(input.customerEmail || '').trim()
+
+  const base: Stripe.Checkout.SessionCreateParams = {
+    mode: 'payment',
+    // Keep Checkout in EUR — matches Spotlight/Review (apiVersion 2026-02-25.clover).
+    adaptive_pricing: { enabled: false },
+    line_items: input.lineItems,
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    client_reference_id: listingId,
+    billing_address_collection: 'required',
+    tax_id_collection: { enabled: true },
+    invoice_creation: {
+      enabled: true,
+      invoice_data: {
+        description: PUBLISH_FEE_INVOICE_DESCRIPTION,
+        metadata: {
+          product_type: PUBLISH_FEE_PRODUCT_TYPE,
+          listing_id: listingId,
+          category,
+        },
+      },
+    },
+    metadata: input.metadata,
+  }
+
+  if (stripeCustomerId) {
+    return {
+      ...base,
+      customer: stripeCustomerId,
+      customer_update: { name: 'auto', address: 'auto' },
+    }
+  }
+
+  return {
+    ...base,
+    customer_creation: 'always',
+    ...(customerEmail ? { customer_email: customerEmail } : {}),
   }
 }

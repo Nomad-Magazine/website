@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
+  buildPublishFeeCheckoutSessionParams,
   DIRECTORY_PUBLISH_FEE_CONFIG,
   DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   DIRECTORY_PUBLISH_FEE_PRICE_ENV,
@@ -9,9 +10,13 @@ import {
   isActivePublishFeeUniqueViolation,
   isDirectoryPublishFeeEnabled,
   isPublishFeeGatedCategory,
+  isPublishFeeGatedCategoryLabel,
   listingAwaitingPublishFeePayment,
   listingMayReachPendingWithoutPublishFee,
   listingPublishFeeTransitionOk,
+  PUBLISH_FEE_ALL_CATEGORIES,
+  PUBLISH_FEE_COPY,
+  PUBLISH_FEE_PRODUCT_TYPE,
   publishFeeAdminBadge,
   publishFeeAmountCents,
   publishFeeCheckoutLineItem,
@@ -19,6 +24,8 @@ import {
   publishFeeRefundIdempotencyKey,
   publishFeeRejectRefundPlan,
   publishFeeSubjectAfterUpdate,
+  publishFeeMarketingCopy,
+  publishFeeUiCopy,
   requiresPublishFee,
   resolvePublishFeePriceId,
   shouldBecomePublishFeeSubjectOnUpdate,
@@ -27,7 +34,19 @@ import {
   shouldRefundPublishFeeOnReject,
 } from '../src/utils/directory-publish-fee.ts'
 
-const on = { enabled: true, gatedCategories: DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories }
+/** Crowded-only mode (Test 1 / rollback) — allCategories explicitly false. */
+const on = {
+  enabled: true,
+  allCategories: false,
+  gatedCategories: DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories,
+}
+
+/** Conversion Test 4 — every category pays. */
+const onAll = {
+  enabled: true,
+  allCategories: true,
+  gatedCategories: DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories,
+}
 
 describe('directory publish fee gating', () => {
   test('master switch defaults OFF so merge alone does not charge', () => {
@@ -37,6 +56,12 @@ describe('directory publish fee gating', () => {
     expect(DIRECTORY_PUBLISH_FEE_ENABLED_ENV).toBe('DIRECTORY_PUBLISH_FEE_ENABLED')
   })
 
+  test('Conversion Test 4 allCategories flag defaults ON with one-line rollback alias', () => {
+    expect(DIRECTORY_PUBLISH_FEE_CONFIG.allCategories).toBe(true)
+    expect(PUBLISH_FEE_ALL_CATEGORIES).toBe(true)
+    expect(DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories).toEqual(['eSim', 'TravelTech', 'Software', 'App'])
+  })
+
   test('DIRECTORY_PUBLISH_FEE_ENABLED env overrides config', () => {
     expect(isDirectoryPublishFeeEnabled('true')).toBe(true)
     expect(isDirectoryPublishFeeEnabled('1')).toBe(true)
@@ -44,29 +69,134 @@ describe('directory publish fee gating', () => {
     expect(isDirectoryPublishFeeEnabled('', { enabled: true })).toBe(true)
   })
 
-  test('gates exact crowded category labels when enabled', () => {
+  test('gates exact crowded category labels when enabled (rollback mode)', () => {
     for (const category of ['eSim', 'TravelTech', 'Software', 'App']) {
       expect(isPublishFeeGatedCategory(category, on)).toBe(true)
       expect(requiresPublishFee({ category, isNewListing: true, config: on })).toBe(true)
     }
   })
 
-  test('leaves other categories free', () => {
-    for (const category of ['Coworking', 'Coliving', 'Cafe', 'Insurance', 'Other', 'Accommodation App']) {
+  test('leaves other categories free in rollback (allCategories false)', () => {
+    for (const category of ['Coworking', 'Coliving', 'Cafe', 'Insurance', 'Other', 'Accommodation App', 'Events']) {
       expect(isPublishFeeGatedCategory(category, on)).toBe(false)
       expect(requiresPublishFee({ category, isNewListing: true, config: on })).toBe(false)
     }
   })
 
+  test('allCategories mode charges every non-empty category including formerly free ones', () => {
+    for (const category of ['Coworking', 'Events', 'Coliving', 'Cafe', 'Insurance', 'Other', 'eSim', 'App']) {
+      expect(isPublishFeeGatedCategoryLabel(category, onAll)).toBe(true)
+      expect(isPublishFeeGatedCategory(category, onAll)).toBe(true)
+      expect(requiresPublishFee({ category, isNewListing: true, config: onAll })).toBe(true)
+    }
+    expect(isPublishFeeGatedCategoryLabel('', onAll)).toBe(false)
+    expect(isPublishFeeGatedCategoryLabel(null, onAll)).toBe(false)
+  })
+
+  test('flipping allCategories false restores crowded-only gate (one-line rollback)', () => {
+    const rolledBack = { ...onAll, allCategories: false }
+    expect(requiresPublishFee({ category: 'Coworking', isNewListing: true, config: rolledBack })).toBe(false)
+    expect(requiresPublishFee({ category: 'Software', isNewListing: true, config: rolledBack })).toBe(true)
+  })
+
   test('never charges when master switch is off', () => {
+    expect(isPublishFeeGatedCategory('eSim', { ...onAll, enabled: false })).toBe(false)
+    expect(requiresPublishFee({ category: 'Coworking', isNewListing: true, config: { ...onAll, enabled: false } })).toBe(
+      false,
+    )
     expect(isPublishFeeGatedCategory('eSim')).toBe(false)
     expect(requiresPublishFee({ category: 'eSim', isNewListing: true })).toBe(false)
   })
 
-  test('never charges edits or previously published listings', () => {
+  test('never charges edits or previously published listings (all-categories mode)', () => {
+    expect(requiresPublishFee({ category: 'Coworking', isNewListing: false, config: onAll })).toBe(false)
+    expect(
+      requiresPublishFee({ category: 'Events', isNewListing: true, hadPublished: true, config: onAll }),
+    ).toBe(false)
+    expect(requiresPublishFee({ category: 'App', publishFeeSubject: false, config: onAll })).toBe(false)
     expect(requiresPublishFee({ category: 'eSim', isNewListing: false, config: on })).toBe(false)
     expect(requiresPublishFee({ category: 'Software', isNewListing: true, hadPublished: true, config: on })).toBe(false)
     expect(requiresPublishFee({ category: 'App', publishFeeSubject: false, config: on })).toBe(false)
+  })
+
+  test('UI copy reflects all-categories vs crowded-only', () => {
+    const allCopy = publishFeeUiCopy(onAll)
+    expect(allCopy.hero).toBe(PUBLISH_FEE_COPY.heroAll)
+    expect(allCopy.noticeBody).toContain('Every new Nomad Directory listing')
+    expect(allCopy.noticeBody).not.toMatch(/crowded/i)
+    expect(allCopy.hero).not.toMatch(/\bboost\b/i)
+    expect(allCopy.hero).toMatch(/editing an existing listing stays free/i)
+    expect(allCopy.hero).not.toMatch(/listing is free/i)
+    const gatedCopy = publishFeeUiCopy(on)
+    expect(gatedCopy.hero).toBe(PUBLISH_FEE_COPY.heroGated)
+    expect(gatedCopy.noticeBody).toMatch(/crowded/i)
+    expect(gatedCopy.hero).toMatch(/Most categories are free/i)
+    expect(gatedCopy.hero).toMatch(/eSIM, TravelTech, Software, App/)
+    expect(gatedCopy.hero).not.toMatch(/listing is free\./i)
+  })
+
+  test('Why €19 fee explanation is shared for both fee scopes', () => {
+    const allCopy = publishFeeUiCopy(onAll)
+    const gatedCopy = publishFeeUiCopy(on)
+    for (const copy of [allCopy, gatedCopy]) {
+      expect(copy.whyFeeHeading).toBe('Why €19?')
+      expect(copy.whyFeeReason).toMatch(/hard to verify/i)
+      expect(copy.whyFeeReason).toMatch(/established projects/i)
+      expect(copy.whyFeeReason).toMatch(/reliable/i)
+      expect(copy.whyFeeIncludes).toMatch(/permanent listing/i)
+      expect(copy.whyFeeIncludes).toMatch(/no subscription/i)
+      expect(copy.whyFeeIncludes).toMatch(/Edits anytime stay free/i)
+      expect(copy.whyFeeIncludes).toMatch(/UTM/i)
+      expect(copy.whyFeeHeading).not.toMatch(/\bboost\b/i)
+      expect(copy.whyFeeReason).not.toMatch(/\bboost\b/i)
+      expect(copy.whyFeeIncludes).not.toMatch(/\bboost\b/i)
+    }
+    expect(allCopy.soldOutSubmit).toMatch(/€19 publish fee/i)
+    expect(allCopy.soldOutSubmit).not.toMatch(/Submit free/i)
+    expect(gatedCopy.soldOutSubmit).toMatch(/€19 publish fee/i)
+    expect(gatedCopy.soldOutSubmit).not.toMatch(/Submit free/i)
+  })
+
+  test('marketing CTA copy adapts to allCategories and fee-off rollback', () => {
+    const all = publishFeeMarketingCopy({ allCategories: true })
+    expect(all.marketingTierPrice).toBe('€19 one-time')
+    expect(all.marketingCta).toBe('Submit to Directory')
+    expect(all.marketingCta).not.toMatch(/free/i)
+    expect(all.marketingIntro).not.toMatch(/free directory listing/i)
+    expect(all.featureSoldOutCta).toBe('Add your business →')
+    expect(all.featureSoldOutCta).not.toMatch(/for free/i)
+
+    const gated = publishFeeMarketingCopy({ allCategories: false })
+    expect(gated.marketingTierPrice).toBe('Mostly free')
+    expect(gated.marketingTierBlurb).toMatch(/Most categories are free/i)
+    expect(gated.marketingTierBlurb).toMatch(/eSIM, TravelTech, Software, App/)
+    expect(gated.marketingIntro).toMatch(/free for most categories/i)
+    expect(gated.featureSoldOutCta).toBe('Add your business →')
+
+    const feeOff = publishFeeMarketingCopy({ feeEnabled: false })
+    expect(feeOff.marketingTierPrice).toBe('Free')
+    expect(feeOff.marketingCta).toBe('Submit to Directory (Free)')
+    expect(feeOff.featureSoldOutCta).toBe('Add your business for free →')
+  })
+
+  test('add-listing page copy uses permanent publish fee wording when allCategories', () => {
+    const page = readFileSync(path.join(import.meta.dir, '../src/pages/nomad-directory-add.astro'), 'utf8')
+    expect(page).toContain('publishFeeUiCopy')
+    expect(page).toContain('data-publish-fee-why')
+    expect(page).toContain('data-publish-fee-why-reason')
+    expect(page).toContain('data-publish-fee-why-includes')
+    expect(page).not.toMatch(/This category is crowded/)
+    expect(page).not.toMatch(/other categories stay free/i)
+    expect(PUBLISH_FEE_COPY.heroAll).toContain('one-time €19 permanent publish fee')
+    expect(PUBLISH_FEE_COPY.heroAll).toMatch(/editing an existing listing stays free/i)
+    expect(PUBLISH_FEE_COPY.noticeBody).toContain('Every new Nomad Directory listing')
+    expect(PUBLISH_FEE_COPY.whyFeeHeading).toBe('Why €19?')
+    // Active all-categories copy must never say "boost"
+    expect(PUBLISH_FEE_COPY.heroAll).not.toMatch(/\bboost\b/i)
+    expect(PUBLISH_FEE_COPY.noticeBody).not.toMatch(/\bboost\b/i)
+    expect(PUBLISH_FEE_COPY.singlePagePaidHint).not.toMatch(/\bboost\b/i)
+    expect(PUBLISH_FEE_COPY.whyFeeReason).not.toMatch(/\bboost\b/i)
+    expect(PUBLISH_FEE_COPY.whyFeeIncludes).not.toMatch(/\bboost\b/i)
   })
 
   test('price is 1900 EUR cents', () => {
@@ -341,6 +471,17 @@ describe('1 — publish_fee_subject grandfathering (mirrors DB)', () => {
     expect(sql).toContain('enable row level security')
     expect(sql).toContain('service_role')
   })
+
+  test('Conversion Test 4 SQL toggle expands gated labels to all categories with rollback path', () => {
+    const sql = readFileSync(
+      path.join(import.meta.dir, '../supabase/migrations/20261222000001_directory_publish_fee_all_categories.sql'),
+      'utf8',
+    )
+    expect(sql).toContain('directory_publish_fee_all_categories')
+    expect(sql).toContain('select true')
+    expect(sql).toContain("'eSim', 'TravelTech', 'Software', 'App'")
+    expect(sql).toContain('directory_category_is_publish_fee_gated_label')
+  })
 })
 
 describe('2 — confirm-only success / analytics after Checkout return', () => {
@@ -397,5 +538,117 @@ describe('5 — never mark refunded without Stripe success', () => {
     expect(publishFeeRejectRefundPlan({ status: 'paid', payment_intent: 'pi_123' })).toBe('stripe_refund')
     expect(publishFeeRejectRefundPlan({ status: 'refunded', payment_intent: 'pi_123' })).toBe('skip')
     expect(publishFeeRejectRefundPlan(null)).toBe('skip')
+  })
+})
+
+describe('VAT-ready publish fee Checkout session params', () => {
+  const listingId = '11111111-2222-3333-4444-555555555555'
+  const category = 'Software'
+  const lineItems = [publishFeeCheckoutLineItem({ priceId: null })]
+  const metadata = {
+    product_type: PUBLISH_FEE_PRODUCT_TYPE,
+    listing_id: listingId,
+    category,
+  }
+  const baseInput = {
+    listingId,
+    category,
+    successUrl: 'https://example.com/ok/',
+    cancelUrl: 'https://example.com/cancel/',
+    lineItems,
+    metadata,
+  }
+
+  function assertVatInvoiceFlags(params) {
+    expect(params.mode).toBe('payment')
+    expect(params.adaptive_pricing).toEqual({ enabled: false })
+    expect(params.billing_address_collection).toBe('required')
+    expect(params.tax_id_collection).toEqual({ enabled: true })
+    expect(params.invoice_creation?.enabled).toBe(true)
+    expect(params.invoice_creation?.invoice_data?.description).toBe(
+      'Nomad Directory one-time permanent listing fee',
+    )
+    expect(params.invoice_creation?.invoice_data?.metadata).toEqual({
+      product_type: PUBLISH_FEE_PRODUCT_TYPE,
+      listing_id: listingId,
+      category,
+    })
+  }
+
+  function assertNoMutuallyExclusiveCustomerParams(params) {
+    const hasCustomer = Object.prototype.hasOwnProperty.call(params, 'customer')
+    const hasCustomerCreation = Object.prototype.hasOwnProperty.call(params, 'customer_creation')
+    const hasCustomerEmail = Object.prototype.hasOwnProperty.call(params, 'customer_email')
+    if (hasCustomer) {
+      expect(hasCustomerCreation).toBe(false)
+      expect(hasCustomerEmail).toBe(false)
+    }
+    if (hasCustomerCreation || hasCustomerEmail) {
+      expect(hasCustomer).toBe(false)
+      expect(Object.prototype.hasOwnProperty.call(params, 'customer_update')).toBe(false)
+    }
+  }
+
+  test('existing stripe_customer_id uses customer + customer_update only', () => {
+    const params = buildPublishFeeCheckoutSessionParams({
+      ...baseInput,
+      stripeCustomerId: 'cus_existing_123',
+      customerEmail: 'owner@example.com',
+    })
+    assertVatInvoiceFlags(params)
+    assertNoMutuallyExclusiveCustomerParams(params)
+    expect(params.customer).toBe('cus_existing_123')
+    expect(params.customer_update).toEqual({ name: 'auto', address: 'auto' })
+    expect(params).not.toHaveProperty('customer_creation')
+    expect(params).not.toHaveProperty('customer_email')
+  })
+
+  test('new customer with email uses customer_creation + customer_email', () => {
+    const params = buildPublishFeeCheckoutSessionParams({
+      ...baseInput,
+      stripeCustomerId: null,
+      customerEmail: 'owner@example.com',
+    })
+    assertVatInvoiceFlags(params)
+    assertNoMutuallyExclusiveCustomerParams(params)
+    expect(params.customer_creation).toBe('always')
+    expect(params.customer_email).toBe('owner@example.com')
+    expect(params).not.toHaveProperty('customer')
+    expect(params).not.toHaveProperty('customer_update')
+  })
+
+  test('new customer without email uses customer_creation only', () => {
+    const params = buildPublishFeeCheckoutSessionParams({
+      ...baseInput,
+      stripeCustomerId: '',
+      customerEmail: '',
+    })
+    assertVatInvoiceFlags(params)
+    assertNoMutuallyExclusiveCustomerParams(params)
+    expect(params.customer_creation).toBe('always')
+    expect(params).not.toHaveProperty('customer')
+    expect(params).not.toHaveProperty('customer_email')
+    expect(params).not.toHaveProperty('customer_update')
+  })
+
+  test('checkout API wires the VAT-ready helper', () => {
+    const source = readFileSync(
+      path.join(import.meta.dir, '../src/pages/api/directory-publish-fee-checkout.ts'),
+      'utf8',
+    )
+    expect(source).toContain('buildPublishFeeCheckoutSessionParams')
+    expect(source).toContain('stripeCustomerId: priorBilling?.stripe_customer_id')
+    expect(source).toContain('customerEmail: user.email')
+    expect(source).toContain('fee_scope')
+    const helper = readFileSync(path.join(import.meta.dir, '../src/utils/directory-publish-fee.ts'), 'utf8')
+    expect(helper).toContain("billing_address_collection: 'required'")
+    expect(helper).toContain('tax_id_collection: { enabled: true }')
+    expect(helper).toContain('invoice_creation:')
+  })
+
+  test('checkout line item description is permanent listing fee (not crowded-only)', () => {
+    const inline = publishFeeCheckoutLineItem({ priceId: null })
+    expect(inline.price_data?.product_data?.description).toMatch(/permanent fee/i)
+    expect(inline.price_data?.product_data?.description).not.toMatch(/crowded/i)
   })
 })

@@ -1,9 +1,18 @@
 /**
  * GA4 funnel events for the public add-listing wizard.
  * No PII: never send emails, names, or free-text that could identify a person.
+ * GA4 only — never PostHog.
  */
 
 import type { DirectoryAddFormVariant } from './directory-add-form-variant'
+import { DIRECTORY_PUBLISH_FEE_CONFIG } from './directory-publish-fee'
+
+/** Fee scope for Conversion Test 4 GA4 comparison (all categories vs crowded-only). */
+export function publishFeeAnalyticsScope(
+  allCategories: boolean = DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
+): 'all_categories' | 'gated_categories' {
+  return allCategories ? 'all_categories' : 'gated_categories'
+}
 
 export type DirectoryAddBoostPlan = 'free' | 'monthly' | 'yearly'
 
@@ -106,7 +115,10 @@ export function trackDirectoryAddPublishFeeNotice(category: string): void {
   const label = String(category || '').trim()
   if (!label || lastPublishFeeNoticeCategory === label) return
   lastPublishFeeNoticeCategory = label
-  trackDirectoryAddEvent('directory_add_publish_fee_notice', { category: label })
+  trackDirectoryAddEvent('directory_add_publish_fee_notice', {
+    category: label,
+    fee_scope: publishFeeAnalyticsScope(),
+  })
 }
 
 /** Test helper — resets the fee-notice dedupe latch. */
@@ -115,9 +127,15 @@ export function resetDirectoryAddPublishFeeNoticeDedupe(): void {
 }
 
 export function trackDirectoryAddPublishFeeCheckout(category: string): void {
-  trackDirectoryAddEvent('directory_add_publish_fee_checkout', { category: String(category || '').trim() })
+  trackDirectoryAddEvent('directory_add_publish_fee_checkout', {
+    category: String(category || '').trim(),
+    fee_scope: publishFeeAnalyticsScope(),
+  })
 }
 
 export function trackDirectoryAddPublishFeePaid(category: string): void {
-  trackDirectoryAddEvent('directory_add_publish_fee_paid', { category: String(category || '').trim() })
+  trackDirectoryAddEvent('directory_add_publish_fee_paid', {
+    category: String(category || '').trim(),
+    fee_scope: publishFeeAnalyticsScope(),
+  })
 }

@@ -4,6 +4,7 @@ import { getSecret } from 'astro:env/server'
 import { env } from 'cloudflare:workers'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import {
+  buildPublishFeeCheckoutSessionParams,
   DIRECTORY_PUBLISH_FEE_CONFIG,
   DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   DIRECTORY_PUBLISH_FEE_PRICE_ENV,
@@ -119,37 +120,35 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     .limit(1)
     .maybeSingle()
 
-  const session = await stripe.checkout.sessions.create({
-    mode: 'payment',
-    // Keep Checkout in EUR — matches Boost/Review (apiVersion 2026-02-25.clover).
-    adaptive_pricing: { enabled: false },
-    line_items: [
-      publishFeeCheckoutLineItem({
-        priceId: resolvePublishFeePriceId(optionalBinding(DIRECTORY_PUBLISH_FEE_PRICE_ENV)),
-        amountCents: DIRECTORY_PUBLISH_FEE_CONFIG.amountCents,
-        currency: DIRECTORY_PUBLISH_FEE_CONFIG.currency,
-      }),
-    ],
-    success_url: successUrl,
-    cancel_url: cancelUrl,
-    client_reference_id: listingId,
-    ...(priorBilling?.stripe_customer_id
-      ? { customer: priorBilling.stripe_customer_id }
-      : user.email
-        ? { customer_email: user.email }
-        : {}),
-    metadata: {
-      product_type: PUBLISH_FEE_PRODUCT_TYPE,
-      listing_id: listingId,
-      user_id: user.id,
+  const session = await stripe.checkout.sessions.create(
+    buildPublishFeeCheckoutSessionParams({
+      listingId,
       category,
-      boost_plan: boostPlan,
-      owner_email: user.email || '',
-      source: returnTo === 'add-listing' ? 'add_listing' : 'console',
-      site_origin: site,
-      gated: isPublishFeeGatedCategory(category, feeConfig) ? '1' : '0',
-    },
-  })
+      successUrl,
+      cancelUrl,
+      lineItems: [
+        publishFeeCheckoutLineItem({
+          priceId: resolvePublishFeePriceId(optionalBinding(DIRECTORY_PUBLISH_FEE_PRICE_ENV)),
+          amountCents: DIRECTORY_PUBLISH_FEE_CONFIG.amountCents,
+          currency: DIRECTORY_PUBLISH_FEE_CONFIG.currency,
+        }),
+      ],
+      stripeCustomerId: priorBilling?.stripe_customer_id,
+      customerEmail: user.email,
+      metadata: {
+        product_type: PUBLISH_FEE_PRODUCT_TYPE,
+        listing_id: listingId,
+        user_id: user.id,
+        category,
+        boost_plan: boostPlan,
+        owner_email: user.email || '',
+        source: returnTo === 'add-listing' ? 'add_listing' : 'console',
+        site_origin: site,
+        gated: isPublishFeeGatedCategory(category, feeConfig) ? '1' : '0',
+        fee_scope: feeConfig.allCategories ? 'all_categories' : 'gated_categories',
+      },
+    }),
+  )
 
   if (!session.url) return json({ error: 'Checkout could not be started.' }, 503)
   return json({ url: session.url, amount_cents: DIRECTORY_PUBLISH_FEE_CONFIG.amountCents })
