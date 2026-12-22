@@ -103,7 +103,7 @@ describe('directory add GA4 funnel helpers', () => {
       'directory_add_publish_fee_checkout',
       'directory_add_publish_fee_paid',
     ])
-    expect(events[0].params).toEqual({ category: 'eSim' })
-    expect(events[2].params).toEqual({ category: 'TravelTech' })
+    expect(events[0].params).toEqual({ category: 'eSim', fee_scope: 'all_categories' })
+    expect(events[2].params).toEqual({ category: 'TravelTech', fee_scope: 'all_categories' })
   })
 })

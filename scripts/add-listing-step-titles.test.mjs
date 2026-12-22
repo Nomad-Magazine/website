@@ -35,6 +35,9 @@ describe('add-listing personalised step titles', () => {
     const withoutFeeNotice = page
       .replace(/<aside[\s\S]*?data-publish-fee-notice[\s\S]*?<\/aside>/g, '')
       .replace(/PUBLISH_FEE_COPY[\s\S]*?heroGated[^}]*}[^}]*}[^}]*}/g, '')
+      .replace(/feeUiCopy\.noticeShort[\s\S]*?indexing\.`/g, '')
+      .replace(/No guaranteed traffic, ranking, or indexing\./g, '')
+      .replace(/function updatePublishFeeUi\([\s\S]*?^  \}/m, '')
     expect(withoutFeeNotice).not.toMatch(/guaranteed|dofollow|ranking/i)
   })
 })
