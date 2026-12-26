@@ -9,6 +9,7 @@ import {
   ADD_LISTING_BOOST_SOLD_OUT_COPY,
   ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
   ADD_LISTING_STEPS,
+  DIRECTORY_LISTING_DESCRIPTION_MAX,
 } from '~/utils/directory-add-listing'
 import { DIRECTORY_ADD_CROSS_BROWSER_COPY } from '~/utils/directory-auth'
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
@@ -138,8 +139,8 @@ const linkButton =
             </div>
             <div>
               <label for="description" class={labelClass}>Short description</label>
-              <textarea id="description" name="description" rows="5" maxlength="4000" placeholder="2–4 sentences: what you do, who it's for, what makes it special." class={fieldClass} aria-describedby="description-hint description-error"></textarea>
-              <p id="description-hint" class={hintClass}><span id="description-count">0</span> characters</p>
+              <textarea id="description" name="description" rows="5" placeholder="2–4 sentences: what you do, who it's for, what makes it special." class={fieldClass} aria-describedby="description-hint description-error"></textarea>
+              <p id="description-hint" class={hintClass}><span id="description-count">0 / {DIRECTORY_LISTING_DESCRIPTION_MAX}</span></p>
               <p id="description-error" class:list={[errorClass, 'hidden']}></p>
             </div>
             <div>
@@ -440,6 +441,7 @@ const linkButton =
   import {
     ADD_LISTING_BOOST_PLANS,
     ADD_LISTING_BOOST_SOLD_OUT_COPY,
+    DIRECTORY_LISTING_DESCRIPTION_MAX,
     emptyAddListing,
     mergeAddListingDraft,
     normalizeEmailOtp,
@@ -617,7 +619,15 @@ const linkButton =
   }
 
   function updateCount() {
-    byId('description-count').textContent = String(field('description')?.value.trim().length || 0)
+    const len = field('description')?.value.trim().length || 0
+    const countEl = byId('description-count')
+    const hintEl = byId('description-hint')
+    if (countEl) countEl.textContent = `${len} / ${DIRECTORY_LISTING_DESCRIPTION_MAX}`
+    if (hintEl) {
+      hintEl.classList.toggle('text-red-600', len > DIRECTORY_LISTING_DESCRIPTION_MAX)
+      hintEl.classList.toggle('font-semibold', len > DIRECTORY_LISTING_DESCRIPTION_MAX)
+      hintEl.classList.toggle('text-gray-600', len <= DIRECTORY_LISTING_DESCRIPTION_MAX)
+    }
   }
 
   function setPreviewLogo(imgId: string, initialId: string, withLogoClass = 'w-full h-full object-cover') {
