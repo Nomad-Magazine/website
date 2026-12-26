@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 
 const seo: SEOProps = {
+  noIndex: true,
   title: "What's happening in the nomad world - Nomad Newsletter March 2026",
   description: 'New articles, upcoming events, coworking spaces, community announcements, and nomad directory updates — March 2026 Nomad Newsletter.',
   image: `${Astro.site}images/nomad-cafe-ignore-collage.webp`,

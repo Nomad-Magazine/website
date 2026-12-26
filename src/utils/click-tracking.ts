@@ -74,7 +74,10 @@ export function placementOf(el: Element): string {
 function labelOf(el: Element): string {
   const explicit = el.getAttribute('data-track-label') || el.getAttribute('aria-label')
   if (explicit?.trim()) return cleanLabel(explicit)
-  const text = cleanLabel(el instanceof HTMLInputElement ? el.value : el.textContent)
+  // Prefer the primary label span so sibling counters (e.g. "Platform" + "14") are not concatenated.
+  const primary = el.querySelector(':scope > span:not(.cat-count):not([aria-hidden="true"])')
+  const raw = el instanceof HTMLInputElement ? el.value : (primary?.textContent ?? el.textContent)
+  const text = cleanLabel(raw)
   if (text) return text
   const alt = el.querySelector('img[alt]')?.getAttribute('alt')
   return cleanLabel(alt || el.getAttribute('title')) || 'unlabeled'

@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 
 const seo: SEOProps = {
+  noIndex: true,
   title: '📱 Better Digital Reading Experience - Nomad Magazine on ZINIO',
   description: 'Read Nomad Magazine digitally with ZINIO - the premium magazine platform. Available on web, iOS, Android, and desktop apps with rich reading features.',
   image: `${Astro.site}images/issue-003-on-yellow-background-with-flower.webp`,

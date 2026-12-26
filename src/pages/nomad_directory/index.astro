@@ -154,14 +154,14 @@ const seo: SEOProps = {
               <div>
                 <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Category</p>
                 <div id="category-list" class="space-y-1 max-h-96 overflow-y-auto pr-1" style="scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.2) transparent;">
-                  <button type="button" class="cat-btn active w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition bg-yellow-400 text-black" data-cat="all" aria-pressed="true">
+                  <button type="button" class="cat-btn active w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition bg-yellow-400 text-black" data-cat="all" data-track-label="All Categories" aria-pressed="true">
                     <span>All Categories</span>
-                    <span class="text-xs opacity-70 cat-count">{total}</span>
+                    <span class="text-xs opacity-70 cat-count" aria-hidden="true">{total}</span>
                   </button>
                   {categories.map(([cat, count]) => (
-                    <a href={directoryCategoryUrl(cat)} class="cat-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/10 transition" data-cat={cat}>
+                    <a href={directoryCategoryUrl(cat)} class="cat-btn w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/10 transition" data-cat={cat} data-track-label={cat}>
                       <span>{cat}</span>
-                      <span class="text-xs text-gray-400 cat-count">{count}</span>
+                      <span class="text-xs text-gray-400 cat-count" aria-hidden="true">{count}</span>
                     </a>
                   ))}
                 </div>
@@ -582,7 +582,8 @@ const seo: SEOProps = {
     allBtn.className = catBtnClass(currentCat === 'all');
     allBtn.dataset.cat = 'all';
     allBtn.setAttribute('aria-pressed', currentCat === 'all' ? 'true' : 'false');
-    allBtn.innerHTML = '<span>All Categories</span><span class="text-xs opacity-70 cat-count">' + base.length + '</span>';
+    allBtn.dataset.trackLabel = 'All Categories';
+    allBtn.innerHTML = '<span>All Categories</span><span class="text-xs opacity-70 cat-count" aria-hidden="true">' + base.length + '</span>';
     list.appendChild(allBtn);
     sorted.forEach((cat) => {
       const cnt = counts.get(cat) || 0;
@@ -593,9 +594,10 @@ const seo: SEOProps = {
       link.href = categoryHref(cat);
       link.className = catBtnClass(active) + (disabled ? ' opacity-50 pointer-events-none' : '');
       link.dataset.cat = cat;
+      link.dataset.trackLabel = cat;
       if (disabled) link.setAttribute('aria-disabled', 'true');
       if (active) link.setAttribute('aria-current', 'true');
-      link.innerHTML = '<span>' + esc(cat) + '</span><span class="text-xs cat-count ' + (active ? 'opacity-70' : 'text-gray-400') + '">' + cnt + '</span>';
+      link.innerHTML = '<span>' + esc(cat) + '</span><span class="text-xs cat-count ' + (active ? 'opacity-70' : 'text-gray-400') + '" aria-hidden="true">' + cnt + '</span>';
       list.appendChild(link);
     });
   }
@@ -649,7 +651,8 @@ const seo: SEOProps = {
     allBtn.type = 'button';
     allBtn.className = countryBtnClass(!currentCountry);
     allBtn.dataset.country = '';
-    allBtn.innerHTML = '<span>All countries</span><span class="text-xs opacity-70">' + base.length + '</span>';
+    allBtn.dataset.trackLabel = 'All countries';
+    allBtn.innerHTML = '<span>All countries</span><span class="text-xs opacity-70" aria-hidden="true">' + base.length + '</span>';
     allBtn.addEventListener('click', () => selectCountry(''));
     list.appendChild(allBtn);
     sorted.forEach((country) => {
@@ -660,8 +663,9 @@ const seo: SEOProps = {
       const disabled = cnt === 0 && country !== currentCountry;
       btn.className = countryBtnClass(currentCountry === country) + (disabled ? ' opacity-50' : '');
       btn.dataset.country = country;
+      btn.dataset.trackLabel = country;
       btn.disabled = disabled;
-      btn.innerHTML = '<span>' + esc(country) + '</span><span class="text-xs ' + (currentCountry === country ? 'opacity-70' : 'text-gray-400') + '">' + cnt + '</span>';
+      btn.innerHTML = '<span>' + esc(country) + '</span><span class="text-xs ' + (currentCountry === country ? 'opacity-70' : 'text-gray-400') + '" aria-hidden="true">' + cnt + '</span>';
       if (!disabled) btn.addEventListener('click', () => selectCountry(country));
       list.appendChild(btn);
     });
