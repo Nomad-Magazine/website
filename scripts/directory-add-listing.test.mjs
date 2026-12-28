@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   ADD_LISTING_BOOST_BENEFITS,
   ADD_LISTING_BOOST_HEADING,
@@ -19,6 +21,7 @@ import {
   emptyAddListing,
   normalizeEmailOtp,
   normalizeWebsite,
+  DIRECTORY_LISTING_DESCRIPTION_MAX,
   validateAddListing,
 } from '../src/utils/directory-add-listing'
 import { directoryReturnTo } from '../src/utils/directory-votes'
@@ -122,6 +125,34 @@ describe('add-listing wizard', () => {
     expect(validateAddListing({ ...valid, email: 'owner@example.test', contact_first_name: '', contact_last_name: 'Doe' }, categories, 'verify').contact_first_name).toBeTruthy()
     expect(validateAddListing({ ...valid, email: 'owner@example.test', contact_first_name: 'John', contact_last_name: '' }, categories, 'verify').contact_last_name).toBeTruthy()
     expect(validateAddListing({ ...valid, email: 'owner@example.test', contact_first_name: 'J', contact_last_name: 'D' }, categories, 'verify')).toEqual({})
+  })
+
+  test('enforces the shared description length cap', () => {
+    expect(DIRECTORY_LISTING_DESCRIPTION_MAX).toBe(300)
+    const atLimit = 'a'.repeat(DIRECTORY_LISTING_DESCRIPTION_MAX)
+    const overLimit = 'a'.repeat(DIRECTORY_LISTING_DESCRIPTION_MAX + 1)
+    const paddedOver = `  ${'b'.repeat(DIRECTORY_LISTING_DESCRIPTION_MAX + 5)}  `
+    const paddedOk = `  ${'c'.repeat(DIRECTORY_LISTING_DESCRIPTION_MAX)}  `
+    expect(validateAddListing({ ...valid, description: atLimit }, categories).description).toBeFalsy()
+    expect(validateAddListing({ ...valid, description: overLimit }, categories).description).toBe(
+      `Keep the description under ${DIRECTORY_LISTING_DESCRIPTION_MAX} characters.`,
+    )
+    expect(validateAddListing({ ...valid, description: paddedOver }, categories).description).toBe(
+      `Keep the description under ${DIRECTORY_LISTING_DESCRIPTION_MAX} characters.`,
+    )
+    expect(validateAddListing({ ...valid, description: paddedOk }, categories).description).toBeFalsy()
+    expect(validateAddListing({ ...valid, description: overLimit }, categories, 'about').description).toBeTruthy()
+    expect(validateAddListing({ ...valid, description: overLimit }, categories, 'details').description).toBeTruthy()
+    expect(validateAddListing({ ...valid, description: overLimit }, categories, 'business').description).toBeFalsy()
+  })
+
+  test('SQL migration enforces the same description cap', () => {
+    const sql = readFileSync(
+      join(import.meta.dir, '../supabase/migrations/20261222000002_directory_listing_description_max.sql'),
+      'utf8',
+    )
+    expect(sql).toContain("length(result->>'description') > 300")
+    expect(sql).toContain('Keep the description under 300 characters')
   })
 
   test('payload has exactly the console listing fields', () => {

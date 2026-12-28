@@ -4,6 +4,7 @@ import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
+import { DIRECTORY_LISTING_DESCRIPTION_MAX } from '~/utils/directory-add-listing'
 import { listingStatusChip, loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
@@ -31,33 +32,40 @@ try {
 if (Astro.request.method === 'POST' && !error) {
   const form = await Astro.request.formData()
   values = Object.fromEntries(Object.keys(emptyListing).map((key) => [key, textField(form, key)])) as ListingPayload
-  try {
-    const uploaded = await uploadListingLogo(client, user.id, form.get('logo'))
-    values.image = uploaded || values.image
-    const submitting = form.get('intent') === 'submit'
-    // Never charge edits. Unpaid gated drafts must pay from console home before pending review.
-    if (submitting && listing?.awaiting_publish_fee && !listing.published) {
-      return Astro.redirect(`/console/?publish_fee=canceled&listing_id=${listing.id}`, 303)
-    }
-    const { data, error: saveError } = await client.rpc('directory_save_listing', {
-      p_id: listing?.id || null,
-      p_payload: values,
-      p_submit: submitting,
-      p_version: Number(form.get('version') || 0),
-    })
-    if (saveError) throw saveError
-    if (submitting) {
-      await notifyAdminListingSubmitted({
-        title: values.title,
-        isNewListing: !listing?.id,
-        origin: Astro.url.origin,
-        ownerId: user.id,
-        managedListingId: (typeof data === 'string' ? data : listing?.id) || undefined,
+  const description = values.description.trim()
+  if (!description) {
+    error = 'Describe your business in a few sentences.'
+  } else if (description.length > DIRECTORY_LISTING_DESCRIPTION_MAX) {
+    error = `Keep the description under ${DIRECTORY_LISTING_DESCRIPTION_MAX} characters.`
+  } else {
+    try {
+      const uploaded = await uploadListingLogo(client, user.id, form.get('logo'))
+      values.image = uploaded || values.image
+      const submitting = form.get('intent') === 'submit'
+      // Never charge edits. Unpaid gated drafts must pay from console home before pending review.
+      if (submitting && listing?.awaiting_publish_fee && !listing.published) {
+        return Astro.redirect(`/console/?publish_fee=canceled&listing_id=${listing.id}`, 303)
+      }
+      const { data, error: saveError } = await client.rpc('directory_save_listing', {
+        p_id: listing?.id || null,
+        p_payload: values,
+        p_submit: submitting,
+        p_version: Number(form.get('version') || 0),
       })
+      if (saveError) throw saveError
+      if (submitting) {
+        await notifyAdminListingSubmitted({
+          title: values.title,
+          isNewListing: !listing?.id,
+          origin: Astro.url.origin,
+          ownerId: user.id,
+          managedListingId: (typeof data === 'string' ? data : listing?.id) || undefined,
+        })
+      }
+      return Astro.redirect(`/console/directory-submission/?id=${data}&saved=1`, 303)
+    } catch (err) {
+      error = workspaceError(err)
     }
-    return Astro.redirect(`/console/directory-submission/?id=${data}&saved=1`, 303)
-  } catch (err) {
-    error = workspaceError(err)
   }
 }
 ---
@@ -147,7 +155,8 @@ if (Astro.request.method === 'POST' && !error) {
               <>
                 <label for="description">Description</label>
                 {/* prettier-ignore */}
-                <textarea id="description" name="description" maxlength="4000" rows="5" required>{values.description}</textarea>
+                <textarea id="description" name="description" rows="5" required aria-describedby="description-count">{values.description}</textarea>
+                <p class="muted" id="description-count" data-max={DIRECTORY_LISTING_DESCRIPTION_MAX}></p>
               </>
             </div>
             <div class="field">
@@ -184,3 +193,20 @@ if (Astro.request.method === 'POST' && !error) {
     )
   }
 </ConsoleLayout>
+
+<script>
+  const description = document.getElementById('description') as HTMLTextAreaElement | null
+  const countEl = document.getElementById('description-count')
+  const max = Number(countEl?.dataset.max || 300)
+
+  function updateDescriptionCount() {
+    if (!description || !countEl) return
+    const len = description.value.trim().length
+    countEl.textContent = `${len} / ${max}`
+    countEl.style.color = len > max ? '#b91c1c' : ''
+    countEl.style.fontWeight = len > max ? '600' : ''
+  }
+
+  description?.addEventListener('input', updateDescriptionCount)
+  updateDescriptionCount()
+</script>
