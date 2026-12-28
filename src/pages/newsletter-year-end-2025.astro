@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 
 const seo: SEOProps = {
+  noIndex: true,
   title: 'A Note From Founder, 2025 for Nomad Magazine + Gift',
   description: 'A recap of 2025 year, a few thoughts for 2026 year, a big thank you for being part of it, and a little gift at the end.',
   image: `${Astro.site}images/Newsletter-Covers-christmas.webp`,

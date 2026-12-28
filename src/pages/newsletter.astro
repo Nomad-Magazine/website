@@ -1,24 +1,24 @@
 ---
 export const prerender = true;
 
-import Image from '~/components/Image.astro'
 import CheckIcon from '~icons/ic/baseline-check'
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import SubscribeInput from '~/components/SubscribeInput.astro'
+import SubstackIcon from '~icons/simple-icons/substack'
 
 const seo: SEOProps = {
-  title: 'Nomad Newsletter - Subscribe to Digital Nomad Updates',
+  title: 'Nomad Newsletter - Substack & Future Email Updates',
   description:
-    'Subscribe to the Nomad Newsletter for exclusive articles, tips, and stories from the global digital nomad community.',
+    'Follow Nomad Magazine on Substack for new stories and updates, then subscribe by email for future newsletters from the global digital nomad community.',
   image: `${Astro.site}images/hands_pointing-left.webp`,
-  keywords: 'nomad newsletter, digital nomad updates, remote work newsletter, nomad community, travel tips',
+  keywords: 'nomad newsletter, nomad magazine substack, digital nomad updates, remote work newsletter, nomad community',
   ogType: 'website',
   ldJSON: {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     name: 'Nomad Newsletter',
-    description: 'Subscribe to the Nomad Newsletter for exclusive digital nomad content',
-    url: `${Astro.site}newsletter`,
+    description: 'Follow Nomad Magazine on Substack and subscribe by email for future newsletters.',
+    url: `${Astro.site}newsletter/`,
     publisher: {
       '@type': 'Organization',
       name: 'Nomad Magazine',
@@ -29,178 +29,53 @@ const seo: SEOProps = {
     },
   },
 }
-
-// Recent newsletters data
-const recentNewsletters = [
-  {
-    title: 'Good news. Hard news. And four FREE editions!',
-    date: 'May 20, 2026',
-    description:
-      'All four editions free as PDF, a pause in print, new articles, Palermo on YouTube, and print copies at coworkings across Europe and Costa Rica.',
-    slug: 'newsletter-may-2026',
-    image: '/images/edition-004-cover.webp',
-  },
-  {
-    title: "What's Happening in the Nomad World",
-    date: 'March 24, 2026',
-    description: 'Three new articles, events across Europe and Asia, a new coliving villa in Madeira, and community announcements from nomads building tools, retreats, and spaces.',
-    slug: 'newsletter-march-2026',
-    image: '/images/nomad-cafe-ignore-collage.webp'
-  },
-  {
-    title: 'Fourth Edition of Nomad Magazine Is Here',
-    date: 'February 20, 2026',
-    description: 'Nomad Magazine fourth edition is out. Print copies shipping to partners; order yours by end of February with code MINUS5. Digital available on Zinio, Magazine Cafe, Pling.',
-    slug: 'newsletter-fourth-edition-launch',
-    image: '/images/edition-004-magazines-on-coffee-table.webp'
-  },
-  {
-    title: 'Many Great Things For You Here',
-    date: 'January 21, 2026',
-    description: 'Edition release, two new articles, partner announcements, new nomad directory listings & new book release',
-    slug: 'newsletter-january-2026',
-    image: '/images/Newsletter-new-edition.webp'
-  },
-  {
-    title: 'A Note From Founder, 2025 for Nomad Magazine + Gift',
-    date: 'December 23, 2025',
-    description: 'A recap of 2025 year, a few thoughts for 2026 year, a big thank you for being part of it, and a little gift at the end.',
-    slug: 'newsletter-year-end-2025',
-    image: '/images/Newsletter-Covers-christmas.webp'
-  },
-  {
-    title: '🌍 Travel the World Through Digital Nomad Events in First Half 2026',
-    date: 'December 19, 2025',
-    description: 'Plan your 2026 around digital nomad events - from Nomad Summit in Chiang Mai to Nomad Cruise Asia, Italia Nomad Fest in Palermo, and Vietnam Nomad Fest in Da Nang.',
-    slug: 'newsletter-events-2026',
-    image: '/images/NomadSummit-Conference-Day1-076.webp'
-  },
-  {
-    title: 'You May Like it - New Opportunities in Nomad World',
-    date: 'November 17, 2025',
-    description: 'A special newsletter featuring announcements from our Nomad Directory members - hiring, co-founders, investments, and opportunities from the nomad ecosystem.',
-    slug: 'newsletter-community-announcements',
-    image: '/images/Newsletter_opportunities@0.5x.webp'
-  },
-  {
-    title: 'Finally, Mobile Reading That Feels Right',
-    date: 'October 29, 2025',
-    description: 'Experience Nomad Magazine on ZINIO - a premium digital reading platform available on web, iOS, Android, and desktop with offline reading and interactive features.',
-    slug: 'newsletter-digital-reading',
-    image: '/images/Newsletter-Covers.webp'
-  },
-  {
-    title: 'InterNations: Connect with Fellow Expats Worldwide',
-    date: 'October 14, 2025',
-    description: 'Starting fresh abroad? Don\'t do it alone. Join InterNations, the largest community for people who live and work abroad.',
-    slug: 'newsletter-internations',
-    image: '/images/internations-newsletter.webp'
-  },
-  {
-    title: 'Coworking Design Contest',
-    date: 'September 11, 2025',
-    description: 'Help us find the most beautifully designed coworking spaces serving remote workers and digital nomads every day.',
-    slug: 'newsletter-coworking-design-contest',
-    image: '/images/vote-for-coworking.webp'
-  },
-  {
-    title: 'Latest Edition Told Us to Reset — So We Did',
-    date: 'August 1, 2025',
-    description: 'Team adventures, nomad directory updates, and insights from the digital nomad world.',
-    slug: 'newsletter-august-1-2025',
-    image: '/images/issue-003-holding-magazine-in-hands.webp'
-  },
-  {
-    title: 'Confession Time: 3rd Edition Confessions',
-    date: 'May 22, 2025',
-    description: 'Digital-first approach for the next edition, Mind-Body-Tech theme, and honest confessions about nomad life.',
-    slug: 'newsletter-3rd-edition-confessions',
-    image: '/images/edition-003-cover.webp'
-  }
-]
 ---
 
 <Layout seo={seo}>
-  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-    <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-16">
-      <div class="space-y-6 sm:space-y-8">
-        <div class="space-y-4 sm:space-y-6">
-          <p class="font-justme text-2xl text-gray-800 sm:text-3xl">Nomad Newsletter</p>
-          <h1 class="text-3xl leading-tight font-extrabold tracking-tighter text-gray-900 sm:text-4xl lg:text-5xl xl:text-6xl">
-            Remote Work, Nomadic Trends, Events, Industry Updates and More
-          </h1>
-          <div class="inline-flex items-center gap-2 bg-yellow-100 border border-yellow-300 px-4 py-2 rounded-full">
-            <span class="text-yellow-700 font-semibold text-sm">📧 1,100+ subscribers</span>
-          </div>
-          <div class="space-y-3 text-base text-gray-700 sm:text-lg">
-            <p class="flex items-start sm:items-center">
-              <CheckIcon class="mt-0.5 mr-2 h-5 w-5 shrink-0 text-black sm:mt-0 sm:h-6 sm:w-6" />
-              <span>Exclusive articles on remote work trends</span>
-            </p>
-            <p class="flex items-start sm:items-center">
-              <CheckIcon class="mt-0.5 mr-2 h-5 w-5 shrink-0 text-black sm:mt-0 sm:h-6 sm:w-6" />
-              <span>Inspiring stories from nomads around the world</span>
-            </p>
-            <p class="flex items-start sm:items-center">
-              <CheckIcon class="mt-0.5 mr-2 h-5 w-5 shrink-0 text-black sm:mt-0 sm:h-6 sm:w-6" />
-              <span>Updates on trends shaping the future of work and living</span>
-            </p>
-          </div>
-        </div>
-        <SubscribeInput tag="newsletter" />
+  <div class="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+    <div class="space-y-10 text-center">
+      <div class="space-y-4">
+        <p class="font-justme text-2xl text-gray-800 sm:text-3xl">Nomad Newsletter</p>
+        <h1 class="text-3xl leading-tight font-extrabold tracking-tighter text-gray-900 sm:text-4xl lg:text-5xl">
+          Read Nomad Magazine on Substack
+        </h1>
+        <p class="mx-auto max-w-2xl text-base text-gray-700 sm:text-lg">
+          We publish new articles and updates on Substack. Follow there for the latest, or leave your email below for future newsletter sends.
+        </p>
       </div>
-      <div class="order-first lg:order-last">
-        <Image />
+
+      <div class="flex flex-col items-center gap-4">
+        <a
+          href="https://substack.com/@nomadmagazinecom"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Read and follow Nomad Magazine on Substack (opens in new tab)"
+          class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6719] px-8 py-4 text-lg font-bold text-black transition-colors hover:bg-[#E85D16]"
+        >
+          <SubstackIcon class="h-5 w-5" aria-hidden="true" />
+          Read &amp; follow on Substack
+        </a>
+        <ul class="space-y-2 text-left text-sm text-gray-600 sm:text-base">
+          <li class="flex items-start gap-2">
+            <CheckIcon class="mt-0.5 h-5 w-5 shrink-0 text-black" aria-hidden="true" />
+            <span>New stories and nomad industry updates</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <CheckIcon class="mt-0.5 h-5 w-5 shrink-0 text-black" aria-hidden="true" />
+            <span>Published where Nomad Magazine is active today</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="border-t border-gray-200 pt-10">
+        <h2 class="mb-2 text-xl font-bold text-gray-900 sm:text-2xl">Subscribe for future email newsletters</h2>
+        <p class="mb-6 text-gray-600">
+          Join the list for occasional email newsletters when we send them. You can unsubscribe anytime.
+        </p>
+        <div class="mx-auto max-w-md text-left">
+          <SubscribeInput tag="newsletter" />
+        </div>
       </div>
     </div>
-
-    <!-- Recent Newsletters Section -->
-    <section class="mt-20 sm:mt-28">
-      <div class="mb-8">
-        <h2 class="text-2xl font-bold text-gray-900 sm:text-3xl">Recent Newsletters</h2>
-        <p class="mt-2 text-gray-600">Catch up on our latest updates and stories</p>
-      </div>
-      
-      <div class="space-y-4">
-        {recentNewsletters.map((newsletter) => (
-          <a href={`/${newsletter.slug}`} class="block">
-            <article class="group overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition duration-200 hover:border-gray-300 hover:shadow-md cursor-pointer">
-              <div class="flex gap-4 p-4">
-                <div class="shrink-0">
-                  <img loading="lazy" decoding="async"
-                    src={newsletter.image}
-                    alt={newsletter.title}
-                    class="h-32 w-24 rounded-md object-cover"
-                  />
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div>
-                    <time class="text-xs font-medium text-gray-500">{newsletter.date}</time>
-                    <h3 class="mt-1 text-lg font-semibold text-gray-900 group-hover:text-gray-700 transition-colors line-clamp-2">
-                      {newsletter.title}
-                    </h3>
-                    <p class="mt-2 text-sm text-gray-600 line-clamp-2">
-                      {newsletter.description}
-                    </p>
-                    <div class="mt-3">
-                      <span class="inline-flex items-center gap-1 text-xs font-medium text-gray-900 group-hover:text-gray-700">
-                        Read newsletter
-                        <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
-                        </svg>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </article>
-          </a>
-        ))}
-      </div>
-      
-      <div class="mt-8 text-center">
-        <p class="text-gray-600">More newsletters coming soon! Subscribe above to never miss an update.</p>
-      </div>
-    </section>
   </div>
 </Layout>

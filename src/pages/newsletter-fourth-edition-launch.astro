@@ -4,6 +4,7 @@ export const prerender = true;
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 
 const seo: SEOProps = {
+  noIndex: true,
   title: 'Fourth Edition of Nomad Magazine Is Here - Nomad Newsletter',
   description: 'Nomad Magazine fourth edition is out. Print copies are shipping to partners; order your copy by end of February with code MINUS5. Digital available on Zinio, Magazine Cafe, Pling.',
   image: `${Astro.site}images/edition-004-cover.webp`,

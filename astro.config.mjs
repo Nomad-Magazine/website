@@ -127,6 +127,8 @@ export default defineConfig({
         const pathname = new URL(url).pathname
         if (pathname === '/horoscope/' || pathname === '/horoscope') return false
         if (pathname === '/newsletter-may-2026-content/' || pathname === '/newsletter-may-2026-content') return false
+        // Archive newsletter issue pages stay online but are noindex and out of the sitemap.
+        if (pathname.startsWith('/newsletter-')) return false
         return isSearchLandingPage(pathname) && !redirectPaths.has(pathname)
       },
       serialize(item) {

@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { cleanLabel, describeDestination, MAX_LABEL_LENGTH } from '../src/utils/click-tracking'
+
+const root = join(import.meta.dir, '..')
 
 const page = 'https://nomad-magazine.com/nomad_directory/?utm=x'
 
@@ -44,5 +48,21 @@ describe('describeDestination', () => {
   test('buttons and unsafe schemes have no destination', () => {
     expect(describeDestination(null, page)).toEqual({ destination: '', type: 'button' })
     expect(describeDestination('javascript:alert(1)', page)).toEqual({ destination: '', type: 'button' })
+  })
+})
+
+describe('directory sidebar category tracking labels', () => {
+  test('directory pages set data-track-label on category links', () => {
+    const index = readFileSync(join(root, 'src/pages/nomad_directory/index.astro'), 'utf8')
+    const slug = readFileSync(join(root, 'src/pages/nomad_directory/[slug].astro'), 'utf8')
+    expect(index).toContain('data-track-label={cat}')
+    expect(index).toContain('link.dataset.trackLabel = cat')
+    expect(slug).toContain('data-track-label={cat}')
+  })
+
+  test('click tracking prefers primary span over concatenated count text', () => {
+    const src = readFileSync(join(root, 'src/utils/click-tracking.ts'), 'utf8')
+    expect(src).toContain(':scope > span:not(.cat-count):not([aria-hidden="true"])')
+    expect(src).toContain('data-track-label')
   })
 })
