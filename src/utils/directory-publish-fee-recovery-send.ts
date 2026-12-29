@@ -1,0 +1,198 @@
+import { env } from 'cloudflare:workers'
+import { sendBentoTransactionalEmail, trackBentoEvent } from './bento'
+import {
+  applyDirectoryEmailSubject,
+  resolveConsoleNotificationRecipient,
+  type DirectoryEmailEnv,
+} from './directory-console-email-routing'
+import {
+  buildPublishFeeRecoveryEmail,
+  isEligibleForPublishFeeRecoveryEmail,
+  PUBLISH_FEE_RECOVERY_EVENT,
+  PUBLISH_FEE_RECOVERY_FROM,
+  publishFeeRecoveryCompany,
+  publishFeeRecoveryEmailSanityCheck,
+  publishFeeRecoveryListingCount,
+} from './directory-publish-fee-recovery'
+import {
+  claimPublishFeeRecoveryEmail,
+  clearPublishFeeRecoveryEmailClaim,
+  countPublicDirectoryListings,
+  findActivePublishFeeOrderForListing,
+  listPublishFeeRecoveryCandidates,
+  loadPublishFeeRecoveryListing,
+  ownerEmailForUser,
+  type PublishFeeRecoveryListingRow,
+} from './directory-publish-fee-recovery-store'
+
+type SendResult = {
+  sent: boolean
+  reason:
+    | 'sent'
+    | 'ineligible'
+    | 'claim_failed'
+    | 'send_failed'
+    | 'missing_config'
+    | string
+  eligibilityReason?: string
+}
+
+function optionalBinding(key: string): string | undefined {
+  const value = (env as unknown as Record<string, string | undefined>)[key]?.trim()
+  if (!value || /_PLACEHOLDER$/i.test(value)) return undefined
+  return value
+}
+
+function emailEnv(): DirectoryEmailEnv {
+  return {
+    DIRECTORY_EMAIL_MODE: optionalBinding('DIRECTORY_EMAIL_MODE'),
+    DIRECTORY_EMAIL_TEST_TO: optionalBinding('DIRECTORY_EMAIL_TEST_TO'),
+  }
+}
+
+function recoveryFromAddress(): string {
+  return optionalBinding('DIRECTORY_FROM_EMAIL') ?? `Valeria at Nomad Magazine <${PUBLISH_FEE_RECOVERY_FROM}>`
+}
+
+async function withPaidFlag(
+  listing: PublishFeeRecoveryListingRow,
+): Promise<PublishFeeRecoveryListingRow> {
+  if (typeof listing.has_paid_publish_fee === 'boolean') return listing
+  const paid = await findActivePublishFeeOrderForListing(listing.id)
+  return { ...listing, has_paid_publish_fee: Boolean(paid) }
+}
+
+/**
+ * Idempotent: claims the listing, sends one Bento transactional email + analytics event.
+ * Stripe paths may skip the 1h age gate; cron does not.
+ */
+export async function sendPublishFeeRecoveryForListing(
+  listingId: string,
+  options: { skipMinAge?: boolean; siteOrigin?: string; nowMs?: number } = {},
+): Promise<SendResult> {
+  const loaded = await loadPublishFeeRecoveryListing(listingId)
+  if (!loaded) return { sent: false, reason: 'ineligible', eligibilityReason: 'missing' }
+
+  const listing = await withPaidFlag(loaded)
+  const ownerEmail = await ownerEmailForUser(listing.owner_id)
+  const eligibility = isEligibleForPublishFeeRecoveryEmail(listing, {
+    ownerEmail,
+    skipMinAge: options.skipMinAge,
+    nowMs: options.nowMs,
+  })
+  if (!eligibility.ok) {
+    return { sent: false, reason: 'ineligible', eligibilityReason: eligibility.reason }
+  }
+
+  const claimed = await claimPublishFeeRecoveryEmail(listingId)
+  if (!claimed) {
+    return { sent: false, reason: 'claim_failed', eligibilityReason: 'already_emailed' }
+  }
+
+  const listingCount = publishFeeRecoveryListingCount(await countPublicDirectoryListings())
+  const company = publishFeeRecoveryCompany(listing.draft?.title)
+  const content = buildPublishFeeRecoveryEmail({
+    company,
+    firstName: listing.contact_first_name,
+    listingCount,
+    siteOrigin: options.siteOrigin,
+  })
+  try {
+    publishFeeRecoveryEmailSanityCheck(content)
+  } catch (error) {
+    await clearPublishFeeRecoveryEmailClaim(listingId)
+    console.error('[publish-fee-recovery] sanity check failed', error)
+    return { sent: false, reason: 'send_failed' }
+  }
+
+  const routing = emailEnv()
+  const { to, testMode } = resolveConsoleNotificationRecipient(routing, ownerEmail!)
+  const subject = applyDirectoryEmailSubject(content.subject, testMode)
+
+  const emailResult = await sendBentoTransactionalEmail({
+    to,
+    from: recoveryFromAddress(),
+    subject,
+    html: content.html,
+    text: content.text,
+    transactional: true,
+  })
+
+  if (!emailResult.ok) {
+    await clearPublishFeeRecoveryEmailClaim(listingId)
+    console.error('[publish-fee-recovery] bento send failed', {
+      listingId,
+      error: emailResult.error,
+      status: emailResult.status,
+    })
+    return { sent: false, reason: emailResult.error === 'missing_config' ? 'missing_config' : 'send_failed' }
+  }
+
+  const eventResult = await trackBentoEvent({
+    email: to,
+    type: PUBLISH_FEE_RECOVERY_EVENT,
+    fields: {
+      listing_id: listingId,
+      company,
+      first_name: String(listing.contact_first_name || '').trim(),
+    },
+    details: {
+      listing_id: listingId,
+      company,
+      listing_count: listingCount,
+      cta_url: content.ctaUrl,
+      test_mode: testMode,
+    },
+  })
+  if (!eventResult.ok) {
+    // Email already accepted; keep the claim so we do not double-email.
+    console.error('[publish-fee-recovery] bento event failed after email', {
+      listingId,
+      error: eventResult.error,
+    })
+  }
+
+  console.info('[publish-fee-recovery] sent', { listingId, testMode })
+  return { sent: true, reason: 'sent' }
+}
+
+/** Hourly cron / secured API sweep. */
+export async function runPublishFeeRecoverySweep(options: {
+  limit?: number
+  nowMs?: number
+  siteOrigin?: string
+} = {}): Promise<{ scanned: number; sent: number; skipped: number }> {
+  const candidates = await listPublishFeeRecoveryCandidates({
+    limit: options.limit ?? 50,
+    nowMs: options.nowMs,
+  })
+  let sent = 0
+  let skipped = 0
+  for (const row of candidates) {
+    const result = await sendPublishFeeRecoveryForListing(row.id, {
+      skipMinAge: false,
+      nowMs: options.nowMs,
+      siteOrigin: options.siteOrigin,
+    })
+    if (result.sent) sent += 1
+    else skipped += 1
+  }
+  console.info('[publish-fee-recovery] sweep done', {
+    scanned: candidates.length,
+    sent,
+    skipped,
+  })
+  return { scanned: candidates.length, sent, skipped }
+}
+
+export async function sendPublishFeeRecoveryFromStripeListingId(
+  listingId: string | null | undefined,
+  options: { siteOrigin?: string } = {},
+): Promise<SendResult> {
+  const id = String(listingId || '').trim()
+  if (!id) return { sent: false, reason: 'ineligible', eligibilityReason: 'missing' }
+  return sendPublishFeeRecoveryForListing(id, {
+    skipMinAge: true,
+    siteOrigin: options.siteOrigin,
+  })
+}

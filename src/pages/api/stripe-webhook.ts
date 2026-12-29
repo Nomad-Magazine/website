@@ -14,6 +14,7 @@ import { isDirectoryPublishFeeMetadata } from '~/utils/directory-publish-fee'
 import { isDirectoryVerifiedMetadata } from '~/utils/directory-verified-offer'
 import { requireWorkerSecret } from '~/utils/directory-vote-secrets'
 import { activateNextPendingReviewFeatured } from '~/utils/directory-review-store'
+import { sendPublishFeeRecoveryFromStripeListingId } from '~/utils/directory-publish-fee-recovery-send'
 
 export const prerender = false
 
@@ -160,6 +161,31 @@ export const POST: APIRoute = async ({ request }) => {
         console.log('❌ Handling invoice payment failed')
         await handleInvoicePaymentFailed(event.data.object as Stripe.Invoice, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         break
+
+      // Unpaid publish-fee recovery (Bento). Also covered by hourly cron if these events are not enabled.
+      case 'checkout.session.expired':
+      case 'checkout.session.async_payment_failed': {
+        console.log('📭 Handling publish-fee checkout unpaid', event.type)
+        const session = event.data.object as Stripe.Checkout.Session
+        if (isDirectoryPublishFeeMetadata(session.metadata)) {
+          requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
+          await sendPublishFeeRecoveryFromStripeListingId(session.metadata?.listing_id, {
+            siteOrigin: session.metadata?.site_origin || undefined,
+          })
+        }
+        break
+      }
+      case 'payment_intent.payment_failed': {
+        console.log('📭 Handling payment_intent.payment_failed')
+        const paymentIntent = event.data.object as Stripe.PaymentIntent
+        if (isDirectoryPublishFeeMetadata(paymentIntent.metadata)) {
+          requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
+          await sendPublishFeeRecoveryFromStripeListingId(paymentIntent.metadata?.listing_id, {
+            siteOrigin: paymentIntent.metadata?.site_origin || undefined,
+          })
+        }
+        break
+      }
       
       default:
         console.log(`⚠️ Unhandled event type: ${event.type}`)

@@ -1014,6 +1014,16 @@ export function buildPublishFeeCheckoutSessionParams(
         },
       },
     },
+    // So payment_intent.payment_failed webhooks can recover unpaid listings without session lookup.
+    payment_intent_data: {
+      metadata: {
+        product_type: PUBLISH_FEE_PRODUCT_TYPE,
+        listing_id: listingId,
+        category,
+        publish_tier: tier,
+        site_origin: String(input.metadata.site_origin || ''),
+      },
+    },
     metadata: input.metadata,
   }
 
