@@ -24,6 +24,23 @@ export const PUBLISH_FEE_RECOVERY_FROM = 'hey@nomad-magazine.com'
 
 export const PUBLISH_FEE_RECOVERY_CTA_PATH = '/console/'
 
+/**
+ * Bento `/batch/emails` expects `from` as a bare author email (not `Name <addr>`).
+ * Parses DIRECTORY_FROM_EMAIL-style values down to the address only.
+ */
+export function parsePublishFeeRecoveryFromAddress(raw?: string | null): string {
+  const trimmed = String(raw || '').trim()
+  if (!trimmed) return PUBLISH_FEE_RECOVERY_FROM
+  const angle = trimmed.match(/<([^<>]+)>/)
+  if (angle?.[1]) {
+    const email = angle[1].trim()
+    if (email.includes('@')) return email
+  }
+  // Bare address (optionally with surrounding quotes / whitespace already trimmed).
+  if (/^[^\s<>]+@[^\s<>]+$/.test(trimmed)) return trimmed
+  return PUBLISH_FEE_RECOVERY_FROM
+}
+
 /** Stored on the listing when Checkout starts or Stripe reports unpaid. */
 export type PublishFeeLastUnpaidReason = 'failed' | 'expired' | 'checkout_started'
 

@@ -14,9 +14,11 @@ import {
   publishFeeRecoveryCtaUrl,
   publishFeeRecoveryEmailSanityCheck,
   publishFeeRecoveryFirstName,
+  parsePublishFeeRecoveryFromAddress,
   publishFeeRecoveryListingCount,
   resolvePublishFeeRecoveryEmailVariant,
   selectPublishFeeRecoveryCandidates,
+  PUBLISH_FEE_RECOVERY_FROM,
 } from '../src/utils/directory-publish-fee-recovery.ts'
 import {
   isConsoleHomeReturnNext,
@@ -366,6 +368,21 @@ describe('publish fee recovery idempotency helpers', () => {
   })
 })
 
+describe('publish fee recovery Bento from address', () => {
+  test('parses Name <addr> and bare addresses down to the author email', () => {
+    expect(parsePublishFeeRecoveryFromAddress('Valeria at Nomad Magazine <hey@nomad-magazine.com>')).toBe(
+      'hey@nomad-magazine.com',
+    )
+    expect(parsePublishFeeRecoveryFromAddress('hey@nomad-magazine.com')).toBe('hey@nomad-magazine.com')
+    expect(parsePublishFeeRecoveryFromAddress('  <hey@nomad-magazine.com>  ')).toBe(
+      'hey@nomad-magazine.com',
+    )
+    expect(parsePublishFeeRecoveryFromAddress('')).toBe(PUBLISH_FEE_RECOVERY_FROM)
+    expect(parsePublishFeeRecoveryFromAddress(null)).toBe(PUBLISH_FEE_RECOVERY_FROM)
+    expect(parsePublishFeeRecoveryFromAddress('not-an-email')).toBe(PUBLISH_FEE_RECOVERY_FROM)
+  })
+})
+
 describe('publish fee recovery send path contracts', () => {
   test('paid re-check sits immediately before Bento send; claim released on pre-send throw', () => {
     const { readFileSync } = require('node:fs')
@@ -389,6 +406,8 @@ describe('publish fee recovery send path contracts', () => {
     expect(source).toContain('pre-send/send failed; claim released')
     expect(source).toContain('resolvePublishFeeRecoveryEmailVariant')
     expect(source).toContain('variant,')
+    expect(source).toContain('parsePublishFeeRecoveryFromAddress')
+    expect(source).toContain('body: emailResult.body')
   })
 
   test('webhook maps failed vs expired reasons; checkout starts with checkout_started', () => {

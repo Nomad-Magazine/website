@@ -10,7 +10,7 @@ import {
   isEligibleForPublishFeeRecoveryEmail,
   isPublishFeeLastUnpaidReason,
   PUBLISH_FEE_RECOVERY_EVENT,
-  PUBLISH_FEE_RECOVERY_FROM,
+  parsePublishFeeRecoveryFromAddress,
   publishFeeRecoveryCompany,
   publishFeeRecoveryEmailSanityCheck,
   publishFeeRecoveryListingCount,
@@ -57,7 +57,8 @@ function emailEnv(): DirectoryEmailEnv {
 }
 
 function recoveryFromAddress(): string {
-  return optionalBinding('DIRECTORY_FROM_EMAIL') ?? `Valeria at Nomad Magazine <${PUBLISH_FEE_RECOVERY_FROM}>`
+  // Bento emails API requires a bare author email, not `Name <addr>`.
+  return parsePublishFeeRecoveryFromAddress(optionalBinding('DIRECTORY_FROM_EMAIL'))
 }
 
 async function withPaidFlag(
@@ -134,6 +135,8 @@ export async function sendPublishFeeRecoveryForListing(
         listingId,
         error: emailResult.error,
         status: emailResult.status,
+        // Non-2xx body (no secrets) — e.g. rejected / unknown author.
+        body: emailResult.body,
       })
       return {
         sent: false,

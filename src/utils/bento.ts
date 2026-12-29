@@ -40,7 +40,13 @@ export type BentoTransactionalEmail = {
   transactional?: boolean
 }
 
-export type BentoSendResult = { ok: boolean; status?: number; error?: string }
+export type BentoSendResult = {
+  ok: boolean
+  status?: number
+  error?: string
+  /** Truncated non-2xx response body for logging (never includes request secrets). */
+  body?: string
+}
 
 /** Queue a transactional email via Bento `/batch/emails` (copy stays versioned in code). */
 export async function sendBentoTransactionalEmail(
@@ -82,8 +88,14 @@ export async function sendBentoTransactionalEmail(
     )
     if (!response.ok) {
       const body = await response.text().catch(() => '')
-      console.error('[BENTO] Transactional email failed', response.status, body.slice(0, 300))
-      return { ok: false, status: response.status, error: 'bento_email_error' }
+      const truncated = body.slice(0, 500)
+      console.error('[BENTO] Transactional email failed', response.status, truncated)
+      return {
+        ok: false,
+        status: response.status,
+        error: 'bento_email_error',
+        body: truncated || undefined,
+      }
     }
     return { ok: true, status: response.status }
   } catch (error) {
