@@ -241,7 +241,7 @@ export function buildPublishFeeRecoveryEmail(
   const ctaUrl = options.ctaUrl?.trim() || publishFeeRecoveryCtaUrl(options.siteOrigin)
   const subject = `Your ${company} listing is almost done`
 
-  const p1 = `Your ${company} listing is saved, it just needs the €19 payment to go to review, so you won't need to fill anything in again.`
+  const p1 = `Your ${company} listing is saved and just needs the €19 payment to go to review, so you won't need to fill anything in again.`
   const p2 = `Once approved, ${company} gets a permanent listing alongside ${n}+ vetted companies for digital nomads, with your description and a direct link to your website. We review every listing, and the €19 fee keeps spam and abandoned projects out, so readers know the businesses listed there are real. It's a single payment with no subscription, edits are free, and you get a full refund if we don't approve it.`
   const p3 = `If anything goes wrong at checkout, just reply and I'll help.`
 
@@ -290,7 +290,7 @@ export function publishFeeRecoveryEmailSanityCheck(content: PublishFeeRecoveryEm
   if (!/almost done/.test(content.subject)) {
     throw new Error('Recovery subject must say listing is almost done')
   }
-  if (!/just needs the €19 payment/.test(content.text)) {
+  if (!/saved and just needs the €19 payment/.test(content.text)) {
     throw new Error('Recovery opener must cover failed and abandoned checkout')
   }
   if (/card keeps failing/i.test(blob)) {

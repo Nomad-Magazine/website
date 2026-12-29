@@ -64,8 +64,10 @@ async function withPaidFlag(
 }
 
 /**
- * Idempotent: claims the listing, re-checks unpaid, sends one Bento email + analytics event.
- * Always respects the ~1h wait from submission or last Stripe unpaid nudge.
+ * Idempotent: claims the listing, prepares the email, re-checks unpaid immediately
+ * before Bento send, then sends one transactional email + analytics event.
+ * Always respects the ~1h wait from submission, last unpaid nudge, or checkout start.
+ * Any pre-send failure releases the claim so the next hourly cron can retry.
  */
 export async function sendPublishFeeRecoveryForListing(
   listingId: string,
@@ -89,77 +91,83 @@ export async function sendPublishFeeRecoveryForListing(
     return { sent: false, reason: 'claim_failed', eligibilityReason: 'already_emailed' }
   }
 
-  // Re-check payment after claim in case Checkout completed while we were deciding.
-  const paidNow = await findActivePublishFeeOrderForListing(listingId)
-  if (paidNow) {
-    await clearPublishFeeRecoveryEmailClaim(listingId)
-    return { sent: false, reason: 'paid', eligibilityReason: 'paid' }
-  }
-
-  const listingCount = publishFeeRecoveryListingCount(await countPublicDirectoryListings())
-  const company = publishFeeRecoveryCompany(listing.draft?.title)
-  const content = buildPublishFeeRecoveryEmail({
-    company,
-    firstName: listing.contact_first_name,
-    listingCount,
-    siteOrigin: options.siteOrigin,
-  })
   try {
+    const listingCount = publishFeeRecoveryListingCount(await countPublicDirectoryListings())
+    const company = publishFeeRecoveryCompany(listing.draft?.title)
+    const content = buildPublishFeeRecoveryEmail({
+      company,
+      firstName: listing.contact_first_name,
+      listingCount,
+      siteOrigin: options.siteOrigin,
+    })
     publishFeeRecoveryEmailSanityCheck(content)
+
+    const routing = emailEnv()
+    const { to, testMode } = resolveConsoleNotificationRecipient(routing, ownerEmail!)
+    const subject = applyDirectoryEmailSubject(content.subject, testMode)
+
+    // Re-check payment immediately before Bento send (Checkout may have completed meanwhile).
+    const paidNow = await findActivePublishFeeOrderForListing(listingId)
+    if (paidNow) {
+      await clearPublishFeeRecoveryEmailClaim(listingId)
+      return { sent: false, reason: 'paid', eligibilityReason: 'paid' }
+    }
+
+    const emailResult = await sendBentoTransactionalEmail({
+      to,
+      from: recoveryFromAddress(),
+      subject,
+      html: content.html,
+      text: content.text,
+      transactional: true,
+    })
+
+    if (!emailResult.ok) {
+      await clearPublishFeeRecoveryEmailClaim(listingId)
+      console.error('[publish-fee-recovery] bento send failed', {
+        listingId,
+        error: emailResult.error,
+        status: emailResult.status,
+      })
+      return {
+        sent: false,
+        reason: emailResult.error === 'missing_config' ? 'missing_config' : 'send_failed',
+      }
+    }
+
+    const eventResult = await trackBentoEvent({
+      email: to,
+      type: PUBLISH_FEE_RECOVERY_EVENT,
+      fields: {
+        listing_id: listingId,
+        company,
+        first_name: String(listing.contact_first_name || '').trim(),
+      },
+      details: {
+        listing_id: listingId,
+        company,
+        listing_count: listingCount,
+        cta_url: content.ctaUrl,
+        test_mode: testMode,
+      },
+    })
+    if (!eventResult.ok) {
+      console.error('[publish-fee-recovery] bento event failed after email', {
+        listingId,
+        error: eventResult.error,
+      })
+    }
+
+    console.info('[publish-fee-recovery] sent', { listingId, testMode })
+    return { sent: true, reason: 'sent' }
   } catch (error) {
-    await clearPublishFeeRecoveryEmailClaim(listingId)
-    console.error('[publish-fee-recovery] sanity check failed', error)
+    await clearPublishFeeRecoveryEmailClaim(listingId).catch(() => {})
+    console.error('[publish-fee-recovery] pre-send/send failed; claim released', {
+      listingId,
+      message: error instanceof Error ? error.message : 'unknown',
+    })
     return { sent: false, reason: 'send_failed' }
   }
-
-  const routing = emailEnv()
-  const { to, testMode } = resolveConsoleNotificationRecipient(routing, ownerEmail!)
-  const subject = applyDirectoryEmailSubject(content.subject, testMode)
-
-  const emailResult = await sendBentoTransactionalEmail({
-    to,
-    from: recoveryFromAddress(),
-    subject,
-    html: content.html,
-    text: content.text,
-    transactional: true,
-  })
-
-  if (!emailResult.ok) {
-    await clearPublishFeeRecoveryEmailClaim(listingId)
-    console.error('[publish-fee-recovery] bento send failed', {
-      listingId,
-      error: emailResult.error,
-      status: emailResult.status,
-    })
-    return { sent: false, reason: emailResult.error === 'missing_config' ? 'missing_config' : 'send_failed' }
-  }
-
-  const eventResult = await trackBentoEvent({
-    email: to,
-    type: PUBLISH_FEE_RECOVERY_EVENT,
-    fields: {
-      listing_id: listingId,
-      company,
-      first_name: String(listing.contact_first_name || '').trim(),
-    },
-    details: {
-      listing_id: listingId,
-      company,
-      listing_count: listingCount,
-      cta_url: content.ctaUrl,
-      test_mode: testMode,
-    },
-  })
-  if (!eventResult.ok) {
-    console.error('[publish-fee-recovery] bento event failed after email', {
-      listingId,
-      error: eventResult.error,
-    })
-  }
-
-  console.info('[publish-fee-recovery] sent', { listingId, testMode })
-  return { sent: true, reason: 'sent' }
 }
 
 /** Hourly cron / secured API sweep — only sender. */

@@ -2,7 +2,8 @@ import { directoryReturnTo } from './directory-votes'
 
 /**
  * Build the signed-out /console/ → login redirect so UTMs and other query params
- * survive login via `next=`, and the user returns to /console/ after auth.
+ * survive login via `next=` (post-auth return) and as top-level utm_* on the login
+ * URL (GA4 reads landing-page query params; nested next= is ignored).
  */
 export function unsignedConsoleHomeLoginRedirect(searchParams: URLSearchParams): string {
   const nextUrl = new URL('https://nomad-magazine.com/console/')
@@ -10,7 +11,11 @@ export function unsignedConsoleHomeLoginRedirect(searchParams: URLSearchParams):
     nextUrl.searchParams.append(key, value)
   }
   const nextPath = directoryReturnTo(nextUrl.pathname + nextUrl.search)
-  return `/nomad-directory-edit/?${new URLSearchParams({ next: nextPath })}`
+  const loginParams = new URLSearchParams({ next: nextPath })
+  for (const [key, value] of searchParams.entries()) {
+    if (/^utm_/i.test(key) && value.trim()) loginParams.append(key, value)
+  }
+  return `/nomad-directory-edit/?${loginParams}`
 }
 
 /** True when login `next` will land back on the owner console home (with optional query). */

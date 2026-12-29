@@ -211,7 +211,7 @@ describe('publish fee recovery email rendering', () => {
     expect(withName.subject).toBe('Your OnwardSky listing is almost done')
     expect(withName.text).toContain('Hi Bilal,')
     expect(withName.text).toContain(
-      'Your OnwardSky listing is saved, it just needs the €19 payment to go to review',
+      'Your OnwardSky listing is saved and just needs the €19 payment to go to review',
     )
     expect(withName.text).toContain('alongside 312+ vetted companies')
     expect(withName.text).toContain('full refund if we don\'t approve it')
@@ -265,12 +265,37 @@ describe('publish fee recovery idempotency helpers', () => {
   })
 })
 
+describe('publish fee recovery send path contracts', () => {
+  test('paid re-check sits immediately before Bento send; claim released on pre-send throw', () => {
+    const { readFileSync } = require('node:fs')
+    const { join } = require('node:path')
+    const source = readFileSync(
+      join(import.meta.dir, '../src/utils/directory-publish-fee-recovery-send.ts'),
+      'utf8',
+    )
+    const countIdx = source.indexOf('await countPublicDirectoryListings()')
+    const paidRecheckIdx = source.indexOf(
+      '// Re-check payment immediately before Bento send',
+    )
+    const bentoCallIdx = source.indexOf('await sendBentoTransactionalEmail(')
+    expect(countIdx).toBeGreaterThan(-1)
+    expect(paidRecheckIdx).toBeGreaterThan(countIdx)
+    expect(bentoCallIdx).toBeGreaterThan(paidRecheckIdx)
+    expect(source.slice(paidRecheckIdx, bentoCallIdx)).toContain(
+      'findActivePublishFeeOrderForListing(listingId)',
+    )
+    expect(source).toContain('clearPublishFeeRecoveryEmailClaim(listingId).catch')
+    expect(source).toContain('pre-send/send failed; claim released')
+  })
+})
+
 describe('unsigned /console/ login redirect preserves UTMs and returns to console', () => {
-  test('redirect includes next=/console/ with utm params', () => {
+  test('redirect includes next=/console/ with utm params and top-level utm_* for GA4', () => {
     const params = new URLSearchParams({
       utm_source: 'bento',
       utm_medium: 'email',
       utm_campaign: 'publish_fee_recovery',
+      confirm: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
     })
     const href = unsignedConsoleHomeLoginRedirect(params)
     expect(href.startsWith('/nomad-directory-edit/?')).toBe(true)
@@ -281,6 +306,11 @@ describe('unsigned /console/ login redirect preserves UTMs and returns to consol
     expect(directoryReturnTo(next)).toContain('utm_source=bento')
     expect(directoryReturnTo(next)).toContain('utm_campaign=publish_fee_recovery')
     expect(directoryReturnTo(next).startsWith('/console/')).toBe(true)
+    // GA4 reads landing-page query; utm_* must also be top-level (not only inside next=).
+    expect(loginUrl.searchParams.get('utm_source')).toBe('bento')
+    expect(loginUrl.searchParams.get('utm_medium')).toBe('email')
+    expect(loginUrl.searchParams.get('utm_campaign')).toBe('publish_fee_recovery')
+    expect(loginUrl.searchParams.get('confirm')).toBeNull()
   })
 
   test('bare /console/ still gets next=/console/ so login returns home', () => {
