@@ -1,5 +1,6 @@
 import { SPOTLIGHT_MAX_SPONSORED } from './directory-spotlight'
 import { REVIEW_OFFER_COPY, type ReviewOffer } from './directory-review-offer'
+import { featuredBadgeApprovalEmailLine } from './directory-featured-badge'
 
 export function escapeHtml(value: string): string {
   return value
@@ -83,17 +84,19 @@ export function buildOwnerApprovalEmail(options: {
       ? `<p>${escapeHtml(upgradeLine)} <a href="${escapeHtml(upgradeUrl)}">${escapeHtml(upgradeUrl)}</a></p>\n`
       : ''
   const upgradeText = upgradeUrl && upgradeLine ? `\n${upgradeLine}\n${upgradeUrl}\n` : ''
+  const featuredBadge = options.firstPublish ? featuredBadgeApprovalEmailLine() : { html: '', text: '' }
   const html = `<p>${escapeHtml(opener)}</p>
 <p>View the directory: <a href="${escapeHtml(options.directoryUrl)}">${escapeHtml(options.directoryUrl)}</a><br />
 Manage your listing: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
-${upgradeHtml}${boostHtml}
+${upgradeHtml}${featuredBadge.html}
+${boostHtml}
 ${review.html}
 <p>— Valeria</p>`
   const text = `${opener}
 
 View the directory: ${options.directoryUrl}
 Manage your listing: ${options.consoleUrl}
-${upgradeText}
+${upgradeText}${featuredBadge.text ? `\n${featuredBadge.text}\n` : ''}
 ${boostText}
 ${review.text}
 — Valeria`

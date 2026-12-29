@@ -517,6 +517,11 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
                 View listing
               </a>
             )}
+            {publiclyVisible && (
+              <a class="link" href="/console/badges/#featured">
+                Show you’re featured
+              </a>
+            )}
             {hidden && (
               <button
                 type="button"

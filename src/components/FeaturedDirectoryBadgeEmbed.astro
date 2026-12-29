@@ -1,0 +1,306 @@
+---
+import {
+  FEATURED_BADGE_ALT,
+  FEATURED_BADGE_HEIGHT,
+  FEATURED_BADGE_OPTIONAL_NOTE,
+  FEATURED_BADGE_PLACEMENT_HINT,
+  FEATURED_BADGE_PLATFORM_TIPS,
+  FEATURED_BADGE_TRUST_COPY,
+  FEATURED_BADGE_WIDTH,
+  featuredBadgeAssetPath,
+  featuredBadgeEmbed,
+  type FeaturedBadgeVariant,
+} from '~/utils/directory-featured-badge'
+
+interface Props {
+  listingPublicId: string
+  listingTitle?: string
+  /** When true, skip the outer panel chrome (already inside a panel). */
+  compact?: boolean
+}
+
+const { listingPublicId, listingTitle = '', compact = false } = Astro.props
+const fieldId = `featured-embed-${listingPublicId}`
+const lightEmbed = featuredBadgeEmbed(listingPublicId, 'light')
+const darkEmbed = featuredBadgeEmbed(listingPublicId, 'dark')
+const lightPngEmbed = featuredBadgeEmbed(listingPublicId, 'light', 'png')
+const darkPngEmbed = featuredBadgeEmbed(listingPublicId, 'dark', 'png')
+---
+
+<section
+  class:list={['featured-badge-embed', compact && 'featured-badge-embed--compact']}
+  data-featured-badge-section
+  data-listing-id={listingPublicId}
+  aria-labelledby={`${fieldId}-heading`}
+>
+  <h3 id={`${fieldId}-heading`}>Show you’re featured</h3>
+  <p class="muted featured-badge-trust">{FEATURED_BADGE_TRUST_COPY}</p>
+  <p class="muted featured-badge-optional">{FEATURED_BADGE_OPTIONAL_NOTE}</p>
+  {listingTitle && <p class="muted">Badge for <strong>{listingTitle}</strong></p>}
+
+  <div class="featured-badge-preview-row" data-featured-preview-wrap>
+    <div class="featured-badge-preview" data-featured-preview="light">
+      <img
+        src={featuredBadgeAssetPath('light')}
+        alt={FEATURED_BADGE_ALT}
+        width={FEATURED_BADGE_WIDTH}
+        height={FEATURED_BADGE_HEIGHT}
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+    <div class="featured-badge-preview" data-featured-preview="dark" hidden>
+      <img
+        src={featuredBadgeAssetPath('dark')}
+        alt={FEATURED_BADGE_ALT}
+        width={FEATURED_BADGE_WIDTH}
+        height={FEATURED_BADGE_HEIGHT}
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+  </div>
+
+  <div class="featured-badge-variant-toggle" role="group" aria-label="Badge colour">
+    <button type="button" class="button secondary" data-featured-variant="light" aria-pressed="true">
+      Light
+    </button>
+    <button type="button" class="button secondary" data-featured-variant="dark" aria-pressed="false">
+      Dark
+    </button>
+  </div>
+
+  <label for={fieldId}>Copy-paste HTML for your website</label>
+  <textarea
+    id={fieldId}
+    readonly
+    rows="5"
+    spellcheck="false"
+    class="badge-code"
+    data-featured-code
+    data-embed-light={lightEmbed}
+    data-embed-dark={darkEmbed}
+    data-embed-light-png={lightPngEmbed}
+    data-embed-dark-png={darkPngEmbed}>{lightEmbed}</textarea
+  >
+  <div class="featured-badge-actions">
+    <button type="button" hidden class="badge-copy" data-copy-featured={fieldId}>Copy embed code</button>
+    <button type="button" hidden class="button secondary" data-copy-featured-png={fieldId}>
+      Copy PNG version
+    </button>
+  </div>
+  <noscript><p>Select and copy the HTML above to embed your badge.</p></noscript>
+  <p role="status" class="badge-copy-status" aria-live="polite"></p>
+
+  <p class="muted featured-badge-placement">{FEATURED_BADGE_PLACEMENT_HINT}</p>
+  <details class="featured-badge-platforms">
+    <summary>Instructions for WordPress, Webflow, Wix, Squarespace and Framer</summary>
+    <ul>
+      {
+        FEATURED_BADGE_PLATFORM_TIPS.map((tip) => (
+          <li>
+            <strong>{tip.platform}:</strong> {tip.tip}
+          </li>
+        ))
+      }
+    </ul>
+    <p class="muted">
+      PNG files (for builders that prefer them):{' '}
+      <a class="link" href={featuredBadgeAssetPath('light', 'png')}>light</a>
+      {' · '}
+      <a class="link" href={featuredBadgeAssetPath('dark', 'png')}>dark</a>
+    </p>
+  </details>
+</section>
+
+<style>
+  .featured-badge-embed {
+    margin-top: 8px;
+    min-width: 0;
+  }
+  .featured-badge-embed h3 {
+    margin: 0 0 8px;
+  }
+  .featured-badge-trust {
+    margin: 0 0 6px;
+  }
+  .featured-badge-optional {
+    margin: 0 0 12px;
+    font-size: 13px;
+  }
+  .featured-badge-preview-row {
+    margin: 16px 0;
+  }
+  .featured-badge-preview {
+    display: inline-flex;
+    padding: 16px;
+    border-radius: 8px;
+    background: #e7e5e4;
+  }
+  .featured-badge-preview[data-featured-preview='dark'] {
+    background: #1c1917;
+  }
+  .featured-badge-preview img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  .featured-badge-variant-toggle {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .featured-badge-variant-toggle .button[aria-pressed='true'] {
+    background: #1c1917;
+    color: #fafaf9;
+    border-color: #1c1917;
+  }
+  label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .badge-code {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    border: 1px solid #a8a29e;
+    border-radius: 8px;
+    background: #fff;
+    color: #1c1917;
+    font: 13px/1.6 monospace;
+    overflow-wrap: anywhere;
+  }
+  .featured-badge-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .badge-copy {
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: none;
+    font-weight: 700;
+    background: #facc15;
+    color: #131513;
+    cursor: pointer;
+  }
+  :is(.badge-copy, .badge-code, .featured-badge-variant-toggle .button):focus-visible {
+    outline: 3px solid #facc15;
+    outline-offset: 4px;
+  }
+  .badge-copy-status {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .featured-badge-placement {
+    margin-top: 16px;
+  }
+  .featured-badge-platforms {
+    margin-top: 12px;
+  }
+  .featured-badge-platforms summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .featured-badge-platforms ul {
+    margin: 12px 0 0;
+    padding-left: 1.2rem;
+  }
+  .featured-badge-platforms li {
+    margin-bottom: 8px;
+  }
+</style>
+
+<script>
+  import {
+    trackFeaturedBadgeSectionView,
+    trackFeaturedBadgeSnippetCopy,
+    type FeaturedBadgeAnalyticsVariant,
+  } from '~/utils/directory-featured-badge-analytics'
+
+  const sections = document.querySelectorAll<HTMLElement>('[data-featured-badge-section]')
+  const viewed = new WeakSet<HTMLElement>()
+
+  function markView(section: HTMLElement) {
+    if (viewed.has(section)) return
+    viewed.add(section)
+    trackFeaturedBadgeSectionView({ listing_id: section.dataset.listingId || '' })
+  }
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) markView(entry.target as HTMLElement)
+        }
+      },
+      { threshold: 0.35 },
+    )
+    sections.forEach((section) => observer.observe(section))
+  } else {
+    sections.forEach((section) => markView(section))
+  }
+
+  sections.forEach((section) => {
+    const maybeField = section.querySelector<HTMLTextAreaElement>('[data-featured-code]')
+    if (!(maybeField instanceof HTMLTextAreaElement)) return
+    const field: HTMLTextAreaElement = maybeField
+    let variant: FeaturedBadgeVariant = 'light'
+    type FeaturedBadgeVariant = 'light' | 'dark'
+
+    const setVariant = (next: FeaturedBadgeVariant) => {
+      variant = next
+      field.value = next === 'dark' ? field.dataset.embedDark || '' : field.dataset.embedLight || ''
+      section.querySelectorAll<HTMLElement>('[data-featured-preview]').forEach((preview) => {
+        preview.hidden = preview.dataset.featuredPreview !== next
+      })
+      section.querySelectorAll<HTMLButtonElement>('[data-featured-variant]').forEach((button) => {
+        button.setAttribute('aria-pressed', button.dataset.featuredVariant === next ? 'true' : 'false')
+      })
+    }
+
+    section.querySelectorAll<HTMLButtonElement>('[data-featured-variant]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const next = button.dataset.featuredVariant === 'dark' ? 'dark' : 'light'
+        setVariant(next)
+      })
+    })
+
+    const copySvg = section.querySelector<HTMLButtonElement>('[data-copy-featured]')
+    const copyPng = section.querySelector<HTMLButtonElement>('[data-copy-featured-png]')
+    const status = section.querySelector('[role="status"]')
+    if (copySvg) copySvg.hidden = false
+    if (copyPng) copyPng.hidden = false
+
+    async function copyText(text: string, analyticsVariant: FeaturedBadgeAnalyticsVariant) {
+      try {
+        await navigator.clipboard.writeText(text)
+        if (status) status.textContent = 'Embed code copied. Paste it into your website’s HTML.'
+      } catch {
+        field.focus()
+        field.select()
+        if (status) status.textContent = 'Code selected. Press Ctrl+C or Command+C to copy it.'
+      }
+      trackFeaturedBadgeSnippetCopy({
+        variant: analyticsVariant,
+        listing_id: section.dataset.listingId || '',
+      })
+    }
+
+    copySvg?.addEventListener('click', () => {
+      const text = variant === 'dark' ? field.dataset.embedDark || field.value : field.dataset.embedLight || field.value
+      field.value = text
+      void copyText(text, variant)
+    })
+
+    copyPng?.addEventListener('click', () => {
+      const text =
+        variant === 'dark' ? field.dataset.embedDarkPng || '' : field.dataset.embedLightPng || ''
+      if (text) field.value = text
+      void copyText(text, variant === 'dark' ? 'dark_png' : 'light_png')
+    })
+  })
+</script>

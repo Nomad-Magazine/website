@@ -99,10 +99,12 @@ const nav = isAdmin
     ]
   : [
       { href: '/console/', label: 'My listings', id: 'dashboard' },
+      { href: '/console/badges/', label: 'Your badges', id: 'badges' },
       { href: '/console/boost/', label: 'Promote', id: 'boost' },
       { href: '/console/affiliates/', label: 'Affiliate programmes', id: 'affiliates' },
       { href: '/console/partnerships/', label: 'Partnerships', id: 'partnerships' },
     ]
+const isLocalhost = Astro.url.hostname === 'localhost' || Astro.url.hostname === '127.0.0.1'
 ---
 
 <!doctype html>
@@ -111,7 +113,22 @@ const nav = isAdmin
     ><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{title} — Nomad Magazine</title><meta
       name="robots"
       content="noindex, nofollow"
-    /><link rel="icon" href="/favicon.png" /></head
+    /><link rel="icon" href="/favicon.png" />
+    {
+      !isLocalhost && (
+        <>
+          <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-XZWKPJVBR7"></script>
+          <script is:inline>
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-XZWKPJVBR7');
+            gtag('config', 'G-644SVQLMN8');
+          </script>
+        </>
+      )
+    }
+  </head
   >
   <body class="owner-console">
     <a href="#main-content" class="sr-only focus:not-sr-only">Skip to main content</a>

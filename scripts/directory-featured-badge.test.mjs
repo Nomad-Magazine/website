@@ -1,0 +1,112 @@
+import { describe, expect, test } from 'bun:test'
+import {
+  FEATURED_BADGE_ALT,
+  FEATURED_BADGE_CONSOLE_URL,
+  FEATURED_BADGE_HEIGHT,
+  FEATURED_BADGE_PLATFORM_TIPS,
+  FEATURED_BADGE_PLACEMENT_HINT,
+  FEATURED_BADGE_TRUST_COPY,
+  FEATURED_BADGE_WIDTH,
+  escapeFeaturedBadgeMarkup,
+  featuredBadgeApprovalEmailLine,
+  featuredBadgeAssetPath,
+  featuredBadgeAssetUrl,
+  featuredBadgeEmbed,
+  featuredBadgeListingPath,
+  featuredBadgeListingUrl,
+} from '../src/utils/directory-featured-badge.ts'
+import {
+  trackFeaturedBadgeSectionView,
+  trackFeaturedBadgeSnippetCopy,
+} from '../src/utils/directory-featured-badge-analytics.ts'
+
+describe('directory featured badge', () => {
+  test('listing path and tracked URL keep the stable hash', () => {
+    expect(featuredBadgeListingPath('abc-123')).toBe('/nomad_directory/#listing-abc-123')
+    const url = featuredBadgeListingUrl('abc-123', 'dark')
+    expect(url.startsWith('https://nomad-magazine.com/nomad_directory/?')).toBe(true)
+    expect(url).toContain('utm_source=directory_badge')
+    expect(url).toContain('utm_medium=referral')
+    expect(url).toContain('utm_campaign=featured_badge')
+    expect(url).toContain('utm_content=dark')
+    expect(url).toContain('ref=directory_badge')
+    expect(url.endsWith('#listing-abc-123')).toBe(true)
+  })
+
+  test('embed uses plain link without rel and brand alt text', () => {
+    const embed = featuredBadgeEmbed('listing-1', 'light')
+    expect(embed).toContain('<a href="https://nomad-magazine.com/nomad_directory/?')
+    expect(embed).toContain('#listing-listing-1')
+    expect(embed).toContain(`alt="${FEATURED_BADGE_ALT}"`)
+    expect(embed).toContain(`width="${FEATURED_BADGE_WIDTH}"`)
+    expect(embed).toContain(`height="${FEATURED_BADGE_HEIGHT}"`)
+    expect(embed).toContain(featuredBadgeAssetUrl('light', 'svg'))
+    expect(embed).not.toMatch(/\srel=/)
+    expect(embed).not.toMatch(/noopener|noreferrer|nofollow/i)
+    expect(embed.toLowerCase()).not.toContain('boost')
+    expect(embed.toLowerCase()).not.toContain('seo')
+  })
+
+  test('png embed points at png assets', () => {
+    const embed = featuredBadgeEmbed('x', 'dark', 'png')
+    expect(embed).toContain(featuredBadgeAssetPath('dark', 'png'))
+    expect(featuredBadgeAssetPath('light', 'svg')).toBe(
+      '/images/directory-featured-badge/featured-light.svg',
+    )
+  })
+
+  test('empty listing id yields empty embed', () => {
+    expect(featuredBadgeEmbed('')).toBe('')
+    expect(featuredBadgeEmbed('   ')).toBe('')
+  })
+
+  test('markup escaping for alt helpers', () => {
+    expect(escapeFeaturedBadgeMarkup(`a&b<"'>`)).toBe('a&amp;b&lt;&quot;&apos;&gt;')
+  })
+
+  test('owner-facing copy avoids SEO promises and boost language', () => {
+    const blob = [
+      FEATURED_BADGE_TRUST_COPY,
+      FEATURED_BADGE_PLACEMENT_HINT,
+      ...FEATURED_BADGE_PLATFORM_TIPS.map((t) => `${t.platform}: ${t.tip}`),
+      featuredBadgeApprovalEmailLine().html,
+      featuredBadgeApprovalEmailLine().text,
+    ].join('\n')
+    expect(blob.toLowerCase()).not.toContain('boost')
+    expect(blob.toLowerCase()).not.toMatch(/\bseo\b|ranking|pagerank|backlink|domain rating|ahrefs/i)
+    expect(FEATURED_BADGE_PLATFORM_TIPS.map((t) => t.platform)).toEqual([
+      'WordPress',
+      'Webflow',
+      'Wix',
+      'Squarespace',
+      'Framer',
+    ])
+    expect(FEATURED_BADGE_PLACEMENT_HINT.toLowerCase()).toContain('footer')
+  })
+
+  test('approval email line links to the console featured section', () => {
+    const line = featuredBadgeApprovalEmailLine()
+    expect(line.html).toContain(FEATURED_BADGE_CONSOLE_URL)
+    expect(line.html).toContain('Optional:')
+    expect(line.text).toContain(FEATURED_BADGE_CONSOLE_URL)
+  })
+
+  test('analytics helpers fire gtag when available and never throw', () => {
+    const events = []
+    globalThis.window = {
+      gtag(...args) {
+        events.push(args)
+      },
+    }
+    trackFeaturedBadgeSectionView({ listing_id: 'abc' })
+    trackFeaturedBadgeSnippetCopy({ variant: 'light', listing_id: 'abc' })
+    expect(events).toEqual([
+      ['event', 'directory_featured_badge_section_view', { listing_id: 'abc' }],
+      ['event', 'directory_featured_badge_snippet_copy', { variant: 'light', listing_id: 'abc' }],
+    ])
+    globalThis.window = { gtag: undefined }
+    expect(() => trackFeaturedBadgeSectionView()).not.toThrow()
+    expect(() => trackFeaturedBadgeSnippetCopy({ variant: 'dark_png' })).not.toThrow()
+    delete globalThis.window
+  })
+})
