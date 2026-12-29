@@ -10,13 +10,17 @@ import {
   ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE,
   ADD_LISTING_BOOST_SUBLINE,
   ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
+  ADD_LISTING_DRAFT_VERSION,
   CONSOLE_BOOST_ADD_LISTING_HREF,
   CONSOLE_BOOST_ELIGIBILITY_NOTE,
+  addListingBoostSubline,
   addListingBoostWaitlistNote,
   ADD_LISTING_STEPS,
   addListingBoostNote,
   addListingPayload,
   emptyAddListing,
+  migrateAddListingDraftBoost,
+  migrateAddListingDraftStep,
   normalizeEmailOtp,
   normalizeWebsite,
   validateAddListing,
@@ -65,6 +69,8 @@ describe('add-listing wizard', () => {
     expect(ADD_LISTING_BOOST_HEADING).toMatch(/discovered first/i)
     expect(ADD_LISTING_BOOST_SUBLINE).toContain('260+')
     expect(ADD_LISTING_BOOST_SUBLINE).toContain('Featured')
+    expect(addListingBoostSubline(287)).toContain('280+')
+    expect(addListingBoostSubline(0)).toContain('260+')
     expect(ADD_LISTING_BOOST_SCARCITY).toBe('Only 4 Featured spots')
     expect(ADD_LISTING_BOOST_SOLD_OUT_COPY).toBe(
       'All 4 Featured spots are taken. Continue with a standard listing.',
@@ -165,6 +171,21 @@ describe('add-listing wizard', () => {
     const noted = buildAdminSubmissionEmail({ ...base, note: 'Owner is interested in <Boost>' })
     expect(noted.text).toContain('Owner is interested in <Boost>')
     expect(noted.html).toContain('Owner is interested in &lt;Boost&gt;')
+  })
+
+  test('draft resume maps pre-Overview step indexes and resets Spotlight default', () => {
+    expect(ADD_LISTING_DRAFT_VERSION).toBe(2)
+    // Old multi_step: business=0 … verify=4 → shift +1 after intro
+    expect(migrateAddListingDraftStep({ step: 0, draftVersion: 1, maxStep: 5 })).toBe(1)
+    expect(migrateAddListingDraftStep({ step: 3, draftVersion: 1, maxStep: 5 })).toBe(4)
+    expect(migrateAddListingDraftStep({ step: 4, draftVersion: 1, maxStep: 5 })).toBe(5)
+    // Current version keeps the stored index
+    expect(migrateAddListingDraftStep({ step: 2, draftVersion: 2, maxStep: 5 })).toBe(2)
+    expect(migrateAddListingDraftStep({ step: 9, draftVersion: 2, maxStep: 5 })).toBe(5)
+    expect(migrateAddListingDraftBoost('monthly', 1)).toBe('free')
+    expect(migrateAddListingDraftBoost('yearly', 1)).toBe('free')
+    expect(migrateAddListingDraftBoost('monthly', 2)).toBe('monthly')
+    expect(migrateAddListingDraftBoost('free', 2)).toBe('free')
   })
 
   test('magic link may return to the wizard', () => {

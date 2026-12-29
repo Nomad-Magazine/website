@@ -12,6 +12,13 @@ import { sortDirectoryEntriesByPriority } from '~/utils/directory-verified-offer
 import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
+import { env } from 'cloudflare:workers'
+import {
+  DIRECTORY_PUBLISH_FEE_CONFIG,
+  DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
+  directoryCtaSupportLine,
+  isDirectoryPublishFeeEnabled,
+} from '~/utils/directory-publish-fee'
 
 const [managedRecords, updates, activeSponsorRows, activeVerifiedRows] = await Promise.all([
   getPublishedDirectoryRecords().catch(() => null),
@@ -43,6 +50,14 @@ if (managedRecords === null && !entries.length) {
 Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate')
 const total = entries.length
 const categories = getDirectoryCategories(entries)
+const publishFeeEnabled = isDirectoryPublishFeeEnabled(
+  (env as unknown as Record<string, string | undefined>)[DIRECTORY_PUBLISH_FEE_ENABLED_ENV],
+)
+const directoryCtaSupport = directoryCtaSupportLine({
+  feeEnabled: publishFeeEnabled,
+  allCategories: DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
+  listingCount: total,
+})
 const canonical = `${Astro.site}nomad_directory/`
 const description = 'Explore digital nomad tools, coliving, coworking spaces and communities. Search the Nomad Directory for services, member offers and resources for remote work.'
 const seo: SEOProps = {
@@ -108,7 +123,7 @@ const seo: SEOProps = {
             </a>
           </div>
           <p class="max-w-xl text-sm text-gray-400 text-center">
-            Building for nomads? Get a permanent place in our curated directory alongside {total} vetted businesses. €19 once, full refund if we don’t approve your listing.
+            {directoryCtaSupport}
           </p>
         </div>
       </div>
@@ -276,7 +291,7 @@ const seo: SEOProps = {
             <div class="mt-16 bg-yellow-400/10 border border-yellow-400/20 rounded-2xl p-10 text-center" data-track-placement="directory bottom CTA">
               <h2 class="text-2xl font-bold text-white mb-4">Building for nomads?</h2>
               <p class="text-gray-300 mb-6 max-w-xl mx-auto">
-                Get a permanent place in our curated directory alongside {total} vetted businesses. €19 once, full refund if we don’t approve your listing.
+                {directoryCtaSupport}
               </p>
               <div class="flex justify-center gap-4 flex-wrap">
                 <DirectoryJoinDatabaseLink />

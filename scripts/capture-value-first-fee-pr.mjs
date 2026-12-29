@@ -86,7 +86,7 @@ async function shot(page, name, width, height, { fullPage = false } = {}) {
 }
 
 async function seedPromote(page, base, variant) {
-  // before (prod): no intro step. after (local): intro is step 0.
+  // before (prod): no intro step. after (local): intro is step 0 (v2 draft key).
   const step =
     phase === 'before'
       ? variant === 'single_page'
@@ -95,16 +95,17 @@ async function seedPromote(page, base, variant) {
       : variant === 'single_page'
         ? 3
         : 4
+  const storageKey = phase === 'before' ? 'nomad-directory-add-v1' : 'nomad-directory-add-v2'
   await page.goto(`${base}/nomad-directory-add/?form_variant=${variant}`, {
     waitUntil: 'networkidle',
     timeout: 60_000,
   })
   await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
   await page.evaluate(
-    ({ step, variant }) => {
+    ({ step, variant, storageKey }) => {
       localStorage.setItem('nomad-directory-add-form-variant', variant)
       localStorage.setItem(
-        'nomad-directory-add-v1',
+        storageKey,
         JSON.stringify({
           values: {
             title: 'Harbor Desk Coworking',
@@ -122,10 +123,11 @@ async function seedPromote(page, base, variant) {
           step,
           logo: 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=',
           sentTo: '',
+          draftVersion: 2,
         }),
       )
     },
-    { step, variant },
+    { step, variant, storageKey },
   )
   await page.goto(`${base}/nomad-directory-add/?form_variant=${variant}`, {
     waitUntil: 'networkidle',
@@ -155,8 +157,7 @@ async function captureAt(base) {
 
   try {
     for (const width of [1280, 390]) {
-      // Tall enough to include value pitch + price + continue on the intro step.
-      const height = width === 1280 ? 1500 : 1800
+      const height = width === 1280 ? 1600 : 2000
 
       // First screen multi_step
       await page.goto(`${base}/nomad-directory-add/?form_variant=multi_step`, {
@@ -167,6 +168,7 @@ async function captureAt(base) {
       await page.evaluate(() => {
         localStorage.setItem('nomad-directory-add-form-variant', 'multi_step')
         localStorage.removeItem('nomad-directory-add-v1')
+        localStorage.removeItem('nomad-directory-add-v2')
       })
       await page.goto(`${base}/nomad-directory-add/?form_variant=multi_step`, {
         waitUntil: 'networkidle',
@@ -175,15 +177,16 @@ async function captureAt(base) {
       await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
       if (phase === 'after') {
         await page.waitForSelector('[data-value-intro]', { timeout: 15_000 })
+        await page.waitForSelector('[data-intro-card-preview]', { timeout: 10_000 })
         await page.waitForSelector('[data-social-proof]', { timeout: 10_000 })
       }
-      // Full-page intro so price, logos, and Continue are visible in the PR.
       files.push(await shot(page, 'first-screen-multi', width, height, { fullPage: true }))
 
       // First screen single_page
       await page.evaluate(() => {
         localStorage.setItem('nomad-directory-add-form-variant', 'single_page')
         localStorage.removeItem('nomad-directory-add-v1')
+        localStorage.removeItem('nomad-directory-add-v2')
       })
       await page.goto(`${base}/nomad-directory-add/?form_variant=single_page`, {
         waitUntil: 'networkidle',
@@ -192,7 +195,38 @@ async function captureAt(base) {
       await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
       files.push(await shot(page, 'first-screen-single', width, height, { fullPage: true }))
 
-      // Promote multi_step — scroll plans into view for after shots
+      // Rollback first screen (gated hero, no all-categories value pitch)
+      if (phase === 'after') {
+        await page.evaluate(() => {
+          localStorage.setItem('nomad-directory-add-form-variant', 'multi_step')
+          localStorage.removeItem('nomad-directory-add-v1')
+          localStorage.removeItem('nomad-directory-add-v2')
+        })
+        await page.goto(`${base}/nomad-directory-add/?form_variant=multi_step`, {
+          waitUntil: 'networkidle',
+          timeout: 60_000,
+        })
+        await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+        await page.evaluate(() => {
+          const root = document.getElementById('add-listing')
+          root.dataset.publishFeeAllCategories = '0'
+          const intro = document.getElementById('add-listing-intro')
+          if (intro) {
+            intro.classList.remove('hidden')
+            intro.textContent =
+              'Most categories are free; high-volume categories (eSIM, TravelTech, Software, App) are €19 once for a permanent listing. Edits stay free anytime. Every listing is reviewed before it goes live.'
+          }
+          for (const el of document.querySelectorAll('[data-why-not-free], [data-value-price]')) {
+            el.classList.add('hidden')
+          }
+          const next = document.getElementById('wizard-next')
+          if (next) next.textContent = 'Continue — create my listing'
+        })
+        await page.waitForTimeout(200)
+        files.push(await shot(page, 'rollback-first-screen-multi', width, height, { fullPage: true }))
+      }
+
+      // Promote multi_step
       await seedPromote(page, base, 'multi_step')
       if (phase === 'after') {
         await page.evaluate(() => {
@@ -202,6 +236,35 @@ async function captureAt(base) {
         files.push(await shot(page, 'promote-multi', width, 900, { fullPage: true }))
       } else {
         files.push(await shot(page, 'promote-multi', width, 900))
+      }
+
+      // Done screens (publish fee pending / unconfirmed)
+      if (phase === 'after') {
+        await page.goto(`${base}/nomad-directory-add/?form_variant=multi_step`, {
+          waitUntil: 'networkidle',
+          timeout: 60_000,
+        })
+        await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+        await page.evaluate(() => {
+          document.getElementById('wizard')?.classList.add('hidden')
+          document.getElementById('wizard-progress')?.classList.add('hidden')
+          const done = document.getElementById('state-done')
+          done?.classList.remove('hidden')
+          const heading = document.getElementById('done-heading')
+          if (heading) {
+            heading.textContent = 'Your listing is saved — finish your €19 listing to send it for review'
+          }
+          const title = document.getElementById('done-title')
+          if (title) title.textContent = 'Harbor Desk Coworking'
+          document.getElementById('done-publish-fee-pending')?.classList.remove('hidden')
+          const pay = document.getElementById('done-complete-payment')
+          if (pay) {
+            pay.hidden = false
+            pay.textContent = 'Finish my €19 listing'
+          }
+        })
+        await page.waitForTimeout(200)
+        files.push(await shot(page, 'done-publish-fee-pending', width, 900))
       }
 
       // Directory CTA

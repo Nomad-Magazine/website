@@ -24,6 +24,7 @@ import {
   publishFeeRefundIdempotencyKey,
   publishFeeRejectRefundPlan,
   publishFeeSubjectAfterUpdate,
+  directoryCtaSupportLine,
   publishFeeMarketingCopy,
   publishFeeUiCopy,
   requiresPublishFee,
@@ -142,21 +143,23 @@ describe('directory publish fee gating', () => {
     for (const copy of [allCopy, gatedCopy]) {
       expect(copy.whyFeeHeading).toMatch(/Why isn’t it free/i)
       expect(copy.whyFeeReason).toMatch(/spam/i)
-      expect(copy.whyFeeReason).toMatch(/real, reviewed projects/i)
+      expect(copy.whyFeeReason).toMatch(/reviewed companies/i)
       expect(copy.whyFeeReason).not.toMatch(/hard to verify/i)
       expect(copy.whyFeeReasonShort).toMatch(/spam/i)
       expect(copy.whyFeeIncludes).toMatch(/permanent listing/i)
       expect(copy.whyFeeIncludes).toMatch(/no subscription/i)
       expect(copy.whyFeeIncludes).toMatch(/Edits anytime stay free/i)
-      expect(copy.whyFeeIncludes).toMatch(/UTM/i)
       expect(copy.priceLine).toMatch(/€19 once/i)
       expect(copy.refundLine).toMatch(/full refund/i)
       expect(copy.publishButton).toMatch(/Publish my listing — €19 once/)
-      expect(copy.continueButton).toMatch(/Continue — create my listing/)
       expect(copy.whyFeeHeading).not.toMatch(/\bboost\b/i)
       expect(copy.whyFeeReason).not.toMatch(/\bboost\b/i)
       expect(copy.whyFeeIncludes).not.toMatch(/\bboost\b/i)
+      expect(copy.donePendingHeading).toMatch(/finish your €19 listing/i)
+      expect(copy.donePayButton).toMatch(/Finish my €19 listing/i)
     }
+    expect(allCopy.continueButton).toMatch(/Start my listing — pay €19 only at the end/)
+    expect(gatedCopy.continueButton).toMatch(/Continue — create my listing/)
     expect(allCopy.soldOutSubmit).toMatch(/€19 once/i)
     expect(allCopy.soldOutSubmit).not.toMatch(/Submit free/i)
     expect(gatedCopy.soldOutSubmit).toMatch(/€19 once/i)
@@ -191,7 +194,9 @@ describe('directory publish fee gating', () => {
     expect(page).toContain('data-value-intro')
     expect(page).toContain('data-why-not-free')
     expect(page).toContain('data-publish-fee-why-reason')
-    expect(page).toContain('data-publish-fee-why-includes')
+    expect(page).toContain('data-intro-card-preview')
+    expect(page).toContain('data-publish-fee-all-categories')
+    expect(page).toContain('showValueFirstPitch')
     expect(page).toContain('data-social-proof')
     expect(page).not.toMatch(/This category is crowded/)
     expect(page).not.toMatch(/other categories stay free/i)
@@ -201,12 +206,27 @@ describe('directory publish fee gating', () => {
     expect(PUBLISH_FEE_COPY.noticeBody).toMatch(/real, reviewed projects/i)
     expect(PUBLISH_FEE_COPY.whyFeeHeading).toMatch(/Why isn’t it free/i)
     expect(PUBLISH_FEE_COPY.whyFeeReason).not.toMatch(/hard to verify/i)
+    expect(PUBLISH_FEE_COPY.continueButton).toMatch(/Start my listing — pay €19 only at the end/)
     // Active all-categories copy must never say "boost"
     expect(PUBLISH_FEE_COPY.heroAll).not.toMatch(/\bboost\b/i)
     expect(PUBLISH_FEE_COPY.noticeBody).not.toMatch(/\bboost\b/i)
     expect(PUBLISH_FEE_COPY.singlePagePaidHint).not.toMatch(/\bboost\b/i)
     expect(PUBLISH_FEE_COPY.whyFeeReason).not.toMatch(/\bboost\b/i)
     expect(PUBLISH_FEE_COPY.whyFeeIncludes).not.toMatch(/\bboost\b/i)
+  })
+
+  test('directory CTA support line respects fee switch and allCategories', () => {
+    expect(directoryCtaSupportLine({ feeEnabled: false, listingCount: 290 })).not.toMatch(/€19/)
+    expect(directoryCtaSupportLine({ feeEnabled: false, listingCount: 290 })).toMatch(/290 vetted/)
+    expect(
+      directoryCtaSupportLine({ feeEnabled: true, allCategories: true, listingCount: 290 }),
+    ).toMatch(/€19 once/)
+    expect(
+      directoryCtaSupportLine({ feeEnabled: true, allCategories: false, listingCount: 290 }),
+    ).toMatch(/Most categories are free/)
+    expect(
+      directoryCtaSupportLine({ feeEnabled: true, allCategories: false, listingCount: 290 }),
+    ).toMatch(/eSIM, TravelTech, Software, App/)
   })
 
   test('price is 1900 EUR cents', () => {

@@ -65,6 +65,43 @@ export function mergeAddListingDraft(saved?: Partial<AddListingValues> | null): 
   return { ...emptyAddListing, ...(saved || {}) }
 }
 
+/**
+ * Draft schema version. v1 had no Overview step; v2 prepends intro and defaults Promote to Standard.
+ * Bump the storage key when the step list changes so old indexes don't land people on the wrong step.
+ */
+export const ADD_LISTING_DRAFT_VERSION = 2 as const
+export const ADD_LISTING_DRAFT_STORAGE_KEY = 'nomad-directory-add-v2'
+/** Pre-Overview drafts (business-first multi_step / details-first single_page). */
+export const ADD_LISTING_DRAFT_STORAGE_KEY_LEGACY = 'nomad-directory-add-v1'
+
+/** Shift a pre-Overview step index forward by one (intro was prepended). */
+export function migrateAddListingDraftStep(options: {
+  step: number
+  /** Missing / < 2 means a pre-Overview draft. */
+  draftVersion?: number | null
+  maxStep: number
+}): number {
+  const raw = Number(options.step)
+  let step = Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0
+  const version = typeof options.draftVersion === 'number' ? options.draftVersion : 1
+  if (version < ADD_LISTING_DRAFT_VERSION) step += 1
+  return Math.min(step, Math.max(0, options.maxStep))
+}
+
+/**
+ * Pre-Overview drafts may have Monthly Spotlight still selected from an older default.
+ * Migrated drafts always resume on Standard; current-version drafts keep an explicit choice.
+ */
+export function migrateAddListingDraftBoost(
+  boost: string | null | undefined,
+  draftVersion?: number | null,
+): AddListingBoost {
+  const version = typeof draftVersion === 'number' ? draftVersion : 1
+  if (version < ADD_LISTING_DRAFT_VERSION) return 'free'
+  if (boost === 'monthly' || boost === 'yearly' || boost === 'free') return boost
+  return 'free'
+}
+
 /** Options shown on the upsell step; paid prices match Stripe Spotlight (console /console/boost/). */
 export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPlan> = {
   monthly: {
@@ -96,10 +133,17 @@ export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPla
 export const ADD_LISTING_BOOST_HEADING = 'Get discovered first by nomads planning their next move'
 
 /**
- * Live directory `numberOfItems` was 267 (2026-12-14). Round down to nearest 10 for honest scarcity copy.
+ * Promote scarcity subline with a live listing count (rounded down to nearest 10).
  * Public card still shows the SPONSORED disclosure label; marketing uses “Featured”.
  */
-export const ADD_LISTING_BOOST_SUBLINE = 'Stand out from 260+ listings. Only 4 Featured spots available.'
+export function addListingBoostSubline(listingCount: number): string {
+  const n =
+    Number.isFinite(listingCount) && listingCount > 0 ? Math.floor(listingCount / 10) * 10 : 260
+  return `Stand out from ${n}+ listings. Only 4 Featured spots available.`
+}
+
+/** Fallback when a live count is unavailable (same rounding rule as {@link addListingBoostSubline}). */
+export const ADD_LISTING_BOOST_SUBLINE = addListingBoostSubline(260)
 
 /** Benefit bullets for the Promote / Featured upsell step (shared with the page for a single source of copy). */
 export const ADD_LISTING_BOOST_BENEFITS = [
