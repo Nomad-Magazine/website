@@ -24,8 +24,12 @@ import {
   publishFeeRefundIdempotencyKey,
   publishFeeRejectRefundPlan,
   publishFeeSubjectAfterUpdate,
+  directoryCtaSupportLine,
   publishFeeMarketingCopy,
   publishFeeUiCopy,
+  publishFeeValueBenefits,
+  PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_ALL,
+  PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_GATED,
   requiresPublishFee,
   resolvePublishFeePriceId,
   shouldBecomePublishFeeSubjectOnUpdate,
@@ -122,48 +126,56 @@ describe('directory publish fee gating', () => {
   test('UI copy reflects all-categories vs crowded-only', () => {
     const allCopy = publishFeeUiCopy(onAll)
     expect(allCopy.hero).toBe(PUBLISH_FEE_COPY.heroAll)
-    expect(allCopy.noticeBody).toContain('Every new Nomad Directory listing')
+    expect(allCopy.noticeBody).toMatch(/€19 once/i)
+    expect(allCopy.noticeBody).toMatch(/real, reviewed projects/i)
     expect(allCopy.noticeBody).not.toMatch(/crowded/i)
     expect(allCopy.hero).not.toMatch(/\bboost\b/i)
-    expect(allCopy.hero).toMatch(/editing an existing listing stays free/i)
+    expect(allCopy.hero).toMatch(/€19 once/i)
     expect(allCopy.hero).not.toMatch(/listing is free/i)
     const gatedCopy = publishFeeUiCopy(on)
     expect(gatedCopy.hero).toBe(PUBLISH_FEE_COPY.heroGated)
-    expect(gatedCopy.noticeBody).toMatch(/crowded/i)
+    expect(gatedCopy.noticeBody).toMatch(/high-volume/i)
     expect(gatedCopy.hero).toMatch(/Most categories are free/i)
     expect(gatedCopy.hero).toMatch(/eSIM, TravelTech, Software, App/)
     expect(gatedCopy.hero).not.toMatch(/listing is free\./i)
   })
 
-  test('Why €19 fee explanation is shared for both fee scopes', () => {
+  test('Why isn’t it free explanation is buyer-benefit and shared for both fee scopes', () => {
     const allCopy = publishFeeUiCopy(onAll)
     const gatedCopy = publishFeeUiCopy(on)
     for (const copy of [allCopy, gatedCopy]) {
-      expect(copy.whyFeeHeading).toBe('Why €19?')
-      expect(copy.whyFeeReason).toMatch(/hard to verify/i)
-      expect(copy.whyFeeReason).toMatch(/established projects/i)
-      expect(copy.whyFeeReason).toMatch(/reliable/i)
+      expect(copy.whyFeeHeading).toMatch(/Why isn’t it free/i)
+      expect(copy.whyFeeReason).toMatch(/spam/i)
+      expect(copy.whyFeeReason).toMatch(/reviewed companies/i)
+      expect(copy.whyFeeReason).not.toMatch(/hard to verify/i)
+      expect(copy.whyFeeReasonShort).toMatch(/spam/i)
       expect(copy.whyFeeIncludes).toMatch(/permanent listing/i)
       expect(copy.whyFeeIncludes).toMatch(/no subscription/i)
       expect(copy.whyFeeIncludes).toMatch(/Edits anytime stay free/i)
-      expect(copy.whyFeeIncludes).toMatch(/UTM/i)
+      expect(copy.priceLine).toMatch(/€19 once/i)
+      expect(copy.refundLine).toMatch(/full refund/i)
+      expect(copy.publishButton).toMatch(/Publish my listing — €19 once/)
       expect(copy.whyFeeHeading).not.toMatch(/\bboost\b/i)
       expect(copy.whyFeeReason).not.toMatch(/\bboost\b/i)
       expect(copy.whyFeeIncludes).not.toMatch(/\bboost\b/i)
+      expect(copy.donePendingHeading).toMatch(/finish your €19 listing/i)
+      expect(copy.donePayButton).toMatch(/Finish my €19 listing/i)
     }
-    expect(allCopy.soldOutSubmit).toMatch(/€19 publish fee/i)
+    expect(allCopy.continueButton).toMatch(/Start my listing — pay €19 only at the end/)
+    expect(gatedCopy.continueButton).toMatch(/Continue — create my listing/)
+    expect(allCopy.soldOutSubmit).toMatch(/€19 once/i)
     expect(allCopy.soldOutSubmit).not.toMatch(/Submit free/i)
-    expect(gatedCopy.soldOutSubmit).toMatch(/€19 publish fee/i)
+    expect(gatedCopy.soldOutSubmit).toMatch(/€19 once/i)
     expect(gatedCopy.soldOutSubmit).not.toMatch(/Submit free/i)
   })
 
   test('marketing CTA copy adapts to allCategories and fee-off rollback', () => {
     const all = publishFeeMarketingCopy({ allCategories: true })
-    expect(all.marketingTierPrice).toBe('€19 one-time')
-    expect(all.marketingCta).toBe('Submit to Directory')
+    expect(all.marketingTierPrice).toBe('€19 once')
+    expect(all.marketingCta).toBe('List your business')
     expect(all.marketingCta).not.toMatch(/free/i)
     expect(all.marketingIntro).not.toMatch(/free directory listing/i)
-    expect(all.featureSoldOutCta).toBe('Add your business →')
+    expect(all.featureSoldOutCta).toBe('List your business →')
     expect(all.featureSoldOutCta).not.toMatch(/for free/i)
 
     const gated = publishFeeMarketingCopy({ allCategories: false })
@@ -171,32 +183,101 @@ describe('directory publish fee gating', () => {
     expect(gated.marketingTierBlurb).toMatch(/Most categories are free/i)
     expect(gated.marketingTierBlurb).toMatch(/eSIM, TravelTech, Software, App/)
     expect(gated.marketingIntro).toMatch(/free for most categories/i)
-    expect(gated.featureSoldOutCta).toBe('Add your business →')
+    expect(gated.featureSoldOutCta).toBe('List your business →')
 
     const feeOff = publishFeeMarketingCopy({ feeEnabled: false })
     expect(feeOff.marketingTierPrice).toBe('Free')
-    expect(feeOff.marketingCta).toBe('Submit to Directory (Free)')
-    expect(feeOff.featureSoldOutCta).toBe('Add your business for free →')
+    expect(feeOff.marketingCta).toBe('List your business')
+    expect(feeOff.featureSoldOutCta).toBe('List your business →')
   })
 
-  test('add-listing page copy uses permanent publish fee wording when allCategories', () => {
+  test('add-listing page copy uses value-first publish fee wording when allCategories', () => {
     const page = readFileSync(path.join(import.meta.dir, '../src/pages/nomad-directory-add.astro'), 'utf8')
     expect(page).toContain('publishFeeUiCopy')
-    expect(page).toContain('data-publish-fee-why')
+    expect(page).toContain('data-value-intro')
+    expect(page).toContain('data-why-not-free')
     expect(page).toContain('data-publish-fee-why-reason')
-    expect(page).toContain('data-publish-fee-why-includes')
+    expect(page).toContain('data-intro-card-preview')
+    expect(page).toContain('data-publish-fee-all-categories')
+    expect(page).toContain('showValueFirstPitch')
+    expect(page).toContain('data-social-proof')
     expect(page).not.toMatch(/This category is crowded/)
     expect(page).not.toMatch(/other categories stay free/i)
-    expect(PUBLISH_FEE_COPY.heroAll).toContain('one-time €19 permanent publish fee')
-    expect(PUBLISH_FEE_COPY.heroAll).toMatch(/editing an existing listing stays free/i)
-    expect(PUBLISH_FEE_COPY.noticeBody).toContain('Every new Nomad Directory listing')
-    expect(PUBLISH_FEE_COPY.whyFeeHeading).toBe('Why €19?')
+    expect(page).not.toMatch(/hard to verify/i)
+    expect(PUBLISH_FEE_COPY.heroAll).toMatch(/€19 once/i)
+    expect(PUBLISH_FEE_COPY.heroAll).toMatch(/No subscription/i)
+    expect(PUBLISH_FEE_COPY.noticeBody).toMatch(/real, reviewed projects/i)
+    expect(PUBLISH_FEE_COPY.whyFeeHeading).toMatch(/Why isn’t it free/i)
+    expect(PUBLISH_FEE_COPY.whyFeeReason).not.toMatch(/hard to verify/i)
+    expect(PUBLISH_FEE_COPY.continueButton).toMatch(/Start my listing — pay €19 only at the end/)
     // Active all-categories copy must never say "boost"
     expect(PUBLISH_FEE_COPY.heroAll).not.toMatch(/\bboost\b/i)
     expect(PUBLISH_FEE_COPY.noticeBody).not.toMatch(/\bboost\b/i)
     expect(PUBLISH_FEE_COPY.singlePagePaidHint).not.toMatch(/\bboost\b/i)
     expect(PUBLISH_FEE_COPY.whyFeeReason).not.toMatch(/\bboost\b/i)
     expect(PUBLISH_FEE_COPY.whyFeeIncludes).not.toMatch(/\bboost\b/i)
+  })
+
+  test('directory CTA support line respects fee switch and allCategories', () => {
+    expect(directoryCtaSupportLine({ feeEnabled: false, listingCount: 290 })).not.toMatch(/€19/)
+    expect(directoryCtaSupportLine({ feeEnabled: false, listingCount: 290 })).toMatch(/290 vetted/)
+    expect(
+      directoryCtaSupportLine({ feeEnabled: true, allCategories: true, listingCount: 290 }),
+    ).toMatch(/€19 once/)
+    expect(
+      directoryCtaSupportLine({ feeEnabled: true, allCategories: false, listingCount: 290 }),
+    ).toMatch(/Most categories are free/)
+    expect(
+      directoryCtaSupportLine({ feeEnabled: true, allCategories: false, listingCount: 290 }),
+    ).toMatch(/eSIM, TravelTech, Software, App/)
+  })
+
+  test('What you get permanent-home bullet is neutral in rollback mode', () => {
+    const all = publishFeeValueBenefits(true)
+    const gated = publishFeeValueBenefits(false)
+    expect(all.at(-1)).toBe(PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_ALL)
+    expect(all.at(-1)).toMatch(/pay once/i)
+    expect(gated.at(-1)).toBe(PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_GATED)
+    expect(gated.at(-1)).not.toMatch(/pay once/i)
+    expect(gated.at(-1)).toMatch(/free edits anytime/i)
+  })
+
+  test('rollback mode: free category (Coworking) submits without publish-fee checkout', () => {
+    const rollback = {
+      enabled: true,
+      allCategories: false,
+      gatedCategories: DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories,
+    }
+    // API: needsPublishFee → false → submitForReview true, no awaiting_publish_fee / checkout
+    expect(requiresPublishFee({ category: 'Coworking', isNewListing: true, config: rollback })).toBe(false)
+    expect(isPublishFeeGatedCategory('Coworking', rollback)).toBe(false)
+    expect(requiresPublishFee({ category: 'eSim', isNewListing: true, config: rollback })).toBe(true)
+    expect(isPublishFeeGatedCategory('eSim', rollback)).toBe(true)
+
+    const api = readFileSync(
+      path.join(import.meta.dir, '../src/pages/api/directory-add-listing.ts'),
+      'utf8',
+    )
+    expect(api).toContain('requiresPublishFee')
+    expect(api).toMatch(/const needsPublishFee = requiresPublishFee\(/)
+    expect(api).toMatch(/const submitForReview = !needsPublishFee/)
+    expect(api).toMatch(/requires_publish_fee:\s*needsPublishFee/)
+
+    const page = readFileSync(path.join(import.meta.dir, '../src/pages/nomad-directory-add.astro'), 'utf8')
+    expect(page).toMatch(/if \(data\.requires_publish_fee\)/)
+    expect(page).toContain('startPublishFeeCheckout')
+    expect(page).toContain('DirectoryEntryCard')
+    expect(page).toContain('data-example-listing')
+    expect(page).toContain('Example listing')
+  })
+
+  test('ListYourProjectFooter description follows fee switch via directoryCtaSupportLine', () => {
+    const footer = readFileSync(
+      path.join(import.meta.dir, '../src/components/ListYourProjectFooter.astro'),
+      'utf8',
+    )
+    expect(footer).toContain('directoryCtaSupportLine')
+    expect(footer).not.toMatch(/€19 once, full refund if we don’t approve your listing\.'/)
   })
 
   test('price is 1900 EUR cents', () => {

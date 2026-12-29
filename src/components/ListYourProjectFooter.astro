@@ -1,12 +1,30 @@
 ---
 import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
 import { directoryJoinFormUrl } from '~/const/directoryJoinForm'
+import {
+  DIRECTORY_PUBLISH_FEE_CONFIG,
+  directoryCtaSupportLine,
+} from '~/utils/directory-publish-fee'
+
+interface Props {
+  title?: string
+  description?: string
+  href?: string
+  buttonText?: string
+  /** When false, omit price text. Defaults true (same product-intent default as marketing CTAs). */
+  feeEnabled?: boolean
+  allCategories?: boolean
+  listingCount?: number
+}
 
 const {
-  title = "List Your Project (It's Free)",
-  description = 'Your company can be part of it! Reach a global audience and connect with nomads and remote workers worldwide!',
+  title = 'List your business',
+  feeEnabled = true,
+  allCategories = DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
+  listingCount,
+  description = directoryCtaSupportLine({ feeEnabled, allCategories, listingCount }),
   href = directoryJoinFormUrl(Astro.site),
-  buttonText = 'List Your Project',
+  buttonText = 'List your business',
 } = Astro.props
 ---
 

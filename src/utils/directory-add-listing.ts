@@ -2,6 +2,7 @@ import type { ListingPayload } from './directory-workspace'
 
 /** Multi-step control (Variant A) for /nomad-directory-add/. Step id `boost` is internal; label is user-facing. */
 export const ADD_LISTING_STEPS = [
+  { id: 'intro', label: 'Overview' },
   { id: 'business', label: 'Business' },
   { id: 'about', label: 'Details' },
   { id: 'logo', label: 'Logo' },
@@ -10,10 +11,11 @@ export const ADD_LISTING_STEPS = [
 ] as const
 
 /**
- * Single-page treatment (Variant B): all listing fields on one scrollable step,
+ * Single-page treatment (Variant B): value overview, then all listing fields,
  * then verify email, then promote/publish.
  */
 export const ADD_LISTING_STEPS_SINGLE_PAGE = [
+  { id: 'intro', label: 'Overview' },
   { id: 'details', label: 'Listing' },
   { id: 'verify', label: 'Email' },
   { id: 'boost', label: 'Promote' },
@@ -46,8 +48,8 @@ export const emptyAddListing: AddListingValues = {
   description: '',
   location: '',
   special_offer: '',
-  // Monthly is the conversion default; free is a third plan card on the Promote step.
-  boost: 'monthly',
+  // Standard listing (€19 when fee is on) is the default; Spotlight is optional.
+  boost: 'free',
   email: '',
   contact_first_name: '',
   contact_last_name: '',
@@ -63,6 +65,43 @@ export function mergeAddListingDraft(saved?: Partial<AddListingValues> | null): 
   return { ...emptyAddListing, ...(saved || {}) }
 }
 
+/**
+ * Draft schema version. v1 had no Overview step; v2 prepends intro and defaults Promote to Standard.
+ * Bump the storage key when the step list changes so old indexes don't land people on the wrong step.
+ */
+export const ADD_LISTING_DRAFT_VERSION = 2 as const
+export const ADD_LISTING_DRAFT_STORAGE_KEY = 'nomad-directory-add-v2'
+/** Pre-Overview drafts (business-first multi_step / details-first single_page). */
+export const ADD_LISTING_DRAFT_STORAGE_KEY_LEGACY = 'nomad-directory-add-v1'
+
+/** Shift a pre-Overview step index forward by one (intro was prepended). */
+export function migrateAddListingDraftStep(options: {
+  step: number
+  /** Missing / < 2 means a pre-Overview draft. */
+  draftVersion?: number | null
+  maxStep: number
+}): number {
+  const raw = Number(options.step)
+  let step = Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0
+  const version = typeof options.draftVersion === 'number' ? options.draftVersion : 1
+  if (version < ADD_LISTING_DRAFT_VERSION) step += 1
+  return Math.min(step, Math.max(0, options.maxStep))
+}
+
+/**
+ * Pre-Overview drafts may have Monthly Spotlight still selected from an older default.
+ * Migrated drafts always resume on Standard; current-version drafts keep an explicit choice.
+ */
+export function migrateAddListingDraftBoost(
+  boost: string | null | undefined,
+  draftVersion?: number | null,
+): AddListingBoost {
+  const version = typeof draftVersion === 'number' ? draftVersion : 1
+  if (version < ADD_LISTING_DRAFT_VERSION) return 'free'
+  if (boost === 'monthly' || boost === 'yearly' || boost === 'free') return boost
+  return 'free'
+}
+
 /** Options shown on the upsell step; paid prices match Stripe Spotlight (console /console/boost/). */
 export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPlan> = {
   monthly: {
@@ -70,8 +109,7 @@ export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPla
     price: '€19 / month',
     priceMain: '€19',
     period: '/ month',
-    blurb: 'Low-risk way to test visibility · Cancel anytime',
-    recommended: true,
+    blurb: 'Optional: homepage & directory Featured spot · Cancel anytime',
   },
   yearly: {
     label: 'Annual Spotlight',
@@ -80,24 +118,32 @@ export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPla
     period: '/ month',
     billedAs: '€190 billed yearly',
     savingsBadge: 'Save 2 months',
-    blurb: 'Lock in your spot for a full year and get 2 months free',
+    blurb: 'Optional: lock in your Featured spot for a year and get 2 months free',
   },
   free: {
-    label: 'Free listing',
+    label: 'Standard listing',
     price: '€0',
     priceMain: '€0',
     period: '',
-    blurb: 'Standard listing, no Featured spot',
+    blurb: 'Directory card, no Featured spot',
+    recommended: true,
   },
 }
 
 export const ADD_LISTING_BOOST_HEADING = 'Get discovered first by nomads planning their next move'
 
 /**
- * Live directory `numberOfItems` was 267 (2026-12-14). Round down to nearest 10 for honest scarcity copy.
+ * Promote scarcity subline with a live listing count (rounded down to nearest 10).
  * Public card still shows the SPONSORED disclosure label; marketing uses “Featured”.
  */
-export const ADD_LISTING_BOOST_SUBLINE = 'Stand out from 260+ listings. Only 4 Featured spots available.'
+export function addListingBoostSubline(listingCount: number): string {
+  const n =
+    Number.isFinite(listingCount) && listingCount > 0 ? Math.floor(listingCount / 10) * 10 : 260
+  return `Stand out from ${n}+ listings. Only 4 Featured spots available.`
+}
+
+/** Fallback when a live count is unavailable (same rounding rule as {@link addListingBoostSubline}). */
+export const ADD_LISTING_BOOST_SUBLINE = addListingBoostSubline(260)
 
 /** Benefit bullets for the Promote / Featured upsell step (shared with the page for a single source of copy). */
 export const ADD_LISTING_BOOST_BENEFITS = [
@@ -125,7 +171,7 @@ export const CONSOLE_BOOST_ELIGIBILITY_NOTE =
   'Sponsorship is for approved listings, or listings pending review.'
 
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
-  'All 4 Featured spots are taken. Submit free now.'
+  'All 4 Featured spots are taken. Continue with a standard listing.'
 
 /** Console Promote sold-out banner — waitlist join + spot-open email are real. */
 export const CONSOLE_BOOST_SOLD_OUT_COPY =
@@ -160,6 +206,7 @@ export function normalizeWebsite(value: string): string {
 }
 
 const fieldsByStep: Record<AddListingStepId, Array<keyof AddListingValues | 'logo'>> = {
+  intro: [],
   business: ['title', 'category', 'website'],
   about: ['description', 'location', 'special_offer'],
   logo: ['logo'],
@@ -241,7 +288,7 @@ export function addListingBoostNote(
   boost: AddListingBoost,
   payment: AddListingBoostPaymentState = 'unpaid',
 ): string {
-  if (boost === 'free') return 'Spotlight: Free listing.'
+  if (boost === 'free') return 'Spotlight: Standard listing (no Featured spot).'
   const plan = ADD_LISTING_BOOST_PLANS[boost]
   const status = payment === 'paid' ? 'paid' : 'payment pending'
   return `${plan.label}, ${status} (${plan.price}). Spotlight goes live only on approval.`

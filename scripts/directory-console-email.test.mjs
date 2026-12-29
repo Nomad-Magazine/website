@@ -5,6 +5,7 @@ import {
   buildOwnerApprovalEmail,
   buildOwnerBoostOverCapRefundEmail,
   buildOwnerChangesRequestedEmail,
+  buildOwnerListingRejectedEmail,
   emailContentSanityCheck,
   escapeHtml,
 } from '../src/utils/directory-console-email.ts'
@@ -79,6 +80,32 @@ describe('directory console email templates', () => {
     expect(content.text).toContain('full refund')
     expect(content.text).toContain('free listing')
     expect(content.text).toContain('— Valeria')
+  })
+
+  test('rejection email mentions publish fee refund only when it happened', () => {
+    const base = {
+      title: 'Cafe Nomad',
+      feedback: 'Not a fit.',
+      consoleUrl: 'https://nomad-magazine.com/console/',
+    }
+    const noRefund = buildOwnerListingRejectedEmail(base)
+    expect(noRefund.text).not.toMatch(/€19 publish fee was refunded/i)
+    expect(noRefund.text).not.toMatch(/Featured payment was fully refunded/i)
+
+    const feeOnly = buildOwnerListingRejectedEmail({ ...base, publishFeeRefunded: true })
+    expect(feeOnly.html).toContain('Your €19 publish fee was refunded in full.')
+    expect(feeOnly.text).toContain('Your €19 publish fee was refunded in full.')
+    expect(feeOnly.text).not.toMatch(/Featured payment was fully refunded/i)
+
+    const both = buildOwnerListingRejectedEmail({
+      ...base,
+      publishFeeRefunded: true,
+      boostRefunded: true,
+    })
+    expect(both.text).toContain('Your €19 publish fee was refunded in full.')
+    expect(both.text).toContain('Your Featured payment was fully refunded.')
+    expect(feeOnly.html).toContain('— Valeria')
+    expect(feeOnly.text).not.toMatch(/\bboost\b/i)
   })
 
   test('changes requested email escapes feedback', () => {

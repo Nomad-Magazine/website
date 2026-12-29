@@ -67,7 +67,7 @@ describe('boost plan persistence helpers', () => {
   })
 
   test('admin email note always includes the chosen plan', () => {
-    expect(addListingBoostNote('free')).toContain('Free listing')
+    expect(addListingBoostNote('free')).toContain('Standard listing')
     expect(addListingBoostNote('monthly')).toContain('Monthly Spotlight')
     expect(addListingBoostNote('yearly')).toContain('Annual Spotlight')
     expect(addListingBoostNote('monthly')).toContain('payment pending')
@@ -197,7 +197,14 @@ describe('directory-submission redirect target', () => {
   })
 
   test('wizard steps still end with verify', () => {
-    expect(ADD_LISTING_STEPS.map((step) => step.id)).toEqual(['business', 'about', 'logo', 'boost', 'verify'])
+    expect(ADD_LISTING_STEPS.map((step) => step.id)).toEqual([
+      'intro',
+      'business',
+      'about',
+      'logo',
+      'boost',
+      'verify',
+    ])
   })
 })
 

@@ -196,6 +196,7 @@ export function notifyOwnerListingRejected(options: {
   title: string
   feedback: string
   boostRefunded?: boolean
+  publishFeeRefunded?: boolean
   origin?: string
 }): Promise<boolean> {
   return safeNotify(async () => {
@@ -204,6 +205,7 @@ export function notifyOwnerListingRejected(options: {
       title: options.title,
       feedback: options.feedback,
       boostRefunded: options.boostRefunded,
+      publishFeeRefunded: options.publishFeeRefunded,
       consoleUrl: `${base}/console/`,
     })
     return deliverOwnerEmail(options.ownerId, content)

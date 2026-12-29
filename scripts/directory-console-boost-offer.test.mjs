@@ -46,7 +46,9 @@ describe('console Sponsored Spotlight offer', () => {
     expect(listing).toContain("we'll email you when one opens")
     expect(listing).toContain("FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY")
     expect(listing).toMatch(/FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY[\s\S]*A waitlist is open/)
-    expect(listing).toContain("ADD_LISTING_BOOST_SOLD_OUT_COPY =\n  'All 4 Featured spots are taken. Submit free now.'")
+    expect(listing).toContain(
+      "ADD_LISTING_BOOST_SOLD_OUT_COPY =\n  'All 4 Featured spots are taken. Continue with a standard listing.'",
+    )
   })
 
   test('checkout API relies on listingEligibleForBoostCheckout for hidden/rejected', () => {

@@ -250,6 +250,7 @@ if (Astro.request.method === 'POST') {
       } else if (hardReject) {
         // Explicit Reject only — cancel+refund paid Boost and any paid review order on brand-new listings.
         let boostRefunded = false
+        let publishFeeRefunded = false
         try {
           const { data: sponsorship } = await serviceClient()
             .from('directory_sponsorships')
@@ -328,6 +329,9 @@ if (Astro.request.method === 'POST') {
               const stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' })
               const feeResult = await refundDirectoryPublishFeeOrderWithStripe(stripe, publishFeeOrder)
               if (feeResult.ok) {
+                // Mentions refund in the owner email whenever Stripe confirms a refund
+                // (including already-refunded orders / idempotent retries).
+                publishFeeRefunded = true
                 const feeMsg = feeResult.refunded
                   ? 'Publish fee refunded.'
                   : 'Publish fee already refunded.'
@@ -354,6 +358,7 @@ if (Astro.request.method === 'POST') {
           title: listingReview.title,
           feedback: notes,
           boostRefunded,
+          publishFeeRefunded,
           origin: Astro.url.origin,
         })
       } else {

@@ -53,12 +53,26 @@ describe('directory add GA4 funnel helpers', () => {
     const paramsBlob = JSON.stringify(events.map((e) => e.params))
     expect(paramsBlob).not.toMatch(/@/)
     expect(paramsBlob.toLowerCase()).not.toMatch(/first_name|last_name|contact_/)
-    expect(events[0].params).toEqual({ form_variant: 'single_page' })
-    expect(events[1].params).toEqual({ form_variant: 'single_page', step_name: 'verify', step_number: 5 })
-    expect(events[3].params).toEqual({ form_variant: 'single_page', boost_plan: 'yearly' })
-    expect(events[8].params).toEqual({ form_variant: 'single_page', error_type: 'cross_browser_fallback' })
+    expect(events[0].params).toEqual({ form_variant: 'single_page', copy_version: 'value_v1' })
+    expect(events[1].params).toEqual({
+      form_variant: 'single_page',
+      copy_version: 'value_v1',
+      step_name: 'verify',
+      step_number: 5,
+    })
+    expect(events[3].params).toEqual({
+      form_variant: 'single_page',
+      copy_version: 'value_v1',
+      boost_plan: 'yearly',
+    })
+    expect(events[8].params).toEqual({
+      form_variant: 'single_page',
+      copy_version: 'value_v1',
+      error_type: 'cross_browser_fallback',
+    })
     expect(events[9].params).toEqual({
       form_variant: 'single_page',
+      copy_version: 'value_v1',
       error_type: 'validation_step',
       step_name: 'verify',
     })
@@ -103,7 +117,15 @@ describe('directory add GA4 funnel helpers', () => {
       'directory_add_publish_fee_checkout',
       'directory_add_publish_fee_paid',
     ])
-    expect(events[0].params).toEqual({ category: 'eSim', fee_scope: 'all_categories' })
-    expect(events[2].params).toEqual({ category: 'TravelTech', fee_scope: 'all_categories' })
+    expect(events[0].params).toEqual({
+      category: 'eSim',
+      fee_scope: 'all_categories',
+      copy_version: 'value_v1',
+    })
+    expect(events[2].params).toEqual({
+      category: 'TravelTech',
+      fee_scope: 'all_categories',
+      copy_version: 'value_v1',
+    })
   })
 })

@@ -116,22 +116,34 @@ Edit and resubmit: ${options.consoleUrl}
 
 export type RejectedEmailContent = { subject: string; html: string; text: string }
 
-/** Explicit admin Reject (not Request changes). Mentions Boost refund when it happened. */
+/** Explicit admin Reject (not Request changes). Mentions refunds only when they actually happened. */
 export function buildOwnerListingRejectedEmail(options: {
   title: string
   feedback: string
   consoleUrl: string
   boostRefunded?: boolean
+  /** True when the one-time €19 publish fee was Stripe-refunded on reject. */
+  publishFeeRefunded?: boolean
 }): RejectedEmailContent {
   const title = options.title.trim() || 'Your listing'
   const subject = `${title} was not approved for the Nomad Directory`
   const feedback = options.feedback.trim() || 'Please review the notes in the console if you want to submit again later.'
-  const refundHtml = options.boostRefunded
-    ? '<p>Your Featured payment was fully refunded. The Sponsored subscription has been canceled.</p>\n'
-    : ''
-  const refundText = options.boostRefunded
-    ? '\nYour Featured payment was fully refunded. The Sponsored subscription has been canceled.\n'
-    : ''
+  const refundPartsHtml: string[] = []
+  const refundPartsText: string[] = []
+  if (options.publishFeeRefunded) {
+    refundPartsHtml.push('<p>Your €19 publish fee was refunded in full.</p>')
+    refundPartsText.push('Your €19 publish fee was refunded in full.')
+  }
+  if (options.boostRefunded) {
+    refundPartsHtml.push(
+      '<p>Your Featured payment was fully refunded. The Sponsored subscription has been canceled.</p>',
+    )
+    refundPartsText.push(
+      'Your Featured payment was fully refunded. The Sponsored subscription has been canceled.',
+    )
+  }
+  const refundHtml = refundPartsHtml.length ? `${refundPartsHtml.join('\n')}\n` : ''
+  const refundText = refundPartsText.length ? `\n${refundPartsText.join('\n')}\n` : ''
   const html = `<p>We reviewed ${escapeHtml(title)} and cannot approve this submission.</p>
 <p><strong>Reviewer notes</strong></p>
 <p>${escapeHtml(feedback).replace(/\n/g, '<br />')}</p>

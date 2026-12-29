@@ -10,13 +10,17 @@ import {
   ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE,
   ADD_LISTING_BOOST_SUBLINE,
   ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
+  ADD_LISTING_DRAFT_VERSION,
   CONSOLE_BOOST_ADD_LISTING_HREF,
   CONSOLE_BOOST_ELIGIBILITY_NOTE,
+  addListingBoostSubline,
   addListingBoostWaitlistNote,
   ADD_LISTING_STEPS,
   addListingBoostNote,
   addListingPayload,
   emptyAddListing,
+  migrateAddListingDraftBoost,
+  migrateAddListingDraftStep,
   normalizeEmailOtp,
   normalizeWebsite,
   validateAddListing,
@@ -35,29 +39,42 @@ const valid = {
 }
 
 describe('add-listing wizard', () => {
-  test('steps end with the upsell and email verification', () => {
-    expect(ADD_LISTING_STEPS.map((step) => step.id)).toEqual(['business', 'about', 'logo', 'boost', 'verify'])
+  test('steps start with value overview and end with upsell + email verification', () => {
+    expect(ADD_LISTING_STEPS.map((step) => step.id)).toEqual([
+      'intro',
+      'business',
+      'about',
+      'logo',
+      'boost',
+      'verify',
+    ])
     expect(ADD_LISTING_STEPS.find((step) => step.id === 'boost')?.label).toBe('Promote')
+    expect(ADD_LISTING_STEPS.find((step) => step.id === 'intro')?.label).toBe('Overview')
   })
 
-  test('boost plans keep Stripe prices and recommend monthly by default', () => {
-    expect(emptyAddListing.boost).toBe('monthly')
+  test('boost plans keep Stripe prices and preselect standard listing', () => {
+    expect(emptyAddListing.boost).toBe('free')
     expect(ADD_LISTING_BOOST_PLANS.monthly.price).toBe('€19 / month')
     expect(ADD_LISTING_BOOST_PLANS.monthly.label).toBe('Monthly Spotlight')
-    expect(ADD_LISTING_BOOST_PLANS.monthly.recommended).toBe(true)
+    expect(ADD_LISTING_BOOST_PLANS.monthly.recommended).toBeFalsy()
     expect(ADD_LISTING_BOOST_PLANS.yearly.price).toBe('€190 / year')
     expect(ADD_LISTING_BOOST_PLANS.yearly.priceMain).toBe('€15.83')
     expect(ADD_LISTING_BOOST_PLANS.yearly.label).toBe('Annual Spotlight')
     expect(ADD_LISTING_BOOST_PLANS.yearly.recommended).toBeFalsy()
     expect(ADD_LISTING_BOOST_PLANS.yearly.savingsBadge).toContain('2 months')
-    expect(ADD_LISTING_BOOST_PLANS.free.label).toBe('Free listing')
+    expect(ADD_LISTING_BOOST_PLANS.free.label).toBe('Standard listing')
+    expect(ADD_LISTING_BOOST_PLANS.free.recommended).toBe(true)
     expect(ADD_LISTING_BOOST_PLANS.free.priceMain).toBe('€0')
     expect(ADD_LISTING_BOOST_PLANS.free.blurb).toMatch(/no Featured spot/i)
     expect(ADD_LISTING_BOOST_HEADING).toMatch(/discovered first/i)
     expect(ADD_LISTING_BOOST_SUBLINE).toContain('260+')
     expect(ADD_LISTING_BOOST_SUBLINE).toContain('Featured')
+    expect(addListingBoostSubline(287)).toContain('280+')
+    expect(addListingBoostSubline(0)).toContain('260+')
     expect(ADD_LISTING_BOOST_SCARCITY).toBe('Only 4 Featured spots')
-    expect(ADD_LISTING_BOOST_SOLD_OUT_COPY).toBe('All 4 Featured spots are taken. Submit free now.')
+    expect(ADD_LISTING_BOOST_SOLD_OUT_COPY).toBe(
+      'All 4 Featured spots are taken. Continue with a standard listing.',
+    )
     expect(ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL).toContain('Featured')
     expect(ADD_LISTING_BOOST_PAY_COPY).toContain('Stripe')
     expect(ADD_LISTING_BOOST_PAY_COPY).toContain('full refund')
@@ -84,6 +101,7 @@ describe('add-listing wizard', () => {
 
   test('each step only reports its own fields', () => {
     const empty = { ...emptyAddListing }
+    expect(validateAddListing(empty, categories, 'intro')).toEqual({})
     expect(Object.keys(validateAddListing(empty, categories, 'business')).sort()).toEqual(['category', 'title', 'website'])
     expect(Object.keys(validateAddListing(empty, categories, 'about'))).toEqual(['description'])
     expect(validateAddListing(empty, categories, 'logo', { hasLogo: false }).logo).toBeTruthy()
@@ -138,7 +156,7 @@ describe('add-listing wizard', () => {
   })
 
   test('boost choice becomes an admin note for every plan', () => {
-    expect(addListingBoostNote('free')).toContain('Free listing')
+    expect(addListingBoostNote('free')).toContain('Standard listing')
     expect(addListingBoostNote('monthly')).toContain('Monthly Spotlight')
     expect(addListingBoostNote('monthly')).toContain('payment pending')
     expect(addListingBoostNote('yearly')).toContain('€190 / year')
@@ -153,6 +171,21 @@ describe('add-listing wizard', () => {
     const noted = buildAdminSubmissionEmail({ ...base, note: 'Owner is interested in <Boost>' })
     expect(noted.text).toContain('Owner is interested in <Boost>')
     expect(noted.html).toContain('Owner is interested in &lt;Boost&gt;')
+  })
+
+  test('draft resume maps pre-Overview step indexes and resets Spotlight default', () => {
+    expect(ADD_LISTING_DRAFT_VERSION).toBe(2)
+    // Old multi_step: business=0 … verify=4 → shift +1 after intro
+    expect(migrateAddListingDraftStep({ step: 0, draftVersion: 1, maxStep: 5 })).toBe(1)
+    expect(migrateAddListingDraftStep({ step: 3, draftVersion: 1, maxStep: 5 })).toBe(4)
+    expect(migrateAddListingDraftStep({ step: 4, draftVersion: 1, maxStep: 5 })).toBe(5)
+    // Current version keeps the stored index
+    expect(migrateAddListingDraftStep({ step: 2, draftVersion: 2, maxStep: 5 })).toBe(2)
+    expect(migrateAddListingDraftStep({ step: 9, draftVersion: 2, maxStep: 5 })).toBe(5)
+    expect(migrateAddListingDraftBoost('monthly', 1)).toBe('free')
+    expect(migrateAddListingDraftBoost('yearly', 1)).toBe('free')
+    expect(migrateAddListingDraftBoost('monthly', 2)).toBe('monthly')
+    expect(migrateAddListingDraftBoost('free', 2)).toBe('free')
   })
 
   test('magic link may return to the wizard', () => {

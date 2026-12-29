@@ -5,13 +5,18 @@
  */
 
 import type { DirectoryAddFormVariant } from './directory-add-form-variant'
-import { DIRECTORY_PUBLISH_FEE_CONFIG } from './directory-publish-fee'
+import { DIRECTORY_PUBLISH_FEE_CONFIG, PUBLISH_FEE_COPY_VERSION } from './directory-publish-fee'
 
 /** Fee scope for Conversion Test 4 GA4 comparison (all categories vs crowded-only). */
 export function publishFeeAnalyticsScope(
   allCategories: boolean = DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
 ): 'all_categories' | 'gated_categories' {
   return allCategories ? 'all_categories' : 'gated_categories'
+}
+
+/** Identifies the value-first publish-fee copy set in GA4. */
+export function publishFeeCopyVersion(): typeof PUBLISH_FEE_COPY_VERSION {
+  return PUBLISH_FEE_COPY_VERSION
 }
 
 export type DirectoryAddBoostPlan = 'free' | 'monthly' | 'yearly'
@@ -46,8 +51,12 @@ export function getDirectoryAddFormVariant(): DirectoryAddFormVariant | null {
 }
 
 function withVariant(params: Record<string, string | number | boolean>): Record<string, string | number | boolean> {
-  if (!activeFormVariant) return { ...params }
-  return { form_variant: activeFormVariant, ...params }
+  const base: Record<string, string | number | boolean> = {
+    copy_version: publishFeeCopyVersion(),
+    ...params,
+  }
+  if (!activeFormVariant) return base
+  return { form_variant: activeFormVariant, ...base }
 }
 
 /** Fire a GA4 event when gtag is available; never throw. */
