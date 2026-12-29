@@ -7,19 +7,36 @@ interface Props {
   showIcon?: boolean
   label?: string
   href?: string
+  /** Optional supporting line under the CTA (hero / bottom blocks with room). */
+  support?: string
+  supportClass?: string
 }
 
 const {
   class: className = 'inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition duration-200',
   showIcon = true,
-  label = 'Join the Database',
+  label = 'List your business',
   href: hrefOverride,
+  support,
+  supportClass = 'mt-3 max-w-xl text-sm text-gray-400',
 } = Astro.props
 
 const href = hrefOverride ?? directoryJoinFormUrl(Astro.site)
 ---
 
-<a href={href} class={className}>
-  {showIcon && <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />}
-  <slot>{label}</slot>
-</a>
+{
+  support ? (
+    <div class="flex flex-col items-center">
+      <a href={href} class={className}>
+        {showIcon && <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />}
+        <slot>{label}</slot>
+      </a>
+      <p class={supportClass}>{support}</p>
+    </div>
+  ) : (
+    <a href={href} class={className}>
+      {showIcon && <MaterialSymbolsElectricBolt aria-hidden="true" width="20" height="20" />}
+      <slot>{label}</slot>
+    </a>
+  )
+}

@@ -97,14 +97,19 @@ const seo: SEOProps = {
           <span class="text-gray-700 hidden sm:inline">·</span>
           <span class="flex items-center gap-1.5">built by <span class="text-white font-medium">Nomad Magazine</span></span>
         </div>
-        <div class="flex justify-center gap-4 flex-wrap">
-          <DirectoryJoinDatabaseLink />
-          <a
-            href="/nomad-directory-edit/"
-            class="inline-flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/20 hover:border-white/40 px-8 py-3 rounded-lg text-white font-semibold text-lg transition-all duration-200"
-          >
-            Edit listing
-          </a>
+        <div class="flex flex-col items-center gap-3">
+          <div class="flex justify-center gap-4 flex-wrap">
+            <DirectoryJoinDatabaseLink />
+            <a
+              href="/nomad-directory-edit/"
+              class="inline-flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/20 hover:border-white/40 px-8 py-3 rounded-lg text-white font-semibold text-lg transition-all duration-200"
+            >
+              Edit listing
+            </a>
+          </div>
+          <p class="max-w-xl text-sm text-gray-400 text-center">
+            Building for nomads? Get a permanent place in our curated directory alongside {total} vetted businesses. €19 once, full refund if we don’t approve your listing.
+          </p>
         </div>
       </div>
     </section>
@@ -271,7 +276,7 @@ const seo: SEOProps = {
             <div class="mt-16 bg-yellow-400/10 border border-yellow-400/20 rounded-2xl p-10 text-center" data-track-placement="directory bottom CTA">
               <h2 class="text-2xl font-bold text-white mb-4">Building for nomads?</h2>
               <p class="text-gray-300 mb-6 max-w-xl mx-auto">
-                Join our living database and become part of the definitive intelligence source on the nomad economy.
+                Get a permanent place in our curated directory alongside {total} vetted businesses. €19 once, full refund if we don’t approve your listing.
               </p>
               <div class="flex justify-center gap-4 flex-wrap">
                 <DirectoryJoinDatabaseLink />

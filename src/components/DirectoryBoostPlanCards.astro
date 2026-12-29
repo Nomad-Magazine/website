@@ -1,7 +1,8 @@
 ---
 /**
- * Shared Boost / Sponsored Spotlight plan cards (add-listing step 4 + owner console).
+ * Shared Boost / Sponsored Spotlight plan cards (add-listing step + owner console).
  * Paid prices come from ADD_LISTING_BOOST_PLANS so the two surfaces cannot drift.
+ * Standard listing is listed first so Spotlight reads as an optional extra.
  */
 import {
   ADD_LISTING_BOOST_PLANS,
@@ -9,7 +10,7 @@ import {
 } from '~/utils/directory-add-listing'
 
 interface Props {
-  /** Include the Free listing card (add-listing only). */
+  /** Include the Standard listing card (add-listing only). */
   includeFree?: boolean
   /** Radio group name. */
   name?: string
@@ -22,7 +23,7 @@ interface Props {
 const {
   includeFree = true,
   name = 'boost',
-  selected = 'monthly',
+  selected = 'free',
   idPrefix = 'boost',
 } = Astro.props
 
@@ -35,6 +36,32 @@ const optionClass =
 ---
 
 <div class="space-y-2.5" data-boost-plan-cards>
+  {includeFree && (
+    <label class={optionClass} for={`${idPrefix}-free`}>
+      <input
+        type="radio"
+        id={`${idPrefix}-free`}
+        name={name}
+        value="free"
+        class="accent-yellow-500 w-4 h-4 mt-1"
+        checked={selected === 'free'}
+      />
+      <span class="flex-1 min-w-0">
+        <span class="flex flex-wrap items-center gap-2">
+          <span class="font-semibold text-gray-900">{freePlan.label}</span>
+          {freePlan.recommended && (
+            <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Included</span>
+          )}
+        </span>
+        <span class="block text-xs text-gray-600 mt-0.5">{freePlan.blurb}</span>
+      </span>
+      <span class="text-right shrink-0">
+        <span class="block text-lg font-bold text-gray-900 tabular-nums">{freePlan.priceMain}</span>
+        {freePlan.period ? <span class="block text-xs text-gray-600">{freePlan.period}</span> : null}
+      </span>
+    </label>
+  )}
+
   <label class={optionClass} for={`${idPrefix}-monthly`}>
     <input
       type="radio"
@@ -47,9 +74,7 @@ const optionClass =
     <span class="flex-1 min-w-0">
       <span class="flex flex-wrap items-center gap-2">
         <span class="font-semibold text-gray-900">{monthlyPlan.label}</span>
-        {monthlyPlan.recommended && (
-          <span class="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-black">Recommended</span>
-        )}
+        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">Optional</span>
       </span>
       <span class="block text-xs text-gray-600 mt-0.5">{monthlyPlan.blurb}</span>
     </span>
@@ -83,27 +108,4 @@ const optionClass =
       <span class="block text-xs text-gray-600">{yearlyPlan.period}</span>
     </span>
   </label>
-
-  {includeFree && (
-    <label class={optionClass} for={`${idPrefix}-free`}>
-      <input
-        type="radio"
-        id={`${idPrefix}-free`}
-        name={name}
-        value="free"
-        class="accent-yellow-500 w-4 h-4 mt-1"
-        checked={selected === 'free'}
-      />
-      <span class="flex-1 min-w-0">
-        <span class="flex flex-wrap items-center gap-2">
-          <span class="font-semibold text-gray-900">{freePlan.label}</span>
-        </span>
-        <span class="block text-xs text-gray-600 mt-0.5">{freePlan.blurb}</span>
-      </span>
-      <span class="text-right shrink-0">
-        <span class="block text-lg font-bold text-gray-900 tabular-nums">{freePlan.priceMain}</span>
-        {freePlan.period ? <span class="block text-xs text-gray-600">{freePlan.period}</span> : null}
-      </span>
-    </label>
-  )}
 </div>

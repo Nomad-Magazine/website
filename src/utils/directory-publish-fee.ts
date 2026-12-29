@@ -56,58 +56,68 @@ export const DIRECTORY_PUBLISH_FEE_ENABLED_ENV = 'DIRECTORY_PUBLISH_FEE_ENABLED'
 export const DIRECTORY_PUBLISH_FEE_PRICE_ENV = 'DIRECTORY_PUBLISH_FEE_PRICE_ID'
 
 export const PUBLISH_FEE_COPY = {
-  noticeHeading: 'One-time €19 publish fee',
-  /** Conversion Test 4 — every new listing. */
+  noticeHeading: '€19 once — permanent listing',
+  /** Conversion Test 4 — every new listing. Buyer-benefit framing. */
   noticeBody:
-    'Every new Nomad Directory listing has a one-time €19 permanent publish fee. You pay securely with Stripe after confirming your email. We review every listing before it goes live — no guaranteed traffic, ranking, or indexing.',
+    '€19 once for a permanent Nomad Directory listing. No subscription. You pay with Stripe after confirming your email, and only at the end. Our team reviews every listing before it goes live — so you appear among real, reviewed projects. If we don’t approve your listing, you get a full refund.',
   /** Rollback copy when only crowded categories pay. */
   noticeBodyGated:
-    'This category is crowded. Publishing a new listing here is a one-time €19 fee. You pay securely with Stripe after confirming your email. We review every listing before it goes live — no guaranteed traffic, ranking, or indexing.',
-  noticeShort: 'One-time €19 permanent publish fee. Reviewed before it goes live.',
-  noticeShortGated: 'One-time €19 to publish in this category. Reviewed before it goes live.',
+    'This category is high-volume. Publishing here is €19 once for a permanent listing — no subscription. You pay with Stripe after confirming your email. Our team reviews every listing before it goes live. If we don’t approve it, you get a full refund.',
+  noticeShort: '€19 once. Permanent listing. Reviewed before it goes live. Full refund if we don’t approve.',
+  noticeShortGated: '€19 once in this category. Reviewed before it goes live. Full refund if we don’t approve.',
   heroFree:
     'List your business in the Nomad Directory. It takes about 3 minutes and listing is free. Every listing is reviewed before it goes live.',
-  /** Conversion Test 4 — every new listing. */
+  /** Conversion Test 4 — short hero under the value pitch (fee soft, benefits already above). */
   heroAll:
-    'List your business in the Nomad Directory. It takes about 3 minutes. Every new listing has a one-time €19 permanent publish fee — editing an existing listing stays free. Every listing is reviewed before it goes live.',
+    '€19 once. No subscription. Takes about 3 minutes, and you only pay at the end. Edits stay free anytime.',
   /** Rollback hero when only crowded categories pay. */
   heroGated:
-    'List your business in the Nomad Directory. It takes about 3 minutes. Most categories are free; high-volume categories (eSIM, TravelTech, Software, App) have a one-time €19 publishing fee. Editing an existing listing stays free. Every listing is reviewed before it goes live.',
+    'Most categories are free; high-volume categories (eSIM, TravelTech, Software, App) are €19 once for a permanent listing. Edits stay free anytime. Every listing is reviewed before it goes live.',
   singlePagePaidHint:
-    'Confirm your email, then choose Featured options. Every new listing has a one-time €19 permanent publish fee.',
+    'Confirm your email, then choose optional Featured upgrades. The standard listing is €19 once — permanent, no subscription.',
   singlePagePaidHintGated:
-    'Confirm your email, then choose Featured options. Crowded categories need a one-time €19 publish fee.',
-  /** Friendly “Why €19?” rationale — shown on the paid step when a fee applies. */
-  whyFeeHeading: 'Why €19?',
+    'Confirm your email, then choose optional Featured upgrades. Crowded categories need €19 once for a permanent listing.',
+  /** Buyer-benefit “Why isn’t it free?” — shared on intro + paid steps. */
+  whyFeeHeading: 'Why isn’t it free?',
   whyFeeReason:
-    'We receive many new submissions that are hard to verify. The one-time fee helps filter for established projects and keeps the directory reliable for readers.',
+    'Free directories fill up with spam, scams and abandoned projects. The €19 fee keeps junk out: it shows you’ve built something you stand behind. Our team then reviews every listing before publishing, so your business appears among real, reviewed projects instead of getting lost in spam.',
+  whyFeeReasonShort:
+    'Free directories fill up with spam and abandoned projects. The €19 fee keeps junk out and shows you’ve built something real — then we review every listing before it goes live.',
   whyFeeIncludes:
-    'One-time payment for a permanent listing — no subscription. Edits anytime stay free. UTM parameters on your URL are completely fine.',
+    'It also lets our small independent team keep reviewing and maintaining the directory. Pay once for a permanent listing — no subscription. Edits anytime stay free. UTM parameters on your URL are completely fine.',
+  /** Price line near the start / publish button. */
+  priceLine: '€19 once. No subscription. Takes about 3 minutes, and you only pay at the end.',
+  refundLine: 'If we don’t approve your listing, you get a full refund.',
+  publishButton: 'Publish my listing — €19 once',
+  continueButton: 'Continue — create my listing',
   /** Sold-out Featured banner when the €19 publish fee still applies. */
-  soldOutSubmitPaid: 'All 4 Featured spots are taken. You can still submit with the one-time €19 publish fee.',
+  soldOutSubmitPaid: 'All 4 Featured spots are taken. You can still publish a standard listing for €19 once.',
   soldOutSubmitPaidGated:
-    'All 4 Featured spots are taken. You can still submit — this category has a one-time €19 publish fee.',
+    'All 4 Featured spots are taken. You can still publish in this category for €19 once.',
   /** Marketing CTAs pointing at /nomad-directory-add/ (keyed off allCategories). */
-  marketingTierSubtitleAll: '€19 one-time publish fee',
+  marketingTierSubtitleAll: '€19 once · permanent listing',
   marketingTierSubtitleGated: 'Free for most categories',
-  marketingTierPriceAll: '€19 one-time',
+  marketingTierPriceAll: '€19 once',
   marketingTierPriceGated: 'Mostly free',
   marketingTierBlurbAll:
-    'Submit your project with a one-time €19 permanent publish fee. Editing an existing listing stays free.',
+    'A permanent place in our curated directory alongside vetted businesses. Reviewed by our team before it goes live. Edits stay free anytime. Full refund if we don’t approve.',
   marketingTierBlurbGated:
-    'Most categories are free to list. High-volume categories (eSIM, TravelTech, Software, App) have a one-time €19 publishing fee.',
-  marketingCtaAll: 'Submit to Directory',
-  marketingCtaGated: 'Submit to Directory',
-  marketingCtaFree: 'Submit to Directory (Free)',
+    'Most categories are free to list. High-volume categories (eSIM, TravelTech, Software, App) are €19 once for a permanent listing — reviewed before it goes live.',
+  marketingCtaAll: 'List your business',
+  marketingCtaGated: 'List your business',
+  marketingCtaFree: 'List your business',
   marketingIntroAll:
-    'Start with a Nomad Directory listing (€19 one-time publish fee; edits stay free), then choose your growth path: grow your digital presence or feature in our premium print magazine.',
+    'Start with a Nomad Directory listing (€19 once for a permanent place among reviewed projects; edits stay free), then choose your growth path: grow your digital presence or feature in our premium print magazine.',
   marketingIntroGated:
     'Start with a Nomad Directory listing — free for most categories, with a one-time €19 fee in high-volume ones — then choose your growth path: grow your digital presence or feature in our premium print magazine.',
   marketingIntroFree:
-    'Start with our free directory listing, then choose your growth path: grow your digital presence or feature in our premium print magazine.',
-  featureSoldOutCtaAll: 'Add your business →',
-  featureSoldOutCtaGated: 'Add your business →',
-  featureSoldOutCtaFree: 'Add your business for free →',
+    'Start with a Nomad Directory listing, then choose your growth path: grow your digital presence or feature in our premium print magazine.',
+  featureSoldOutCtaAll: 'List your business →',
+  featureSoldOutCtaGated: 'List your business →',
+  featureSoldOutCtaFree: 'List your business →',
+  /** Directory page CTA supporting line (hero / bottom where there’s room). */
+  directoryCtaSupport:
+    'Building for nomads? Get a permanent place in our curated directory alongside vetted businesses. €19 once, full refund if we don’t approve your listing.',
   consolePayHeading: 'Pay the €19 publish fee to submit for review',
   consolePayButton: 'Pay €19 to submit',
   adminBadgePaid: 'Publish fee paid',
@@ -121,6 +131,39 @@ export const PUBLISH_FEE_COPY = {
     'Publish fee payment is still confirming. If you were charged, wait a moment and refresh — or pay again below if the listing still shows as awaiting payment.',
 } as const
 
+/** GA4 copy version for the value-first publish-fee sell. */
+export const PUBLISH_FEE_COPY_VERSION = 'value_v1' as const
+
+/** Live listing logos shown on the add-form intro (“You’ll be listed alongside…”). */
+export const DIRECTORY_ADD_SOCIAL_PROOF_LOGOS = [
+  { title: 'SafetyWing', id: '655f7bb3e8c7214499517c0d' },
+  { title: 'Holafly', id: '691c85a57e3b3231aa18de43' },
+  { title: 'Saily', id: '68b5d05831349d1cba458b3f' },
+  { title: 'Anytime Mailbox', id: '69a767f00466f8918a25f888' },
+  { title: 'WESPA Spaces', id: '699ecb92ed362d3e7f723d6a' },
+  { title: 'Find Your Coliving', id: '6a0f2e4f8698d89c76d070e5' },
+] as const
+
+export function directoryAddSocialProofLogoSrc(id: string): string {
+  return `/images/directory-logos/${id}.webp`
+}
+
+/** Headline with live listing count (falls back when count unknown). */
+export function publishFeeValueHeadline(listingCount: number): string {
+  const n = Number.isFinite(listingCount) && listingCount > 0 ? Math.floor(listingCount) : 280
+  return `List your business alongside ${n} vetted companies for digital nomads`
+}
+
+export const PUBLISH_FEE_VALUE_SUBHEAD =
+  'A curated directory published by Nomad Magazine. Every listing is reviewed by our team, stays live permanently, and is free to edit anytime.'
+
+export const PUBLISH_FEE_VALUE_BENEFITS = [
+  'Your logo, description, a direct link to your website, and room for a special offer for readers.',
+  'A place where nomads look — the main directory and your category page, with country filters.',
+  'Good company: every listing is reviewed before going live.',
+  'A permanent home: pay once, no subscription, free edits anytime.',
+] as const
+
 export type PublishFeeUiCopy = {
   hero: string
   noticeHeading: string
@@ -129,7 +172,12 @@ export type PublishFeeUiCopy = {
   singlePagePaidHint: string
   whyFeeHeading: string
   whyFeeReason: string
+  whyFeeReasonShort: string
   whyFeeIncludes: string
+  priceLine: string
+  refundLine: string
+  publishButton: string
+  continueButton: string
   soldOutSubmit: string
   marketingTierSubtitle: string
   marketingTierPrice: string
@@ -137,9 +185,10 @@ export type PublishFeeUiCopy = {
   marketingCta: string
   marketingIntro: string
   featureSoldOutCta: string
+  directoryCtaSupport: string
 }
 
-/** Hero / notice / Why €19 strings for the current fee scope (all categories vs crowded-only). */
+/** Hero / notice / value-pitch strings for the current fee scope (all categories vs crowded-only). */
 export function publishFeeUiCopy(
   config: Pick<PublishFeeRuntimeConfig, 'allCategories'> = DIRECTORY_PUBLISH_FEE_CONFIG,
 ): PublishFeeUiCopy {
@@ -155,7 +204,12 @@ export function publishFeeUiCopy(
     singlePagePaidHint: all ? PUBLISH_FEE_COPY.singlePagePaidHint : PUBLISH_FEE_COPY.singlePagePaidHintGated,
     whyFeeHeading: PUBLISH_FEE_COPY.whyFeeHeading,
     whyFeeReason: PUBLISH_FEE_COPY.whyFeeReason,
+    whyFeeReasonShort: PUBLISH_FEE_COPY.whyFeeReasonShort,
     whyFeeIncludes: PUBLISH_FEE_COPY.whyFeeIncludes,
+    priceLine: PUBLISH_FEE_COPY.priceLine,
+    refundLine: PUBLISH_FEE_COPY.refundLine,
+    publishButton: PUBLISH_FEE_COPY.publishButton,
+    continueButton: PUBLISH_FEE_COPY.continueButton,
     soldOutSubmit: all ? PUBLISH_FEE_COPY.soldOutSubmitPaid : PUBLISH_FEE_COPY.soldOutSubmitPaidGated,
     marketingTierSubtitle: all
       ? PUBLISH_FEE_COPY.marketingTierSubtitleAll
@@ -165,6 +219,7 @@ export function publishFeeUiCopy(
     marketingCta: all ? PUBLISH_FEE_COPY.marketingCtaAll : PUBLISH_FEE_COPY.marketingCtaGated,
     marketingIntro: all ? PUBLISH_FEE_COPY.marketingIntroAll : PUBLISH_FEE_COPY.marketingIntroGated,
     featureSoldOutCta: all ? PUBLISH_FEE_COPY.featureSoldOutCtaAll : PUBLISH_FEE_COPY.featureSoldOutCtaGated,
+    directoryCtaSupport: PUBLISH_FEE_COPY.directoryCtaSupport,
   }
 }
 
@@ -191,9 +246,9 @@ export function publishFeeMarketingCopy(
   const feeEnabled = options.feeEnabled !== false
   if (!feeEnabled) {
     return {
-      marketingTierSubtitle: 'Free Listing',
+      marketingTierSubtitle: 'Directory listing',
       marketingTierPrice: 'Free',
-      marketingTierBlurb: 'Submit your project for free with or without exclusive offers',
+      marketingTierBlurb: 'Submit your project with or without exclusive offers. Every listing is reviewed before it goes live.',
       marketingCta: PUBLISH_FEE_COPY.marketingCtaFree,
       marketingIntro: PUBLISH_FEE_COPY.marketingIntroFree,
       featureSoldOutCta: PUBLISH_FEE_COPY.featureSoldOutCtaFree,

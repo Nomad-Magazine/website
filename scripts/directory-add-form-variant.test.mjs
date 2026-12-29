@@ -70,9 +70,18 @@ describe('directory add form variant', () => {
     expect(addListingStepsForVariant('single_page').map((s) => s.id)).toEqual(
       ADD_LISTING_STEPS_SINGLE_PAGE.map((s) => s.id),
     )
-    expect(ADD_LISTING_STEPS_SINGLE_PAGE.map((s) => s.id)).toEqual(['details', 'verify', 'boost'])
+    expect(ADD_LISTING_STEPS.map((s) => s.id)).toEqual([
+      'intro',
+      'business',
+      'about',
+      'logo',
+      'boost',
+      'verify',
+    ])
+    expect(ADD_LISTING_STEPS_SINGLE_PAGE.map((s) => s.id)).toEqual(['intro', 'details', 'verify', 'boost'])
     expect(ADD_LISTING_STEPS.find((s) => s.id === 'boost')?.label).toBe('Promote')
     expect(ADD_LISTING_STEPS_SINGLE_PAGE.find((s) => s.id === 'boost')?.label).toBe('Promote')
+    expect(ADD_LISTING_STEPS[0].id).toBe('intro')
   })
 
   test('single-page details step shows business+about+logo sections', () => {

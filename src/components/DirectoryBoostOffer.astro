@@ -35,7 +35,7 @@ interface Props {
   soldOutHiddenUntilClient?: boolean
   /** Show waitlist checkbox inside sold-out banner. */
   showWaitlistOptIn?: boolean
-  /** Override sold-out body copy (defaults to add-listing “Submit free now”). */
+  /** Override sold-out body copy (defaults to add-listing standard-listing fallback). */
   soldOutCopy?: string
   /** Show "Where Boost appears" placement previews. */
   showPlacementPreviews?: boolean
@@ -52,7 +52,7 @@ interface Props {
 const {
   includeFree = true,
   payNote = 'add-listing',
-  selected = 'monthly',
+  selected = 'free',
   planName = 'boost',
   idPrefix = 'boost',
   soldOut = false,
@@ -94,7 +94,7 @@ const soldOutClass = soldOut
 
   <div id={`${idPrefix}-plans`} class:list={['space-y-3', soldOut && 'hidden']} data-boost-plans>
     <fieldset class="space-y-2.5">
-      <legend class="sr-only">Choose your Featured plan</legend>
+      <legend class="sr-only">Choose your listing option</legend>
       <ul class="space-y-1 text-sm text-gray-700 mb-2">
         {ADD_LISTING_BOOST_BENEFITS.map((benefit) => (
           <li class="flex items-start gap-2">

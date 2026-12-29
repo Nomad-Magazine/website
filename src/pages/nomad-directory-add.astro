@@ -17,12 +17,19 @@ import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
 import { env } from 'cloudflare:workers'
 import {
+  DIRECTORY_ADD_SOCIAL_PROOF_LOGOS,
   DIRECTORY_PUBLISH_FEE_CONFIG,
   DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   PUBLISH_FEE_COPY,
+  PUBLISH_FEE_COPY_VERSION,
+  PUBLISH_FEE_VALUE_BENEFITS,
+  PUBLISH_FEE_VALUE_SUBHEAD,
+  directoryAddSocialProofLogoSrc,
   isDirectoryPublishFeeEnabled,
   publishFeeUiCopy,
+  publishFeeValueHeadline,
 } from '~/utils/directory-publish-fee'
+import { getDirectoryEntriesFromRecords, getPublishedDirectoryRecords } from '~/utils/directory'
 
 Astro.response.headers.set('Cache-Control', 'private, no-store')
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
@@ -36,9 +43,20 @@ const publishFeeEnabled = isDirectoryPublishFeeEnabled(
 const publishFeeCopy = publishFeeUiCopy(DIRECTORY_PUBLISH_FEE_CONFIG)
 const publishFeeHero = publishFeeEnabled ? publishFeeCopy.hero : PUBLISH_FEE_COPY.heroFree
 
+let listingCount = 280
+try {
+  const records = await getPublishedDirectoryRecords()
+  const n = getDirectoryEntriesFromRecords(records).length
+  if (n > 0) listingCount = n
+} catch {
+  /* Keep fallback count if directory data is briefly unavailable. */
+}
+const valueHeadline = publishFeeValueHeadline(listingCount)
+
 const seo: SEOProps = {
   title: 'Add Your Business to the Nomad Directory | Nomad Magazine',
-  description: 'List your business in the Nomad Directory in a few short steps. Add your details and logo, preview your card, verify your email and send it for review.',
+  description:
+    'List your business in the curated Nomad Directory alongside vetted companies for digital nomads. Reviewed by our team — permanent listing, €19 once, free edits.',
   image: 'https://nomad-magazine.com/images/Nomad-directory.webp',
   canonical: 'https://nomad-magazine.com/nomad-directory-add/',
   keywords: 'add nomad directory listing, list my business, digital nomad directory',
@@ -73,20 +91,27 @@ const linkButton =
         class="container mx-auto px-4 max-w-2xl"
         data-signed-in-email={signedInEmail}
         data-publish-fee-enabled={publishFeeEnabled ? '1' : '0'}
+        data-copy-version={PUBLISH_FEE_COPY_VERSION}
+        data-listing-count={String(listingCount)}
         data-categories={JSON.stringify(DIRECTORY_CATEGORIES.map((category) => category.label))}
       >
         <p class="text-sm text-gray-600 mb-4">
           <a href="/nomad_directory/" class="hover:text-yellow-500 transition-colors">Nomad Directory</a>
           <span class="mx-2 text-gray-400">/</span>
-          Add your business
+          List your business
         </p>
-        <div class="flex items-center gap-3 mb-3">
-          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-black" aria-hidden="true">
-            <MaterialSymbolsElectricBolt width="22" height="22" />
-          </span>
-          <h1 class="text-3xl md:text-5xl font-bold text-gray-900">Add your business</h1>
+        <div id="add-listing-page-heading" class="mb-3">
+          <div class="flex items-center gap-3 mb-2">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-black" aria-hidden="true">
+              <MaterialSymbolsElectricBolt width="22" height="22" />
+            </span>
+            <p class="text-sm font-semibold uppercase tracking-wide text-yellow-700">Nomad Directory</p>
+          </div>
+          <h1 id="add-listing-h1" class="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
+            {valueHeadline}
+          </h1>
         </div>
-        <p id="add-listing-intro" class="text-gray-600 mb-8">{publishFeeHero}</p>
+        <p id="add-listing-intro" class="hidden text-gray-600 mb-6">{publishFeeHero}</p>
 
         <div id="wizard-progress" class="mb-8">
           <div class="flex items-center justify-between text-sm mb-2">
@@ -106,7 +131,76 @@ const linkButton =
         <div id="wizard-alert" class="hidden mb-6 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert"></div>
 
         <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8">
-          <section data-step="business" class="space-y-5">
+          <section data-step="intro" class="space-y-5" data-value-intro>
+            <div>
+              <p class="text-gray-700 text-base leading-relaxed" data-value-subhead>{PUBLISH_FEE_VALUE_SUBHEAD}</p>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-gray-900">What you get</h2>
+              <ul class="mt-2 space-y-2 text-sm text-gray-700">
+                {PUBLISH_FEE_VALUE_BENEFITS.map((benefit) => (
+                  <li class="flex items-start gap-2">
+                    <MaterialSymbolsCheck width="18" height="18" class="text-yellow-600 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{benefit}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {publishFeeEnabled && (
+              <div
+                class="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-900"
+                data-why-not-free
+              >
+                <p class="font-semibold text-stone-950" data-publish-fee-why-heading>{publishFeeCopy.whyFeeHeading}</p>
+                <p class="mt-1.5 text-stone-800 md:hidden" data-why-not-free-short>{publishFeeCopy.whyFeeReasonShort}</p>
+                <details class="mt-1.5 md:hidden group">
+                  <summary class="cursor-pointer text-sm font-medium text-yellow-800 underline underline-offset-2">
+                    Read more
+                  </summary>
+                  <p class="mt-2 text-stone-800" data-why-not-free-more>
+                    {publishFeeCopy.whyFeeReason} {publishFeeCopy.whyFeeIncludes}
+                  </p>
+                </details>
+                <div class="mt-1.5 hidden md:block space-y-2 text-stone-800">
+                  <p data-publish-fee-why-reason>{publishFeeCopy.whyFeeReason}</p>
+                  <p data-publish-fee-why-includes>{publishFeeCopy.whyFeeIncludes}</p>
+                </div>
+              </div>
+            )}
+
+            <div data-social-proof>
+              <p class="text-sm font-semibold text-gray-900 mb-3">You’ll be listed alongside…</p>
+              <ul class="flex flex-wrap items-center gap-3" role="list">
+                {DIRECTORY_ADD_SOCIAL_PROOF_LOGOS.map((logo) => (
+                  <li class="flex flex-col items-center gap-1 w-16">
+                    <span class={`${directoryLogoBoxClass} !w-12 !h-12`}>
+                      <img
+                        src={directoryAddSocialProofLogoSrc(logo.id)}
+                        alt={`${logo.title} logo`}
+                        width="48"
+                        height="48"
+                        class="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                    </span>
+                    <span class="text-[10px] text-gray-600 text-center leading-tight line-clamp-2">{logo.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {publishFeeEnabled ? (
+              <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-950 space-y-1" data-value-price>
+                <p class="font-semibold" data-value-price-line>{publishFeeCopy.priceLine}</p>
+                <p data-value-refund-line>{publishFeeCopy.refundLine}</p>
+              </div>
+            ) : (
+              <p class="text-sm text-gray-600">{PUBLISH_FEE_COPY.heroFree}</p>
+            )}
+          </section>
+
+          <section data-step="business" class="space-y-5" hidden>
             <div>
               <h2 class="text-2xl font-bold text-gray-900">What's your company called?</h2>
               <p class="text-gray-600 text-sm mt-1">And where can nomads find you online?</p>
@@ -240,7 +334,7 @@ const linkButton =
             <DirectoryBoostOffer
               includeFree={true}
               payNote="add-listing"
-              selected="monthly"
+              selected="free"
               planName="boost"
               idPrefix="boost"
               soldOut={false}
@@ -252,11 +346,11 @@ const linkButton =
             <!-- Mobile: CTA sits under plans (or sold-out banner). -->
             <div id="boost-inline-cta" class="flex items-center gap-3 pt-1 sm:hidden">
               <button type="button" id="boost-mobile-back" class={secondaryButton}>Back</button>
-              <button type="submit" id="boost-mobile-next" class={`${primaryButton} flex-1`}>Continue to secure payment</button>
+              <button type="submit" id="boost-mobile-next" class={`${primaryButton} flex-1`}>Publish my listing — €19 once</button>
             </div>
 
             <div class="w-full rounded-2xl bg-neutral-900 p-4 md:p-5 border border-white/10">
-              <h3 id="card-preview-heading" class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Your free directory card</h3>
+              <h3 id="card-preview-heading" class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Your directory card</h3>
               <article id="card-preview" class="rounded-2xl border border-white/10 bg-white/5 p-4 lg:p-5">
                 <div class="flex w-full min-w-0 items-start gap-4">
                   <div class="shrink-0">
@@ -693,8 +787,8 @@ const linkButton =
 
   function boostContinueLabel() {
     if (state.values.boost === 'monthly' || state.values.boost === 'yearly') return 'Continue to secure payment'
-    if (gatedCategorySelected()) return 'Continue — €19 publish fee next'
-    return 'Continue with free listing'
+    if (gatedCategorySelected()) return feeUiCopy.publishButton
+    return 'Continue with standard listing'
   }
 
   function isPaidBoost() {
@@ -708,9 +802,16 @@ const linkButton =
   function updatePublishFeeUi() {
     const gated = gatedCategorySelected()
     const feeOn = publishFeeAppliesToNewListings()
+    const feeMasterOn = publishFeeRuntimeConfig.enabled
     const intro = byId('add-listing-intro')
     if (intro) {
-      intro.textContent = feeOn ? feeUiCopy.hero : PUBLISH_FEE_COPY.heroFree
+      // Value pitch lives on the intro step; keep a short soft price line only when fee is off.
+      if (feeMasterOn) {
+        intro.classList.add('hidden')
+      } else {
+        intro.classList.remove('hidden')
+        intro.textContent = PUBLISH_FEE_COPY.heroFree
+      }
     }
     for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-notice]')) {
       el.classList.toggle('hidden', !gated)
@@ -722,7 +823,7 @@ const linkButton =
     if (noticeBodies[0]) noticeBodies[0].textContent = feeUiCopy.noticeBody
     if (noticeBodies[1]) {
       noticeBodies[1].textContent =
-        `${feeUiCopy.noticeShort} Confirm your email, then pay securely with Stripe before review. No guaranteed traffic, ranking, or indexing.`
+        `${feeUiCopy.noticeShort} Confirm your email, then pay securely with Stripe before review.`
     }
     for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-why-heading]')) {
       el.textContent = feeUiCopy.whyFeeHeading
@@ -733,13 +834,21 @@ const linkButton =
     for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-why-includes]')) {
       el.textContent = feeUiCopy.whyFeeIncludes
     }
+    const shortWhy = document.querySelector<HTMLElement>('[data-why-not-free-short]')
+    if (shortWhy) shortWhy.textContent = feeUiCopy.whyFeeReasonShort
+    const moreWhy = document.querySelector<HTMLElement>('[data-why-not-free-more]')
+    if (moreWhy) moreWhy.textContent = `${feeUiCopy.whyFeeReason} ${feeUiCopy.whyFeeIncludes}`
     const cardHeading = byId('card-preview-heading')
-    if (cardHeading) cardHeading.textContent = gated ? 'Your directory card preview' : 'Your free directory card'
+    if (cardHeading) cardHeading.textContent = gated ? 'Your directory card preview' : 'Your directory card'
     const freeLabel = form.querySelector<HTMLElement>('label[for="boost-free"] .font-semibold')
     const freeBlurb = form.querySelector<HTMLElement>('label[for="boost-free"] .text-xs')
     const freePrice = form.querySelector<HTMLElement>('label[for="boost-free"] .text-lg')
-    if (freeLabel) freeLabel.textContent = gated ? 'Standard listing' : ADD_LISTING_BOOST_PLANS.free.label
-    if (freeBlurb) freeBlurb.textContent = gated ? 'One-time €19 publish fee · no Featured spot' : ADD_LISTING_BOOST_PLANS.free.blurb
+    if (freeLabel) freeLabel.textContent = ADD_LISTING_BOOST_PLANS.free.label
+    if (freeBlurb) {
+      freeBlurb.textContent = gated
+        ? '€19 once · permanent listing · no Featured spot'
+        : ADD_LISTING_BOOST_PLANS.free.blurb
+    }
     if (freePrice) freePrice.textContent = gated ? '€19' : ADD_LISTING_BOOST_PLANS.free.priceMain
     const soldOutCopy = form.querySelector<HTMLElement>('[data-boost-sold-out-copy]')
     if (soldOutCopy) {
@@ -775,14 +884,16 @@ const linkButton =
 
   function updateNextLabel() {
     const step = ADD_LISTING_STEPS[state.step].id
-    if (step === 'boost') {
+    if (step === 'intro') {
+      nextButton.textContent = feeUiCopy.continueButton
+    } else if (step === 'boost') {
       const label =
         formVariant === 'single_page'
           ? isPaidBoost()
             ? 'Publish & pay securely'
             : gatedCategorySelected()
-              ? 'Publish — €19 fee next'
-              : 'Publish free listing'
+              ? feeUiCopy.publishButton
+              : 'Publish my listing'
           : boostContinueLabel()
       nextButton.textContent = label
       const mobileNext = byId<HTMLButtonElement>('boost-mobile-next')
@@ -791,7 +902,11 @@ const linkButton =
       if (formVariant === 'single_page') {
         nextButton.textContent = signedInEmail ? 'Continue to Promote' : 'Send verification code'
       } else if (signedInEmail) {
-        nextButton.textContent = needsStripeAfterSubmit() ? 'Submit, then pay with Stripe' : 'Submit for review'
+        nextButton.textContent = needsStripeAfterSubmit()
+          ? gatedCategorySelected() && !isPaidBoost()
+            ? feeUiCopy.publishButton
+            : 'Submit, then pay with Stripe'
+          : 'Submit for review'
       } else {
         nextButton.textContent = needsStripeAfterSubmit() ? 'Send code — then pay with Stripe' : 'Send verification code'
       }

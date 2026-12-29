@@ -2,6 +2,7 @@ import type { ListingPayload } from './directory-workspace'
 
 /** Multi-step control (Variant A) for /nomad-directory-add/. Step id `boost` is internal; label is user-facing. */
 export const ADD_LISTING_STEPS = [
+  { id: 'intro', label: 'Overview' },
   { id: 'business', label: 'Business' },
   { id: 'about', label: 'Details' },
   { id: 'logo', label: 'Logo' },
@@ -10,10 +11,11 @@ export const ADD_LISTING_STEPS = [
 ] as const
 
 /**
- * Single-page treatment (Variant B): all listing fields on one scrollable step,
+ * Single-page treatment (Variant B): value overview, then all listing fields,
  * then verify email, then promote/publish.
  */
 export const ADD_LISTING_STEPS_SINGLE_PAGE = [
+  { id: 'intro', label: 'Overview' },
   { id: 'details', label: 'Listing' },
   { id: 'verify', label: 'Email' },
   { id: 'boost', label: 'Promote' },
@@ -46,8 +48,8 @@ export const emptyAddListing: AddListingValues = {
   description: '',
   location: '',
   special_offer: '',
-  // Monthly is the conversion default; free is a third plan card on the Promote step.
-  boost: 'monthly',
+  // Standard listing (€19 when fee is on) is the default; Spotlight is optional.
+  boost: 'free',
   email: '',
   contact_first_name: '',
   contact_last_name: '',
@@ -70,8 +72,7 @@ export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPla
     price: '€19 / month',
     priceMain: '€19',
     period: '/ month',
-    blurb: 'Low-risk way to test visibility · Cancel anytime',
-    recommended: true,
+    blurb: 'Optional: homepage & directory Featured spot · Cancel anytime',
   },
   yearly: {
     label: 'Annual Spotlight',
@@ -80,14 +81,15 @@ export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPla
     period: '/ month',
     billedAs: '€190 billed yearly',
     savingsBadge: 'Save 2 months',
-    blurb: 'Lock in your spot for a full year and get 2 months free',
+    blurb: 'Optional: lock in your Featured spot for a year and get 2 months free',
   },
   free: {
-    label: 'Free listing',
+    label: 'Standard listing',
     price: '€0',
     priceMain: '€0',
     period: '',
-    blurb: 'Standard listing, no Featured spot',
+    blurb: 'Directory card, no Featured spot',
+    recommended: true,
   },
 }
 
@@ -125,7 +127,7 @@ export const CONSOLE_BOOST_ELIGIBILITY_NOTE =
   'Sponsorship is for approved listings, or listings pending review.'
 
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
-  'All 4 Featured spots are taken. Submit free now.'
+  'All 4 Featured spots are taken. Continue with a standard listing.'
 
 /** Console Promote sold-out banner — waitlist join + spot-open email are real. */
 export const CONSOLE_BOOST_SOLD_OUT_COPY =
@@ -160,6 +162,7 @@ export function normalizeWebsite(value: string): string {
 }
 
 const fieldsByStep: Record<AddListingStepId, Array<keyof AddListingValues | 'logo'>> = {
+  intro: [],
   business: ['title', 'category', 'website'],
   about: ['description', 'location', 'special_offer'],
   logo: ['logo'],
@@ -241,7 +244,7 @@ export function addListingBoostNote(
   boost: AddListingBoost,
   payment: AddListingBoostPaymentState = 'unpaid',
 ): string {
-  if (boost === 'free') return 'Spotlight: Free listing.'
+  if (boost === 'free') return 'Spotlight: Standard listing (no Featured spot).'
   const plan = ADD_LISTING_BOOST_PLANS[boost]
   const status = payment === 'paid' ? 'paid' : 'payment pending'
   return `${plan.label}, ${status} (${plan.price}). Spotlight goes live only on approval.`
