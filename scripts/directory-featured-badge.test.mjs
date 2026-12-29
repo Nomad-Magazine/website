@@ -85,9 +85,11 @@ describe('directory featured badge', () => {
       'Framer',
     ])
     const wix = FEATURED_BADGE_PLATFORM_TIPS.find((t) => t.platform === 'Wix')
-    expect(wix?.tip.toLowerCase()).toContain('embed html')
+    expect(wix?.tip.toLowerCase()).toContain('image')
     expect(wix?.tip.toLowerCase()).toContain('footer')
-    expect(wix?.tip.toLowerCase()).not.toContain('html iframe')
+    expect(wix?.tip.toLowerCase()).toContain('web address')
+    expect(wix?.tip.toLowerCase()).toContain('sandboxed iframe')
+    expect(wix?.tip.toLowerCase().indexOf('image')).toBeLessThan(wix?.tip.toLowerCase().indexOf('embed html') ?? -1)
     expect(FEATURED_BADGE_PLACEMENT_HINT.toLowerCase()).toContain('footer')
   })
 

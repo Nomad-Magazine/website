@@ -100,7 +100,7 @@ export const FEATURED_BADGE_PLATFORM_TIPS: FeaturedBadgePlatformTip[] = [
   },
   {
     platform: 'Wix',
-    tip: 'In the editor, add Embed Code → Embed HTML (custom code) and paste the snippet—ideally in your footer. Prefer that over an iframe-style widget. Or add an Image, upload the PNG, and link it to your directory listing URL.',
+    tip: 'In the editor, add an Image in your footer, upload the PNG badge, then link it (Link → Web address) to the badge URL from the snippet. Embed HTML also works if you paste the snippet, but Wix shows that code inside a sandboxed iframe.',
   },
   {
     platform: 'Squarespace',
