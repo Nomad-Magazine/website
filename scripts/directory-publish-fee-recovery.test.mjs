@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   buildPublishFeeRecoveryEmail,
   isEligibleForPublishFeeRecoveryEmail,
+  isPublishFeeLastUnpaidReason,
   isPublishFeeRecoveryAllowlisted,
   isPublishFeeRecoveryCohort,
   PUBLISH_FEE_RECOVERY_ALLOWLIST_IDS,
@@ -14,6 +15,7 @@ import {
   publishFeeRecoveryEmailSanityCheck,
   publishFeeRecoveryFirstName,
   publishFeeRecoveryListingCount,
+  resolvePublishFeeRecoveryEmailVariant,
   selectPublishFeeRecoveryCandidates,
 } from '../src/utils/directory-publish-fee-recovery.ts'
 import {
@@ -39,6 +41,7 @@ function baseListing(overrides = {}) {
     owner_hidden: false,
     publish_fee_recovery_emailed_at: null,
     publish_fee_last_unpaid_at: null,
+    publish_fee_last_unpaid_reason: null,
     created_at: OLD_ENOUGH,
     contact_first_name: 'Alex',
     draft: { title: 'OnwardSky' },
@@ -106,6 +109,7 @@ describe('publish fee recovery eligibility', () => {
         baseListing({
           created_at: OLD_ENOUGH,
           publish_fee_last_unpaid_at: TOO_NEW,
+          publish_fee_last_unpaid_reason: 'failed',
         }),
         { ownerEmail: 'a@b.co', nowMs: NOW },
       ).reason,
@@ -151,6 +155,61 @@ describe('publish fee recovery eligibility', () => {
     expect(
       isEligibleForPublishFeeRecoveryEmail(baseListing(), { ownerEmail: '', nowMs: NOW }).reason,
     ).toBe('missing_email')
+  })
+})
+
+describe('publish fee recovery email variant selection', () => {
+  test('failed reason → failed variant', () => {
+    expect(
+      resolvePublishFeeRecoveryEmailVariant(
+        baseListing({ publish_fee_last_unpaid_reason: 'failed' }),
+      ),
+    ).toBe('failed')
+  })
+
+  test('expired / checkout_started / null → abandoned variant', () => {
+    expect(
+      resolvePublishFeeRecoveryEmailVariant(
+        baseListing({ publish_fee_last_unpaid_reason: 'expired' }),
+      ),
+    ).toBe('abandoned')
+    expect(
+      resolvePublishFeeRecoveryEmailVariant(
+        baseListing({ publish_fee_last_unpaid_reason: 'checkout_started' }),
+      ),
+    ).toBe('abandoned')
+    expect(
+      resolvePublishFeeRecoveryEmailVariant(
+        baseListing({ publish_fee_last_unpaid_reason: null }),
+      ),
+    ).toBe('abandoned')
+  })
+
+  test('allowlisted OnwardSky always gets failed variant even without reason', () => {
+    expect(
+      resolvePublishFeeRecoveryEmailVariant(
+        baseListing({
+          id: ALLOWLIST_ID,
+          publish_fee_last_unpaid_reason: null,
+        }),
+      ),
+    ).toBe('failed')
+    expect(
+      resolvePublishFeeRecoveryEmailVariant(
+        baseListing({
+          id: ALLOWLIST_ID,
+          publish_fee_last_unpaid_reason: 'expired',
+        }),
+      ),
+    ).toBe('failed')
+  })
+
+  test('reason values are validated', () => {
+    expect(isPublishFeeLastUnpaidReason('failed')).toBe(true)
+    expect(isPublishFeeLastUnpaidReason('expired')).toBe(true)
+    expect(isPublishFeeLastUnpaidReason('checkout_started')).toBe(true)
+    expect(isPublishFeeLastUnpaidReason('other')).toBe(false)
+    expect(isPublishFeeLastUnpaidReason(null)).toBe(false)
   })
 })
 
@@ -202,29 +261,61 @@ describe('publish fee recovery candidate selection (no starvation)', () => {
 })
 
 describe('publish fee recovery email rendering', () => {
-  test('renders subject, HTML, text, CTA utms, and first-name fallback', () => {
-    const withName = buildPublishFeeRecoveryEmail({
+  test('failed variant: payment failed subject, short copy, Retry payment CTA', () => {
+    const failed = buildPublishFeeRecoveryEmail({
       company: 'OnwardSky',
       firstName: 'Bilal',
-      listingCount: 312,
+      listingCount: 280,
+      variant: 'failed',
     })
-    expect(withName.subject).toBe('Your OnwardSky listing is almost done')
-    expect(withName.text).toContain('Hi Bilal,')
-    expect(withName.text).toContain(
-      'Your OnwardSky listing is saved and just needs the €19 payment to go to review',
+    expect(failed.subject).toBe('Your €19 payment for OnwardSky failed')
+    expect(failed.variant).toBe('failed')
+    expect(failed.ctaLabel).toBe('Retry payment')
+    expect(failed.text).toContain('Hi Bilal,')
+    expect(failed.text).toContain(
+      "Your €19 payment for OnwardSky didn't go through, but your listing is saved.",
     )
-    expect(withName.text).toContain('alongside 312+ vetted companies')
-    expect(withName.text).toContain('full refund if we don\'t approve it')
-    expect(withName.text).toContain('If anything goes wrong at checkout')
-    expect(withName.text).not.toContain('card keeps failing')
-    expect(withName.text).toContain('Finish my listing:')
-    expect(withName.text).toContain('Valeria')
-    expect(withName.html).toContain('Finish my listing')
-    expect(withName.html).toContain('utm_source=bento')
-    expect(withName.ctaUrl).toContain('utm_campaign=publish_fee_recovery')
-    publishFeeRecoveryEmailSanityCheck(withName)
+    expect(failed.text).toContain(
+      'Try again and we\'ll review it, then OnwardSky joins 280+ vetted companies for digital nomads. One payment, full refund if we don\'t approve it.',
+    )
+    expect(failed.text).not.toContain('If anything goes wrong')
+    expect(failed.text).toContain('Retry payment:')
+    expect(failed.text).toContain('Valeria')
+    expect(failed.html).toContain('Retry payment')
+    expect(failed.html).toContain('utm_source=bento')
+    expect(failed.ctaUrl).toContain('utm_campaign=publish_fee_recovery')
+    publishFeeRecoveryEmailSanityCheck(failed)
+  })
 
-    const noName = buildPublishFeeRecoveryEmail({ company: 'OnwardSky', firstName: '' })
+  test('abandoned variant: almost done subject, Finish my listing CTA', () => {
+    const abandoned = buildPublishFeeRecoveryEmail({
+      company: 'OnwardSky',
+      firstName: 'Bilal',
+      listingCount: 280,
+      variant: 'abandoned',
+    })
+    expect(abandoned.subject).toBe('Your OnwardSky listing is almost done')
+    expect(abandoned.variant).toBe('abandoned')
+    expect(abandoned.ctaLabel).toBe('Finish my listing')
+    expect(abandoned.text).toContain('Hi Bilal,')
+    expect(abandoned.text).toContain(
+      "You didn't finish the €19 payment for OnwardSky, but your listing is saved.",
+    )
+    expect(abandoned.text).toContain(
+      'Finish it and we\'ll review it, then OnwardSky joins 280+ vetted companies for digital nomads. One payment, full refund if we don\'t approve it.',
+    )
+    expect(abandoned.text).not.toContain('If anything goes wrong')
+    expect(abandoned.text).not.toContain("didn't go through")
+    expect(abandoned.html).toContain('Finish my listing')
+    publishFeeRecoveryEmailSanityCheck(abandoned)
+  })
+
+  test('first-name fallback and listing count fallback', () => {
+    const noName = buildPublishFeeRecoveryEmail({
+      company: 'OnwardSky',
+      firstName: '',
+      variant: 'abandoned',
+    })
     expect(noName.text).toContain('Hi there,')
     expect(publishFeeRecoveryFirstName('')).toBe('there')
     expect(publishFeeRecoveryListingCount(0)).toBe(PUBLISH_FEE_RECOVERY_FALLBACK_LISTING_COUNT)
@@ -233,8 +324,12 @@ describe('publish fee recovery email rendering', () => {
     )
   })
 
-  test('sanitizer rejects boost / SEO promises and decline-only wording', () => {
-    const content = buildPublishFeeRecoveryEmail({ company: 'Acme', firstName: 'Pat' })
+  test('sanitizer rejects boost / SEO promises and the old help line', () => {
+    const content = buildPublishFeeRecoveryEmail({
+      company: 'Acme',
+      firstName: 'Pat',
+      variant: 'failed',
+    })
     expect(() => publishFeeRecoveryEmailSanityCheck(content)).not.toThrow()
     expect(() =>
       publishFeeRecoveryEmailSanityCheck({
@@ -242,6 +337,12 @@ describe('publish fee recovery email rendering', () => {
         text: content.text + '\nboost your ranking',
       }),
     ).toThrow(/boost/i)
+    expect(() =>
+      publishFeeRecoveryEmailSanityCheck({
+        ...content,
+        text: content.text + '\nIf anything goes wrong, reply to this email.',
+      }),
+    ).toThrow(/help line/i)
   })
 
   test('event name and cutoff constants are stable', () => {
@@ -286,6 +387,31 @@ describe('publish fee recovery send path contracts', () => {
     )
     expect(source).toContain('clearPublishFeeRecoveryEmailClaim(listingId).catch')
     expect(source).toContain('pre-send/send failed; claim released')
+    expect(source).toContain('resolvePublishFeeRecoveryEmailVariant')
+    expect(source).toContain('variant,')
+  })
+
+  test('webhook maps failed vs expired reasons; checkout starts with checkout_started', () => {
+    const { readFileSync } = require('node:fs')
+    const { join } = require('node:path')
+    const webhook = readFileSync(
+      join(import.meta.dir, '../src/pages/api/stripe-webhook.ts'),
+      'utf8',
+    )
+    expect(webhook).toContain(
+      "nudgePublishFeeRecoveryFromStripeListingId(session.metadata?.listing_id, 'expired')",
+    )
+    expect(webhook).toContain(
+      "nudgePublishFeeRecoveryFromStripeListingId(session.metadata?.listing_id, 'failed')",
+    )
+    expect(webhook).toContain(
+      "nudgePublishFeeRecoveryFromStripeListingId(paymentIntent.metadata?.listing_id, 'failed')",
+    )
+    const checkout = readFileSync(
+      join(import.meta.dir, '../src/pages/api/directory-publish-fee-checkout.ts'),
+      'utf8',
+    )
+    expect(checkout).toContain("nudgePublishFeeRecoveryUnpaid(listingId, 'checkout_started')")
   })
 })
 

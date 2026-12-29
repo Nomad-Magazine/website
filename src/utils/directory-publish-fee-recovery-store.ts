@@ -1,10 +1,12 @@
 import { serviceClient } from './directory-vote-cast'
 import { findActivePublishFeeOrderForListing } from './directory-publish-fee-store'
 import {
+  isPublishFeeLastUnpaidReason,
   PUBLISH_FEE_RECOVERY_FEATURE_CUTOFF_ISO,
   PUBLISH_FEE_RECOVERY_MIN_AGE_MS,
   publishFeeRecoveryCandidateOrFilter,
   selectPublishFeeRecoveryCandidates,
+  type PublishFeeLastUnpaidReason,
   type PublishFeeRecoveryListing,
 } from './directory-publish-fee-recovery'
 
@@ -20,7 +22,7 @@ export async function loadPublishFeeRecoveryListing(
   const { data, error } = await serviceClient()
     .from('directory_managed_listings')
     .select(
-      'id, owner_id, status, awaiting_publish_fee, published, owner_hidden, publish_fee_recovery_emailed_at, publish_fee_last_unpaid_at, created_at, contact_first_name, draft',
+      'id, owner_id, status, awaiting_publish_fee, published, owner_hidden, publish_fee_recovery_emailed_at, publish_fee_last_unpaid_at, publish_fee_last_unpaid_reason, created_at, contact_first_name, draft',
     )
     .eq('id', listingId)
     .maybeSingle()
@@ -47,16 +49,21 @@ export async function ownerEmailForUser(ownerId: string): Promise<string | null>
 }
 
 /**
- * Stripe unpaid/expired/failed: only nudge the clock. Cron sends after ~1h.
+ * Stripe unpaid/expired/failed or Checkout start: nudge the clock + store reason.
+ * Cron sends after ~1h; reason drives failed vs abandoned email copy.
  */
-export async function nudgePublishFeeRecoveryUnpaid(listingId: string): Promise<boolean> {
+export async function nudgePublishFeeRecoveryUnpaid(
+  listingId: string,
+  reason: PublishFeeLastUnpaidReason,
+): Promise<boolean> {
   const id = String(listingId || '').trim()
-  if (!id) return false
+  if (!id || !isPublishFeeLastUnpaidReason(reason)) return false
   const nowIso = new Date().toISOString()
   const { data, error } = await serviceClient()
     .from('directory_managed_listings')
     .update({
       publish_fee_last_unpaid_at: nowIso,
+      publish_fee_last_unpaid_reason: reason,
       updated_at: nowIso,
     })
     .eq('id', id)
@@ -138,7 +145,6 @@ export async function listPublishFeeRecoveryCandidates(options: {
   const minAgeMs = options.minAgeMs ?? PUBLISH_FEE_RECOVERY_MIN_AGE_MS
   const orFilter = publishFeeRecoveryCandidateOrFilter(cutoffIso)
 
-  // Fetch a bit more than limit so JS age filter (last_unpaid nudge) can drop recent failures.
   const { data, error } = await serviceClient()
     .from('directory_managed_listings')
     .select('id, created_at, publish_fee_last_unpaid_at')

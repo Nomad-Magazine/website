@@ -1,5 +1,5 @@
 /**
- * Renders desktop + mobile screenshots of the publish-fee recovery email for the PR.
+ * Renders desktop + mobile screenshots of BOTH publish-fee recovery email variants for the PR.
  * Usage: bun scripts/capture-publish-fee-recovery-email.mjs
  */
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -13,14 +13,23 @@ import {
 const outDir = path.join('pr-assets', 'publish-fee-recovery-email')
 await mkdir(outDir, { recursive: true })
 
-const content = buildPublishFeeRecoveryEmail({
-  company: 'OnwardSky',
-  firstName: 'Bilal',
-  listingCount: 312,
-})
-publishFeeRecoveryEmailSanityCheck(content)
+const variants = [
+  { key: 'failed', variant: 'failed' },
+  { key: 'abandoned', variant: 'abandoned' },
+]
 
-const emailHtml = `<!doctype html>
+const browser = await chromium.launch({ headless: true })
+try {
+  for (const { key, variant } of variants) {
+    const content = buildPublishFeeRecoveryEmail({
+      company: 'OnwardSky',
+      firstName: 'Bilal',
+      listingCount: 280,
+      variant,
+    })
+    publishFeeRecoveryEmailSanityCheck(content)
+
+    const emailHtml = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -37,22 +46,21 @@ const emailHtml = `<!doctype html>
 </body>
 </html>`
 
-await writeFile(path.join(outDir, 'recovery-email.html'), emailHtml)
-await writeFile(path.join(outDir, 'recovery-email.txt'), content.text)
+    await writeFile(path.join(outDir, `recovery-email-${key}.html`), emailHtml)
+    await writeFile(path.join(outDir, `recovery-email-${key}.txt`), content.text)
 
-const browser = await chromium.launch({ headless: true })
-try {
-  for (const [name, width, height] of [
-    ['desktop', 1280, 900],
-    ['mobile', 390, 844],
-  ]) {
-    const context = await browser.newContext({ viewport: { width, height } })
-    const page = await context.newPage()
-    await page.setContent(emailHtml, { waitUntil: 'load' })
-    const out = path.join(outDir, `recovery-email-${name}.png`)
-    await page.screenshot({ path: out, fullPage: true })
-    console.log('wrote', out)
-    await context.close()
+    for (const [name, width, height] of [
+      ['desktop', 1280, 900],
+      ['mobile', 390, 844],
+    ]) {
+      const context = await browser.newContext({ viewport: { width, height } })
+      const page = await context.newPage()
+      await page.setContent(emailHtml, { waitUntil: 'load' })
+      const out = path.join(outDir, `recovery-email-${key}-${name}.png`)
+      await page.screenshot({ path: out, fullPage: true })
+      console.log('wrote', out)
+      await context.close()
+    }
   }
 } finally {
   await browser.close()

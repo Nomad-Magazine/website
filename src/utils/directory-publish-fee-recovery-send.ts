@@ -8,11 +8,14 @@ import {
 import {
   buildPublishFeeRecoveryEmail,
   isEligibleForPublishFeeRecoveryEmail,
+  isPublishFeeLastUnpaidReason,
   PUBLISH_FEE_RECOVERY_EVENT,
   PUBLISH_FEE_RECOVERY_FROM,
   publishFeeRecoveryCompany,
   publishFeeRecoveryEmailSanityCheck,
   publishFeeRecoveryListingCount,
+  resolvePublishFeeRecoveryEmailVariant,
+  type PublishFeeLastUnpaidReason,
 } from './directory-publish-fee-recovery'
 import {
   claimPublishFeeRecoveryEmail,
@@ -37,6 +40,7 @@ type SendResult = {
     | 'paid'
     | string
   eligibilityReason?: string
+  variant?: string
 }
 
 function optionalBinding(key: string): string | undefined {
@@ -94,11 +98,13 @@ export async function sendPublishFeeRecoveryForListing(
   try {
     const listingCount = publishFeeRecoveryListingCount(await countPublicDirectoryListings())
     const company = publishFeeRecoveryCompany(listing.draft?.title)
+    const variant = resolvePublishFeeRecoveryEmailVariant(listing)
     const content = buildPublishFeeRecoveryEmail({
       company,
       firstName: listing.contact_first_name,
       listingCount,
       siteOrigin: options.siteOrigin,
+      variant,
     })
     publishFeeRecoveryEmailSanityCheck(content)
 
@@ -142,12 +148,16 @@ export async function sendPublishFeeRecoveryForListing(
         listing_id: listingId,
         company,
         first_name: String(listing.contact_first_name || '').trim(),
+        variant,
+        unpaid_reason: String(listing.publish_fee_last_unpaid_reason || ''),
       },
       details: {
         listing_id: listingId,
         company,
         listing_count: listingCount,
         cta_url: content.ctaUrl,
+        variant,
+        unpaid_reason: listing.publish_fee_last_unpaid_reason ?? null,
         test_mode: testMode,
       },
     })
@@ -158,8 +168,8 @@ export async function sendPublishFeeRecoveryForListing(
       })
     }
 
-    console.info('[publish-fee-recovery] sent', { listingId, testMode })
-    return { sent: true, reason: 'sent' }
+    console.info('[publish-fee-recovery] sent', { listingId, testMode, variant })
+    return { sent: true, reason: 'sent', variant }
   } catch (error) {
     await clearPublishFeeRecoveryEmailClaim(listingId).catch(() => {})
     console.error('[publish-fee-recovery] pre-send/send failed; claim released', {
@@ -199,14 +209,16 @@ export async function runPublishFeeRecoverySweep(options: {
 }
 
 /**
- * Stripe unpaid path: record nudge only. Never send while the buyer may still retry Checkout.
+ * Stripe unpaid path: record nudge + reason only. Never send while the buyer may still retry Checkout.
+ * - failed: payment_intent.payment_failed / async_payment_failed
+ * - expired: checkout.session.expired
  */
 export async function nudgePublishFeeRecoveryFromStripeListingId(
   listingId: string | null | undefined,
+  reason: PublishFeeLastUnpaidReason,
 ): Promise<{ nudged: boolean }> {
   const id = String(listingId || '').trim()
-  if (!id) return { nudged: false }
-  const nudged = await nudgePublishFeeRecoveryUnpaid(id)
-  console.info('[publish-fee-recovery] stripe nudge', { listingId: id, nudged })
+  if (!id || !isPublishFeeLastUnpaidReason(reason)) return { nudged: false }
+  const nudged = await nudgePublishFeeRecoveryUnpaid(id, reason)
   return { nudged }
 }

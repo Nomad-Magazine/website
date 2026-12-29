@@ -221,7 +221,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   // Starting Checkout counts as activity: reset the recovery 1h wait so we never email while paying.
   try {
-    await nudgePublishFeeRecoveryUnpaid(listingId)
+    await nudgePublishFeeRecoveryUnpaid(listingId, 'checkout_started')
   } catch (err) {
     console.error('[directory-publish-fee] recovery nudge on checkout start failed', {
       listingId,
