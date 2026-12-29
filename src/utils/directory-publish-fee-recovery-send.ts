@@ -21,6 +21,7 @@ import {
   findActivePublishFeeOrderForListing,
   listPublishFeeRecoveryCandidates,
   loadPublishFeeRecoveryListing,
+  nudgePublishFeeRecoveryUnpaid,
   ownerEmailForUser,
   type PublishFeeRecoveryListingRow,
 } from './directory-publish-fee-recovery-store'
@@ -33,6 +34,7 @@ type SendResult = {
     | 'claim_failed'
     | 'send_failed'
     | 'missing_config'
+    | 'paid'
     | string
   eligibilityReason?: string
 }
@@ -57,18 +59,17 @@ function recoveryFromAddress(): string {
 async function withPaidFlag(
   listing: PublishFeeRecoveryListingRow,
 ): Promise<PublishFeeRecoveryListingRow> {
-  if (typeof listing.has_paid_publish_fee === 'boolean') return listing
   const paid = await findActivePublishFeeOrderForListing(listing.id)
   return { ...listing, has_paid_publish_fee: Boolean(paid) }
 }
 
 /**
- * Idempotent: claims the listing, sends one Bento transactional email + analytics event.
- * Stripe paths may skip the 1h age gate; cron does not.
+ * Idempotent: claims the listing, re-checks unpaid, sends one Bento email + analytics event.
+ * Always respects the ~1h wait from submission or last Stripe unpaid nudge.
  */
 export async function sendPublishFeeRecoveryForListing(
   listingId: string,
-  options: { skipMinAge?: boolean; siteOrigin?: string; nowMs?: number } = {},
+  options: { siteOrigin?: string; nowMs?: number } = {},
 ): Promise<SendResult> {
   const loaded = await loadPublishFeeRecoveryListing(listingId)
   if (!loaded) return { sent: false, reason: 'ineligible', eligibilityReason: 'missing' }
@@ -77,7 +78,6 @@ export async function sendPublishFeeRecoveryForListing(
   const ownerEmail = await ownerEmailForUser(listing.owner_id)
   const eligibility = isEligibleForPublishFeeRecoveryEmail(listing, {
     ownerEmail,
-    skipMinAge: options.skipMinAge,
     nowMs: options.nowMs,
   })
   if (!eligibility.ok) {
@@ -87,6 +87,13 @@ export async function sendPublishFeeRecoveryForListing(
   const claimed = await claimPublishFeeRecoveryEmail(listingId)
   if (!claimed) {
     return { sent: false, reason: 'claim_failed', eligibilityReason: 'already_emailed' }
+  }
+
+  // Re-check payment after claim in case Checkout completed while we were deciding.
+  const paidNow = await findActivePublishFeeOrderForListing(listingId)
+  if (paidNow) {
+    await clearPublishFeeRecoveryEmailClaim(listingId)
+    return { sent: false, reason: 'paid', eligibilityReason: 'paid' }
   }
 
   const listingCount = publishFeeRecoveryListingCount(await countPublicDirectoryListings())
@@ -145,7 +152,6 @@ export async function sendPublishFeeRecoveryForListing(
     },
   })
   if (!eventResult.ok) {
-    // Email already accepted; keep the claim so we do not double-email.
     console.error('[publish-fee-recovery] bento event failed after email', {
       listingId,
       error: eventResult.error,
@@ -156,7 +162,7 @@ export async function sendPublishFeeRecoveryForListing(
   return { sent: true, reason: 'sent' }
 }
 
-/** Hourly cron / secured API sweep. */
+/** Hourly cron / secured API sweep — only sender. */
 export async function runPublishFeeRecoverySweep(options: {
   limit?: number
   nowMs?: number
@@ -170,7 +176,6 @@ export async function runPublishFeeRecoverySweep(options: {
   let skipped = 0
   for (const row of candidates) {
     const result = await sendPublishFeeRecoveryForListing(row.id, {
-      skipMinAge: false,
       nowMs: options.nowMs,
       siteOrigin: options.siteOrigin,
     })
@@ -185,14 +190,15 @@ export async function runPublishFeeRecoverySweep(options: {
   return { scanned: candidates.length, sent, skipped }
 }
 
-export async function sendPublishFeeRecoveryFromStripeListingId(
+/**
+ * Stripe unpaid path: record nudge only. Never send while the buyer may still retry Checkout.
+ */
+export async function nudgePublishFeeRecoveryFromStripeListingId(
   listingId: string | null | undefined,
-  options: { siteOrigin?: string } = {},
-): Promise<SendResult> {
+): Promise<{ nudged: boolean }> {
   const id = String(listingId || '').trim()
-  if (!id) return { sent: false, reason: 'ineligible', eligibilityReason: 'missing' }
-  return sendPublishFeeRecoveryForListing(id, {
-    skipMinAge: true,
-    siteOrigin: options.siteOrigin,
-  })
+  if (!id) return { nudged: false }
+  const nudged = await nudgePublishFeeRecoveryUnpaid(id)
+  console.info('[publish-fee-recovery] stripe nudge', { listingId: id, nudged })
+  return { nudged }
 }

@@ -14,7 +14,7 @@ import { isDirectoryPublishFeeMetadata } from '~/utils/directory-publish-fee'
 import { isDirectoryVerifiedMetadata } from '~/utils/directory-verified-offer'
 import { requireWorkerSecret } from '~/utils/directory-vote-secrets'
 import { activateNextPendingReviewFeatured } from '~/utils/directory-review-store'
-import { sendPublishFeeRecoveryFromStripeListingId } from '~/utils/directory-publish-fee-recovery-send'
+import { nudgePublishFeeRecoveryFromStripeListingId } from '~/utils/directory-publish-fee-recovery-send'
 
 export const prerender = false
 
@@ -162,27 +162,23 @@ export const POST: APIRoute = async ({ request }) => {
         await handleInvoicePaymentFailed(event.data.object as Stripe.Invoice, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         break
 
-      // Unpaid publish-fee recovery (Bento). Also covered by hourly cron if these events are not enabled.
+      // Unpaid publish-fee recovery: nudge only. Hourly cron sends after ~1h (buyer may still retry Checkout).
       case 'checkout.session.expired':
       case 'checkout.session.async_payment_failed': {
-        console.log('📭 Handling publish-fee checkout unpaid', event.type)
+        console.log('📭 Nudging publish-fee recovery', event.type)
         const session = event.data.object as Stripe.Checkout.Session
         if (isDirectoryPublishFeeMetadata(session.metadata)) {
           requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
-          await sendPublishFeeRecoveryFromStripeListingId(session.metadata?.listing_id, {
-            siteOrigin: session.metadata?.site_origin || undefined,
-          })
+          await nudgePublishFeeRecoveryFromStripeListingId(session.metadata?.listing_id)
         }
         break
       }
       case 'payment_intent.payment_failed': {
-        console.log('📭 Handling payment_intent.payment_failed')
+        console.log('📭 Nudging publish-fee recovery on payment_intent.payment_failed')
         const paymentIntent = event.data.object as Stripe.PaymentIntent
         if (isDirectoryPublishFeeMetadata(paymentIntent.metadata)) {
           requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
-          await sendPublishFeeRecoveryFromStripeListingId(paymentIntent.metadata?.listing_id, {
-            siteOrigin: paymentIntent.metadata?.site_origin || undefined,
-          })
+          await nudgePublishFeeRecoveryFromStripeListingId(paymentIntent.metadata?.listing_id)
         }
         break
       }

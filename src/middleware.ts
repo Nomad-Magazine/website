@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware'
 import { createSupabaseServerClient } from './utils/supabase-server'
-import { directoryReturnTo } from './utils/directory-votes'
+import { unsignedConsoleHomeLoginRedirect } from './utils/directory-console-login-redirect'
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { request, cookies, redirect } = context
@@ -24,13 +24,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    // Preserve confirm deep links for owner emails; keep badges next=; leave other console paths unchanged.
+    // Preserve UTMs / confirm / other query on /console/ via next= so login returns there.
     if (pathname === '/console/' || pathname === '/console') {
-      const confirm = url.searchParams.get('confirm')?.trim()
-      if (confirm) {
-        const nextPath = directoryReturnTo(`/console/?confirm=${encodeURIComponent(confirm)}`)
-        return redirect(`/nomad-directory-edit/?${new URLSearchParams({ next: nextPath })}`)
-      }
+      return redirect(unsignedConsoleHomeLoginRedirect(url.searchParams))
     }
     if (pathname === '/console/badges/') {
       return redirect(`/nomad-directory-edit/?${new URLSearchParams({ next: '/console/badges/' })}`)

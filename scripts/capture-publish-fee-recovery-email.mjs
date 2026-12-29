@@ -15,7 +15,7 @@ await mkdir(outDir, { recursive: true })
 
 const content = buildPublishFeeRecoveryEmail({
   company: 'OnwardSky',
-  firstName: 'Alex',
+  firstName: 'Bilal',
   listingCount: 312,
 })
 publishFeeRecoveryEmailSanityCheck(content)

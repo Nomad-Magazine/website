@@ -1,9 +1,11 @@
 import { escapeHtml } from './directory-console-email'
 
 /** Explicit one-off: OnwardSky unpaid draft from 2026-12-29. */
-export const PUBLISH_FEE_RECOVERY_ALLOWLIST_IDS = new Set([
+export const PUBLISH_FEE_RECOVERY_ALLOWLIST_IDS = [
   '26c11d84-1834-4fc8-928e-bd64086a3276',
-])
+] as const
+
+export const PUBLISH_FEE_RECOVERY_ALLOWLIST_ID_SET = new Set<string>(PUBLISH_FEE_RECOVERY_ALLOWLIST_IDS)
 
 /**
  * Listings created at/after this instant are eligible (plus the allowlist).
@@ -11,7 +13,7 @@ export const PUBLISH_FEE_RECOVERY_ALLOWLIST_IDS = new Set([
  */
 export const PUBLISH_FEE_RECOVERY_FEATURE_CUTOFF_ISO = '2026-12-29T19:00:00.000Z'
 
-/** Cron sweep waits this long after listing creation before emailing. */
+/** Cron sweep waits this long after submission or the last Stripe unpaid nudge. */
 export const PUBLISH_FEE_RECOVERY_MIN_AGE_MS = 60 * 60 * 1000
 
 export const PUBLISH_FEE_RECOVERY_FALLBACK_LISTING_COUNT = 280
@@ -29,6 +31,7 @@ export type PublishFeeRecoveryListing = {
   published?: unknown
   owner_hidden?: boolean | null
   publish_fee_recovery_emailed_at?: string | null
+  publish_fee_last_unpaid_at?: string | null
   created_at?: string | null
   contact_first_name?: string | null
   draft?: { title?: string | null } | null
@@ -69,6 +72,12 @@ export type PublishFeeRecoveryEmailContent = {
   ctaUrl: string
 }
 
+export type PublishFeeRecoveryCandidateRow = {
+  id: string
+  created_at: string
+  publish_fee_last_unpaid_at?: string | null
+}
+
 function siteOrigin(origin?: string): string {
   const trimmed = String(origin || '').trim()
   if (trimmed && /^https?:\/\//i.test(trimmed)) return trimmed.replace(/\/$/, '')
@@ -101,7 +110,7 @@ export function publishFeeRecoveryCtaUrl(origin?: string): string {
 }
 
 export function isPublishFeeRecoveryAllowlisted(listingId: string | null | undefined): boolean {
-  return PUBLISH_FEE_RECOVERY_ALLOWLIST_IDS.has(String(listingId || '').trim())
+  return PUBLISH_FEE_RECOVERY_ALLOWLIST_ID_SET.has(String(listingId || '').trim())
 }
 
 export function isPublishFeeRecoveryCohort(
@@ -115,21 +124,74 @@ export function isPublishFeeRecoveryCohort(
   return created >= cutoff
 }
 
-export function isPublishFeeRecoveryOldEnough(
-  listing: Pick<PublishFeeRecoveryListing, 'created_at'>,
-  options: { nowMs?: number; minAgeMs?: number; skipMinAge?: boolean } = {},
-): boolean {
-  if (options.skipMinAge) return true
+/** Age clock: later of submission time and last Stripe unpaid nudge. */
+export function publishFeeRecoveryAgeAnchorMs(
+  listing: Pick<PublishFeeRecoveryListing, 'created_at' | 'publish_fee_last_unpaid_at'>,
+): number | null {
   const created = Date.parse(String(listing.created_at || ''))
-  if (Number.isNaN(created)) return false
+  const nudged = Date.parse(String(listing.publish_fee_last_unpaid_at || ''))
+  const times = [created, nudged].filter((n) => !Number.isNaN(n))
+  if (!times.length) return null
+  return Math.max(...times)
+}
+
+export function isPublishFeeRecoveryOldEnough(
+  listing: Pick<PublishFeeRecoveryListing, 'created_at' | 'publish_fee_last_unpaid_at'>,
+  options: { nowMs?: number; minAgeMs?: number } = {},
+): boolean {
+  const anchor = publishFeeRecoveryAgeAnchorMs(listing)
+  if (anchor == null) return false
   const nowMs = options.nowMs ?? Date.now()
   const minAgeMs = options.minAgeMs ?? PUBLISH_FEE_RECOVERY_MIN_AGE_MS
-  return nowMs - created >= minAgeMs
+  return nowMs - anchor >= minAgeMs
+}
+
+/**
+ * PostgREST `.or()` filter so old pre-cutoff drafts never starve the sweep.
+ * Shape: created_at.gte.<cutoff>,id.in.(allowlist...)
+ */
+export function publishFeeRecoveryCandidateOrFilter(
+  cutoffIso: string = PUBLISH_FEE_RECOVERY_FEATURE_CUTOFF_ISO,
+  allowlist: readonly string[] = PUBLISH_FEE_RECOVERY_ALLOWLIST_IDS,
+): string {
+  const ids = allowlist.map((id) => id.trim()).filter(Boolean)
+  if (!ids.length) return `created_at.gte.${cutoffIso}`
+  return `created_at.gte.${cutoffIso},id.in.(${ids.join(',')})`
+}
+
+/**
+ * Pure candidate selection used by the store (after DB query) and tests.
+ * Expects rows already scoped by cutoff/allowlist when possible; still re-checks.
+ * Newest first; age gate uses max(created_at, last_unpaid_at).
+ */
+export function selectPublishFeeRecoveryCandidates(
+  rows: PublishFeeRecoveryCandidateRow[],
+  options: {
+    nowMs?: number
+    cutoffIso?: string
+    minAgeMs?: number
+    limit?: number
+  } = {},
+): Array<{ id: string }> {
+  const nowMs = options.nowMs ?? Date.now()
+  const cutoffIso = options.cutoffIso ?? PUBLISH_FEE_RECOVERY_FEATURE_CUTOFF_ISO
+  const minAgeMs = options.minAgeMs ?? PUBLISH_FEE_RECOVERY_MIN_AGE_MS
+  const limit = options.limit ?? 50
+
+  const eligible = rows
+    .filter((row) => {
+      if (!isPublishFeeRecoveryCohort(row, cutoffIso)) return false
+      return isPublishFeeRecoveryOldEnough(row, { nowMs, minAgeMs })
+    })
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+
+  return eligible.slice(0, limit).map((row) => ({ id: row.id }))
 }
 
 /**
  * Pure eligibility for the unpaid publish-fee recovery email.
  * Does not send; callers still claim the row before emailing.
+ * Always respects the ~1h wait (no skipMinAge).
  */
 export function isEligibleForPublishFeeRecoveryEmail(
   listing: PublishFeeRecoveryListing | null | undefined,
@@ -137,8 +199,6 @@ export function isEligibleForPublishFeeRecoveryEmail(
     ownerEmail?: string | null
     nowMs?: number
     minAgeMs?: number
-    /** Stripe failure/expiry can email immediately; cron waits ~1h. */
-    skipMinAge?: boolean
     cutoffIso?: string
   } = {},
 ): PublishFeeRecoveryEligibility {
@@ -164,7 +224,6 @@ export function isEligibleForPublishFeeRecoveryEmail(
     !isPublishFeeRecoveryOldEnough(listing, {
       nowMs: options.nowMs,
       minAgeMs: options.minAgeMs,
-      skipMinAge: options.skipMinAge,
     })
   ) {
     return { ok: false, reason: 'too_new' }
@@ -180,13 +239,12 @@ export function buildPublishFeeRecoveryEmail(
   const firstName = publishFeeRecoveryFirstName(options.firstName)
   const n = publishFeeRecoveryListingCount(options.listingCount)
   const ctaUrl = options.ctaUrl?.trim() || publishFeeRecoveryCtaUrl(options.siteOrigin)
-  const subject = `Your ${company} listing is saved`
+  const subject = `Your ${company} listing is almost done`
 
-  const p1 = `Your payment didn't go through when you submitted ${company} to the Nomad Directory, but your listing is saved, so you won't need to fill anything in again.`
+  const p1 = `Your ${company} listing is saved, it just needs the €19 payment to go to review, so you won't need to fill anything in again.`
   const p2 = `Once approved, ${company} gets a permanent listing alongside ${n}+ vetted companies for digital nomads, with your description and a direct link to your website. We review every listing, and the €19 fee keeps spam and abandoned projects out, so readers know the businesses listed there are real. It's a single payment with no subscription, edits are free, and you get a full refund if we don't approve it.`
-  const p3 = `If your card keeps failing, just reply and I'll help.`
+  const p3 = `If anything goes wrong at checkout, just reply and I'll help.`
 
-  const safeCompany = escapeHtml(company)
   const safeFirst = escapeHtml(firstName)
   const safeCta = escapeHtml(ctaUrl)
   const safeP1 = escapeHtml(p1)
@@ -219,9 +277,6 @@ ${p3}
 Valeria
 Nomad Magazine`
 
-  // Guardrails used in tests and before send.
-  void safeCompany
-
   return { subject, html, text, ctaUrl }
 }
 
@@ -232,6 +287,15 @@ export function publishFeeRecoveryEmailSanityCheck(content: PublishFeeRecoveryEm
     throw new Error('Recovery email must not promise traffic, ranking, or SEO')
   }
   if (!/Valeria/.test(content.text)) throw new Error('Recovery email must be signed as Valeria')
+  if (!/almost done/.test(content.subject)) {
+    throw new Error('Recovery subject must say listing is almost done')
+  }
+  if (!/just needs the €19 payment/.test(content.text)) {
+    throw new Error('Recovery opener must cover failed and abandoned checkout')
+  }
+  if (/card keeps failing/i.test(blob)) {
+    throw new Error('Recovery email must not assume a card decline')
+  }
   if (!content.ctaUrl.includes('utm_source=bento')) {
     throw new Error('Recovery CTA must include utm_source=bento')
   }

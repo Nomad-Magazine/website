@@ -1,9 +1,10 @@
 import { serviceClient } from './directory-vote-cast'
 import { findActivePublishFeeOrderForListing } from './directory-publish-fee-store'
 import {
-  isPublishFeeRecoveryAllowlisted,
   PUBLISH_FEE_RECOVERY_FEATURE_CUTOFF_ISO,
   PUBLISH_FEE_RECOVERY_MIN_AGE_MS,
+  publishFeeRecoveryCandidateOrFilter,
+  selectPublishFeeRecoveryCandidates,
   type PublishFeeRecoveryListing,
 } from './directory-publish-fee-recovery'
 
@@ -19,7 +20,7 @@ export async function loadPublishFeeRecoveryListing(
   const { data, error } = await serviceClient()
     .from('directory_managed_listings')
     .select(
-      'id, owner_id, status, awaiting_publish_fee, published, owner_hidden, publish_fee_recovery_emailed_at, created_at, contact_first_name, draft',
+      'id, owner_id, status, awaiting_publish_fee, published, owner_hidden, publish_fee_recovery_emailed_at, publish_fee_last_unpaid_at, created_at, contact_first_name, draft',
     )
     .eq('id', listingId)
     .maybeSingle()
@@ -43,6 +44,29 @@ export async function ownerEmailForUser(ownerId: string): Promise<string | null>
     })
     return null
   }
+}
+
+/**
+ * Stripe unpaid/expired/failed: only nudge the clock. Cron sends after ~1h.
+ */
+export async function nudgePublishFeeRecoveryUnpaid(listingId: string): Promise<boolean> {
+  const id = String(listingId || '').trim()
+  if (!id) return false
+  const nowIso = new Date().toISOString()
+  const { data, error } = await serviceClient()
+    .from('directory_managed_listings')
+    .update({
+      publish_fee_last_unpaid_at: nowIso,
+      updated_at: nowIso,
+    })
+    .eq('id', id)
+    .eq('status', 'draft')
+    .eq('awaiting_publish_fee', true)
+    .is('publish_fee_recovery_emailed_at', null)
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  return Boolean(data?.id)
 }
 
 /**
@@ -100,7 +124,7 @@ export async function countPublicDirectoryListings(): Promise<number> {
 
 /**
  * Drafts still awaiting the fee, not yet recovery-emailed.
- * Filters age/cutoff/allowlist in JS so allowlisted rows work even before the cutoff.
+ * Cutoff + allowlist are in the DB query (newest first) so old drafts cannot starve the sweep.
  */
 export async function listPublishFeeRecoveryCandidates(options: {
   limit?: number
@@ -112,29 +136,28 @@ export async function listPublishFeeRecoveryCandidates(options: {
   const nowMs = options.nowMs ?? Date.now()
   const cutoffIso = options.cutoffIso ?? PUBLISH_FEE_RECOVERY_FEATURE_CUTOFF_ISO
   const minAgeMs = options.minAgeMs ?? PUBLISH_FEE_RECOVERY_MIN_AGE_MS
+  const orFilter = publishFeeRecoveryCandidateOrFilter(cutoffIso)
 
+  // Fetch a bit more than limit so JS age filter (last_unpaid nudge) can drop recent failures.
   const { data, error } = await serviceClient()
     .from('directory_managed_listings')
-    .select('id, created_at')
+    .select('id, created_at, publish_fee_last_unpaid_at')
     .eq('status', 'draft')
     .eq('awaiting_publish_fee', true)
     .is('publish_fee_recovery_emailed_at', null)
     .is('published', null)
     .eq('owner_hidden', false)
-    .order('created_at', { ascending: true })
-    .limit(Math.max(limit * 3, 50))
+    .or(orFilter)
+    .order('created_at', { ascending: false })
+    .limit(Math.max(limit * 2, 50))
   if (error) throw error
 
-  const rows = (data || []) as Array<{ id: string; created_at: string }>
-  const eligible = rows.filter((row) => {
-    const created = Date.parse(row.created_at)
-    if (Number.isNaN(created)) return false
-    if (created > nowMs - minAgeMs) return false
-    if (isPublishFeeRecoveryAllowlisted(row.id)) return true
-    const cutoff = Date.parse(cutoffIso)
-    if (Number.isNaN(cutoff)) return false
-    return created >= cutoff
-  })
-
-  return eligible.slice(0, limit).map((row) => ({ id: row.id }))
+  return selectPublishFeeRecoveryCandidates(
+    (data || []) as Array<{
+      id: string
+      created_at: string
+      publish_fee_last_unpaid_at?: string | null
+    }>,
+    { nowMs, cutoffIso, minAgeMs, limit },
+  )
 }
