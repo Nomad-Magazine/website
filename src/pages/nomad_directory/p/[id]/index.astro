@@ -1,0 +1,293 @@
+---
+export const prerender = false
+import Layout, { type SEOProps } from '~/layouts/Layout.astro'
+import { readPublicDirectory, directoryImageUrl } from '~/utils/directory-public'
+import {
+  featuredProfilePath,
+  featuredProfileSchema,
+  normalizeFeaturedProfile,
+} from '~/utils/directory-featured-profile'
+import { directoryOutboundRel } from '~/utils/directory-outbound-rel'
+import '~/styles/directory.css'
+
+type FeaturedRow = {
+  listing_id: string
+  public_id: string
+  title: string
+  category: string
+  description: string
+  website: string
+  image: string
+  location: string
+  special_offer: string
+  body: string
+  pricing_model: string
+  best_for: string
+  features: unknown
+  faqs: unknown
+  screenshots: unknown
+  profile_complete: boolean
+  updated_at: string
+}
+
+const rawId = String(Astro.params.id || '').trim()
+let row: FeaturedRow | undefined
+let unavailable = false
+try {
+  const rows = await readPublicDirectory<FeaturedRow>('directory_public_featured_profile', {
+    p_listing_id: rawId,
+  })
+  row = rows[0]
+} catch (error) {
+  unavailable = true
+  console.error('Failed to load featured profile', error)
+}
+if (!unavailable && !row) Astro.response.status = 404
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate')
+
+const profile = row
+  ? normalizeFeaturedProfile({
+      body: row.body,
+      pricing_model: row.pricing_model,
+      best_for: row.best_for,
+      features: Array.isArray(row.features) ? (row.features as string[]) : [],
+      faqs: Array.isArray(row.faqs) ? (row.faqs as { question: string; answer: string }[]) : [],
+      screenshots: Array.isArray(row.screenshots) ? (row.screenshots as string[]) : [],
+    })
+  : null
+
+const titleName = row?.title || 'Project'
+const pagePath = row ? featuredProfilePath(row.listing_id) : '/nomad_directory/'
+const pageUrl = `${Astro.site}${pagePath.slice(1)}`
+function clampMeta(text: string, min: number, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if (clean.length > max) return clean.slice(0, max - 1).trimEnd() + '…'
+  if (clean.length >= min) return clean
+  const pad = ' Explore tools and services for digital nomads in our directory.'
+  return (clean + pad).slice(0, max)
+}
+const metaDescription = clampMeta(
+  row
+    ? `${titleName} — Featured Profile in the Nomad Directory. ${String(row.description || profile?.body || '').replace(/\s+/g, ' ').trim()}`
+    : 'This Nomad Directory Featured Profile could not be found. Browse live listings instead.',
+  150,
+  160,
+)
+const seoTitle = row
+  ? `${titleName.length > 40 ? titleName.slice(0, 37) + '…' : titleName} — Featured Profile`.slice(0, 60)
+  : 'Featured Profile Not Found | Nomad Magazine'
+const logoUrl = row?.image ? directoryImageUrl(row.image) : `${Astro.site}images/Nomad-directory.webp`
+const website = row?.website || ''
+const visitRel = directoryOutboundRel(website, { sponsoredListing: true })
+const features = (profile?.features || []).map((f) => f.trim()).filter(Boolean)
+const faqs = (profile?.faqs || []).filter((f) => f.question.trim() && f.answer.trim())
+const screenshots = (profile?.screenshots || []).map((s) => directoryImageUrl(s)).filter(Boolean)
+const directoryAnchor = row ? `/nomad_directory/#listing-${row.public_id || row.listing_id}` : '/nomad_directory/'
+
+const seo: SEOProps = {
+  title: seoTitle,
+  description: metaDescription,
+  canonical: pageUrl,
+  image: typeof logoUrl === 'string' && logoUrl.startsWith('http') ? logoUrl : `${Astro.site}images/Nomad-directory.webp`,
+  noIndex: !row || unavailable,
+  keywords: row
+    ? `${row.title}, ${row.category}, digital nomad, nomad directory, featured profile`
+    : 'nomad directory, featured profile',
+  ldJSON: (row
+    ? featuredProfileSchema({
+        title: row.title,
+        description: metaDescription,
+        url: pageUrl,
+        website: website || pageUrl,
+        image: typeof logoUrl === 'string' ? logoUrl : undefined,
+        site: String(Astro.site),
+      })
+    : {
+        '@context': 'https://schema.org' as const,
+        '@type': 'WebPage' as const,
+        name: 'Featured Profile not found',
+        description: metaDescription,
+        url: `${Astro.site}nomad_directory/`,
+      }) as SEOProps['ldJSON'],
+}
+---
+
+<Layout seo={seo}>
+  <div class="directory-theme min-h-screen">
+    <section class="directory-wrap py-10 md:py-14">
+      <a href="/nomad_directory/" class="directory-text-link">← Nomad Directory</a>
+
+      {
+        unavailable ? (
+          <div class="max-w-3xl mt-10">
+            <h1 class="text-3xl font-bold md:text-4xl">Featured Profile temporarily unavailable</h1>
+            <p class="directory-muted mt-4">Please try again shortly.</p>
+          </div>
+        ) : !row || !profile ? (
+          <div class="max-w-3xl mt-10">
+            <h1 class="text-3xl font-bold md:text-4xl">Featured Profile not found</h1>
+            <p class="directory-muted mt-4">This project page is not published or the link is incorrect.</p>
+            <p class="mt-6">
+              <a href="/nomad_directory/" class="directory-button">Browse the directory</a>
+            </p>
+          </div>
+        ) : (
+          <article class="max-w-3xl mt-8">
+            <p class="directory-eyebrow">Featured Profile · {row.category}</p>
+            <div class="mt-4 flex flex-wrap items-start gap-4">
+              {
+                row.image && (
+                  <img
+                    src={directoryImageUrl(row.image)}
+                    alt={`${row.title} logo`}
+                    width="72"
+                    height="72"
+                    class="h-18 w-18 rounded-xl object-cover border border-white/10"
+                    loading="eager"
+                    decoding="async"
+                  />
+                )
+              }
+              <div class="min-w-0 flex-1">
+                <h1 class="text-3xl font-bold leading-tight md:text-5xl">{row.title}</h1>
+                {row.location && <p class="directory-muted mt-2">{row.location}</p>}
+              </div>
+            </div>
+
+            {
+              website && (
+                <div class="mt-8">
+                  <a
+                    href={website}
+                    target="_blank"
+                    rel={visitRel}
+                    aria-label={`Visit ${row.title} website (opens in new tab)`}
+                    class="directory-button inline-flex items-center justify-center px-6 py-3 text-base font-bold"
+                    data-featured-visit-website
+                  >
+                    Visit website →
+                  </a>
+                </div>
+              )
+            }
+
+            <p class="mt-8 text-lg leading-relaxed whitespace-pre-line">{profile.body || row.description}</p>
+
+            <dl class="mt-10 grid gap-6 sm:grid-cols-2">
+              {
+                profile.pricing_model && (
+                  <div>
+                    <dt class="directory-muted text-sm uppercase tracking-wide">Pricing model</dt>
+                    <dd class="mt-1 text-lg font-semibold">{profile.pricing_model}</dd>
+                  </div>
+                )
+              }
+              {
+                profile.best_for && (
+                  <div>
+                    <dt class="directory-muted text-sm uppercase tracking-wide">Best for</dt>
+                    <dd class="mt-1 text-lg font-semibold">{profile.best_for}</dd>
+                  </div>
+                )
+              }
+            </dl>
+
+            {
+              features.length > 0 && (
+                <section class="mt-12" aria-labelledby="featured-features-heading">
+                  <h2 id="featured-features-heading" class="text-2xl font-bold">
+                    Key features
+                  </h2>
+                  <ul class="mt-4 space-y-3">
+                    {features.map((feature) => (
+                      <li class="flex gap-3">
+                        <span class="mt-1 text-yellow-400" aria-hidden="true">
+                          ✓
+                        </span>
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )
+            }
+
+            {
+              screenshots.length > 0 && (
+                <section class="mt-12" aria-labelledby="featured-shots-heading">
+                  <h2 id="featured-shots-heading" class="text-2xl font-bold">
+                    Screenshots
+                  </h2>
+                  <ul class="mt-4 grid gap-4 sm:grid-cols-2">
+                    {screenshots.map((src, i) => (
+                      <li>
+                        <img
+                          src={src}
+                          alt={`${row.title} screenshot ${i + 1}`}
+                          width="640"
+                          height="400"
+                          class="w-full rounded-xl border border-white/10 object-cover"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )
+            }
+
+            {
+              faqs.length > 0 && (
+                <section class="mt-12" aria-labelledby="featured-faq-heading">
+                  <h2 id="featured-faq-heading" class="text-2xl font-bold">
+                    FAQ
+                  </h2>
+                  <div class="mt-4 space-y-6">
+                    {faqs.map((faq) => (
+                      <div>
+                        <h3 class="text-lg font-semibold">{faq.question}</h3>
+                        <p class="directory-muted mt-2 whitespace-pre-line">{faq.answer}</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )
+            }
+
+            {
+              row.special_offer && (
+                <aside class="mt-12 rounded-r-lg border-l-4 border-yellow-400 bg-yellow-400/10 p-4">
+                  <h2 class="text-sm font-bold uppercase text-yellow-400">Special offer</h2>
+                  <p class="mt-2 whitespace-pre-line">{row.special_offer}</p>
+                </aside>
+              )
+            }
+
+            <div class="directory-actions mt-12 flex flex-wrap gap-4">
+              <a href={directoryAnchor} class="directory-text-link">
+                View directory listing
+              </a>
+              {
+                website && (
+                  <a
+                    href={website}
+                    target="_blank"
+                    rel={visitRel}
+                    aria-label={`Visit ${row.title} website (opens in new tab)`}
+                    class="directory-text-link"
+                  >
+                    Visit website →
+                  </a>
+                )
+              }
+            </div>
+            <p class="directory-muted mt-6 text-xs">
+              This Featured Profile is a paid listing. Outbound website links use rel=&quot;sponsored&quot;. No guaranteed traffic, ranking, or indexing.
+            </p>
+          </article>
+        )
+      }
+    </section>
+  </div>
+</Layout>

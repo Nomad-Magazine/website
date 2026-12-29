@@ -1,0 +1,229 @@
+---
+/**
+ * Owner form for Featured Profile extended fields (post-checkout + console).
+ */
+import {
+  FEATURED_PROFILE_LIMITS,
+  emptyFeaturedProfile,
+  type FeaturedProfilePayload,
+} from '~/utils/directory-featured-profile'
+import { PUBLISH_FEE_COPY } from '~/utils/directory-publish-fee'
+import { directoryImageUrl } from '~/utils/directory-public'
+
+interface Props {
+  listingId: string
+  profile?: FeaturedProfilePayload
+  formAction?: string
+  heading?: string
+  intro?: string
+  showSkipLink?: boolean
+  skipHref?: string
+}
+
+const {
+  listingId,
+  profile = emptyFeaturedProfile,
+  formAction = '/api/directory-featured-profile/',
+  heading = PUBLISH_FEE_COPY.profileFormHeading,
+  intro = PUBLISH_FEE_COPY.profileFormIntro,
+  showSkipLink = false,
+  skipHref = '/console/',
+} = Astro.props
+
+const faqs = profile.faqs.length ? profile.faqs : [{ question: '', answer: '' }]
+while (faqs.length < FEATURED_PROFILE_LIMITS.faqMax) faqs.push({ question: '', answer: '' })
+const features = [...profile.features]
+while (features.length < FEATURED_PROFILE_LIMITS.featureCount) features.push('')
+const screenshotUrls = profile.screenshots.map((s) => directoryImageUrl(s))
+
+const fieldClass =
+  'mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-gray-900 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500'
+const labelClass = 'block text-sm font-semibold text-gray-900'
+const hintClass = 'mt-1 text-xs text-gray-500'
+---
+
+<form
+  id="featured-profile-form"
+  class="space-y-5"
+  method="post"
+  action={formAction}
+  enctype="multipart/form-data"
+  aria-label="Edit Featured Profile"
+  data-featured-profile-form
+  data-listing-id={listingId}
+>
+  <div>
+    <h2 class="text-xl font-bold text-gray-900">{heading}</h2>
+    <p class="mt-1 text-sm text-gray-600">{intro}</p>
+  </div>
+
+  <input type="hidden" name="listing_id" value={listingId} />
+  <input type="hidden" name="screenshots_json" id="screenshots-json" value={JSON.stringify(profile.screenshots)} />
+
+  <div>
+    <label for="featured-body" class={labelClass}>Project story</label>
+    <textarea
+      id="featured-body"
+      name="body"
+      rows="6"
+      maxlength={FEATURED_PROFILE_LIMITS.bodyMax}
+      class={fieldClass}
+      aria-describedby="featured-body-hint"
+    >{profile.body}</textarea>
+    <p id="featured-body-hint" class={hintClass}>
+      Longer than the directory card — up to {FEATURED_PROFILE_LIMITS.bodyMax} characters.
+    </p>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label for="featured-pricing" class={labelClass}>Pricing model</label>
+      <input
+        id="featured-pricing"
+        name="pricing_model"
+        type="text"
+        maxlength={FEATURED_PROFILE_LIMITS.pricingModelMax}
+        value={profile.pricing_model}
+        placeholder="e.g. Freemium, from €9/mo"
+        class={fieldClass}
+        aria-label="Pricing model"
+      />
+    </div>
+    <div>
+      <label for="featured-best-for" class={labelClass}>Best for</label>
+      <input
+        id="featured-best-for"
+        name="best_for"
+        type="text"
+        maxlength={FEATURED_PROFILE_LIMITS.bestForMax}
+        value={profile.best_for}
+        placeholder="e.g. Solo freelancers on the move"
+        class={fieldClass}
+        aria-label="Best for"
+      />
+    </div>
+  </div>
+
+  <fieldset class="space-y-3">
+    <legend class="text-sm font-semibold text-gray-900">3 key features</legend>
+    {
+      features.slice(0, FEATURED_PROFILE_LIMITS.featureCount).map((feature, index) => (
+        <div>
+          <label for={`featured-feature-${index + 1}`} class="sr-only">
+            Feature {index + 1}
+          </label>
+          <input
+            id={`featured-feature-${index + 1}`}
+            name={`feature_${index + 1}`}
+            type="text"
+            maxlength={FEATURED_PROFILE_LIMITS.featureMax}
+            value={feature}
+            placeholder={`Feature ${index + 1}`}
+            class={fieldClass}
+            aria-label={`Key feature ${index + 1}`}
+          />
+        </div>
+      ))
+    }
+  </fieldset>
+
+  <fieldset class="space-y-4">
+    <legend class="text-sm font-semibold text-gray-900">FAQs (1–2)</legend>
+    {
+      faqs.slice(0, FEATURED_PROFILE_LIMITS.faqMax).map((faq, index) => (
+        <div class="space-y-2 rounded-xl border border-gray-200 p-3">
+          <div>
+            <label for={`featured-faq-q-${index + 1}`} class={labelClass}>
+              Question {index + 1}
+            </label>
+            <input
+              id={`featured-faq-q-${index + 1}`}
+              name={`faq_${index + 1}_question`}
+              type="text"
+              maxlength={FEATURED_PROFILE_LIMITS.faqQuestionMax}
+              value={faq.question}
+              class={fieldClass}
+              aria-label={`FAQ ${index + 1} question`}
+            />
+          </div>
+          <div>
+            <label for={`featured-faq-a-${index + 1}`} class={labelClass}>
+              Answer {index + 1}
+            </label>
+            <textarea
+              id={`featured-faq-a-${index + 1}`}
+              name={`faq_${index + 1}_answer`}
+              rows="3"
+              maxlength={FEATURED_PROFILE_LIMITS.faqAnswerMax}
+              class={fieldClass}
+              aria-label={`FAQ ${index + 1} answer`}
+            >{faq.answer}</textarea>
+          </div>
+        </div>
+      ))
+    }
+  </fieldset>
+
+  <fieldset class="space-y-3">
+    <legend class="text-sm font-semibold text-gray-900">
+      Screenshots ({FEATURED_PROFILE_LIMITS.screenshotMin}–{FEATURED_PROFILE_LIMITS.screenshotMax}, WebP)
+    </legend>
+    {
+      screenshotUrls.length > 0 && (
+        <ul class="flex flex-wrap gap-2" aria-label="Current screenshots">
+          {screenshotUrls.map((src, i) => (
+            <li>
+              <img
+                src={src}
+                alt={`Screenshot ${i + 1}`}
+                width="120"
+                height="80"
+                class="h-20 w-30 rounded-lg object-cover border border-gray-200"
+                loading="lazy"
+                decoding="async"
+              />
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    {
+      Array.from({ length: FEATURED_PROFILE_LIMITS.screenshotMax }, (_, index) => (
+        <div>
+          <label for={`featured-shot-${index}`} class={labelClass}>
+            Screenshot {index + 1}
+          </label>
+          <input
+            id={`featured-shot-${index}`}
+            name={`screenshot_${index}`}
+            type="file"
+            accept="image/webp"
+            class="mt-1 block w-full text-sm text-gray-600"
+            aria-label={`Upload screenshot ${index + 1} as WebP`}
+          />
+        </div>
+      ))
+    }
+    <p class={hintClass}>Upload WebP images under 2 MB each. Existing screenshots are kept unless you replace the set via save.</p>
+  </fieldset>
+
+  <p id="featured-profile-error" class="hidden text-sm text-red-600" role="alert" data-featured-profile-error></p>
+  <p id="featured-profile-success" class="hidden text-sm text-emerald-700" role="status" data-featured-profile-success></p>
+
+  <div class="flex flex-wrap items-center gap-3 pt-2">
+    <button
+      type="submit"
+      class="rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+      data-featured-profile-save
+    >
+      Save project page
+    </button>
+    {
+      showSkipLink && (
+        <a href={skipHref} class="text-sm font-medium text-gray-600 underline underline-offset-2 hover:text-gray-900">
+          {PUBLISH_FEE_COPY.profileFormSkip}
+        </a>
+      )
+    }
+  </div>
+</form>

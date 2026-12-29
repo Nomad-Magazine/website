@@ -8,12 +8,14 @@ import {
   ADD_LISTING_BOOST_PLANS,
   ADD_LISTING_BOOST_SOLD_OUT_COPY,
   ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL,
-  ADD_LISTING_STEPS,
   addListingBoostSubline,
 } from '~/utils/directory-add-listing'
+import { addListingStepsForVariant } from '~/utils/directory-add-form-variant'
 import { DIRECTORY_ADD_CROSS_BROWSER_COPY } from '~/utils/directory-auth'
 import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
 import DirectoryBoostOffer from '~/components/DirectoryBoostOffer.astro'
+import DirectoryPublishTierCards from '~/components/DirectoryPublishTierCards.astro'
+import DirectoryFeaturedProfileForm from '~/components/DirectoryFeaturedProfileForm.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
 import { env } from 'cloudflare:workers'
@@ -27,10 +29,12 @@ import {
   PUBLISH_FEE_COPY_VERSION,
   PUBLISH_FEE_VALUE_SUBHEAD,
   directoryAddSocialProofLogoSrc,
+  directoryPublishFeeEnvBinding,
   isDirectoryPublishFeeEnabled,
   publishFeeUiCopy,
   publishFeeValueBenefits,
   publishFeeValueHeadline,
+  readPublishFeeTiersEnabledFromEnv,
 } from '~/utils/directory-publish-fee'
 import {
   getDirectoryEntriesFromRecords,
@@ -44,16 +48,24 @@ const {
   data: { user },
 } = await supabase.auth.getUser()
 const signedInEmail = user?.email_confirmed_at ? user.email || '' : ''
+const envRecord = env as unknown as Record<string, string | undefined>
 const publishFeeEnabled = isDirectoryPublishFeeEnabled(
-  (env as unknown as Record<string, string | undefined>)[DIRECTORY_PUBLISH_FEE_ENABLED_ENV],
+  directoryPublishFeeEnvBinding(envRecord, DIRECTORY_PUBLISH_FEE_ENABLED_ENV),
 )
+const publishTiersEnabled = readPublishFeeTiersEnabledFromEnv(envRecord)
 const publishFeeAllCategories = DIRECTORY_PUBLISH_FEE_CONFIG.allCategories
-const publishFeeCopy = publishFeeUiCopy(DIRECTORY_PUBLISH_FEE_CONFIG)
-const publishFeeHero = publishFeeEnabled ? publishFeeCopy.hero : PUBLISH_FEE_COPY.heroFree
-/** Value-first pitch (why / soft price) only when Test 4 all-categories fee is live. */
-const showValueFirstPitch = publishFeeEnabled && publishFeeAllCategories
-/** Gated / free hero under the H1 when not in the all-categories value pitch. */
+const publishFeeRuntime = { ...DIRECTORY_PUBLISH_FEE_CONFIG, tiersEnabled: publishTiersEnabled }
+const publishFeeCopy = publishFeeUiCopy(publishFeeRuntime)
+const publishFeeHero = publishTiersEnabled
+  ? PUBLISH_FEE_COPY.heroTiers
+  : publishFeeEnabled
+    ? publishFeeCopy.hero
+    : PUBLISH_FEE_COPY.heroFree
+/** Value-first pitch (why / soft price) only when Test 4 all-categories fee is live and Test 5 is off. */
+const showValueFirstPitch = !publishTiersEnabled && publishFeeEnabled && publishFeeAllCategories
+/** Gated / free / Test 5 hero under the H1 when not in the all-categories value pitch. */
 const showGatedOrFreeIntro = !showValueFirstPitch
+const ssrFormSteps = addListingStepsForVariant('multi_step', { includeFeaturedStep: publishTiersEnabled })
 
 let listingCount = 280
 let directoryEntries: DirectoryEntry[] = []
@@ -67,7 +79,7 @@ try {
 const valueHeadline = publishFeeValueHeadline(listingCount)
 const boostSubline = addListingBoostSubline(listingCount)
 const vettedStripLabel = `${listingCount}+ vetted companies`
-const valueBenefits = publishFeeValueBenefits(publishFeeAllCategories)
+const valueBenefits = publishFeeValueBenefits(publishFeeAllCategories, publishFeeEnabled && !publishTiersEnabled)
 /** Prefer SafetyWing / Holafly; fall back to any strong live card with logo + copy. */
 const exampleEntry =
   directoryEntries.find((entry) =>
@@ -78,8 +90,11 @@ const exampleEntry =
 
 const seo: SEOProps = {
   title: 'Add Your Business to the Nomad Directory | Nomad Magazine',
-  description:
-    'List your business in the curated Nomad Directory alongside vetted companies for digital nomads. Reviewed by our team — permanent listing, €19 once, free edits.',
+  description: publishTiersEnabled
+    ? 'List your business in the Nomad Directory free: logo, description, and link reviewed before you go live with 280+ vetted companies. Optional Featured Profile for €19.'
+    : publishFeeEnabled
+      ? 'List your business in the curated Nomad Directory alongside vetted companies for digital nomads. Reviewed by our team — permanent listing, €19 once, free edits.'
+      : 'List your business in the curated Nomad Directory alongside vetted companies for digital nomads. Reviewed by our team — permanent listing, free edits anytime.',
   image: 'https://nomad-magazine.com/images/Nomad-directory.webp',
   canonical: 'https://nomad-magazine.com/nomad-directory-add/',
   keywords: 'add nomad directory listing, list my business, digital nomad directory',
@@ -111,42 +126,79 @@ const linkButton =
     <section class="pt-12 md:pt-16 pb-20">
       <div
         id="add-listing"
-        class="container mx-auto px-4 max-w-2xl"
+        class:list={['container mx-auto px-4', publishTiersEnabled ? 'max-w-3xl' : 'max-w-2xl']}
+        data-featured-step-active={publishTiersEnabled ? '0' : undefined}
         data-signed-in-email={signedInEmail}
         data-publish-fee-enabled={publishFeeEnabled ? '1' : '0'}
         data-publish-fee-all-categories={publishFeeAllCategories ? '1' : '0'}
+        data-publish-tiers-enabled={publishTiersEnabled ? '1' : undefined}
         data-copy-version={PUBLISH_FEE_COPY_VERSION}
         data-listing-count={String(listingCount)}
         data-categories={JSON.stringify(DIRECTORY_CATEGORIES.map((category) => category.label))}
       >
+        {publishTiersEnabled ? (
+        <p class="text-sm text-gray-600 mb-4">
+          <a href="/nomad_directory/" class="hover:text-yellow-500 transition-colors">Nomad Directory</a>
+          <span class="mx-2 text-gray-400">/</span>
+          Add your business
+        </p>
+        ) : (
         <p class="text-sm text-gray-600 mb-4">
           <a href="/nomad_directory/" class="hover:text-yellow-500 transition-colors">Nomad Directory</a>
           <span class="mx-2 text-gray-400">/</span>
           List your business
         </p>
-        <div id="add-listing-page-heading" class="mb-3">
-          <div class="flex items-center gap-3 mb-2">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-black" aria-hidden="true">
-              <MaterialSymbolsElectricBolt width="22" height="22" />
-            </span>
-            <p class="text-sm font-semibold uppercase tracking-wide text-yellow-700">Nomad Directory</p>
-          </div>
-          <h1 id="add-listing-h1" class="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
-            {valueHeadline}
-          </h1>
-        </div>
-        <p id="add-listing-intro" class:list={['text-gray-600 mb-6', !showGatedOrFreeIntro && 'hidden']}>{publishFeeHero}</p>
+        )}
+        {
+          publishTiersEnabled ? (
+            <div class="flex items-center gap-3 mb-3">
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-black" aria-hidden="true">
+                <MaterialSymbolsElectricBolt width="22" height="22" />
+              </span>
+              <h1 class="text-3xl md:text-5xl font-bold text-gray-900">Add your business</h1>
+            </div>
+          ) : (
+            <div id="add-listing-page-heading" class="mb-3">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-400 text-black" aria-hidden="true">
+                  <MaterialSymbolsElectricBolt width="22" height="22" />
+                </span>
+                <p class="text-sm font-semibold uppercase tracking-wide text-yellow-700">Nomad Directory</p>
+              </div>
+              <h1 id="add-listing-h1" class="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
+                {valueHeadline}
+              </h1>
+            </div>
+          )
+        }
+        <p
+          id="add-listing-intro"
+          class:list={[
+            'text-gray-600',
+            publishTiersEnabled ? 'mb-4' : 'mb-6',
+            !showGatedOrFreeIntro && 'hidden',
+          ]}
+        >{publishFeeHero}</p>
+        {
+          publishTiersEnabled && (
+            <ul class="mb-8 space-y-1.5 text-sm text-gray-700 list-disc pl-5">
+              {PUBLISH_FEE_COPY.heroTiersValueBullets.map((line) => (
+                <li>{line}</li>
+              ))}
+            </ul>
+          )
+        }
 
         <div id="wizard-progress" class="mb-8">
           <div class="flex items-center justify-between text-sm mb-2">
-            <span class="font-semibold text-yellow-600" id="progress-label" aria-live="polite">Step 1 of {ADD_LISTING_STEPS.length}</span>
-            <span class="text-gray-700" id="progress-name">{ADD_LISTING_STEPS[0].label}</span>
+            <span class="font-semibold text-yellow-600" id="progress-label" aria-live="polite">Step 1 of {ssrFormSteps.length}</span>
+            <span class="text-gray-700" id="progress-name">{ssrFormSteps[0].label}</span>
           </div>
           <div class="h-2 rounded-full bg-gray-200 overflow-hidden" aria-hidden="true">
-            <div id="progress-bar" class="h-full bg-yellow-400 rounded-full transition-all duration-300" style={`width:${100 / ADD_LISTING_STEPS.length}%`}></div>
+            <div id="progress-bar" class="h-full bg-yellow-400 rounded-full transition-all duration-300" style={`width:${100 / ssrFormSteps.length}%`}></div>
           </div>
-          <ol id="progress-steps" class="hidden sm:grid mt-3 text-xs text-gray-600" style={`grid-template-columns:repeat(${ADD_LISTING_STEPS.length},minmax(0,1fr))`}>
-            {ADD_LISTING_STEPS.map((step, index) => (
+          <ol id="progress-steps" class="hidden sm:grid mt-3 text-xs text-gray-600" style={`grid-template-columns:repeat(${ssrFormSteps.length},minmax(0,1fr))`}>
+            {ssrFormSteps.map((step, index) => (
               <li data-progress-step={step.id} class="text-center">{index + 1}. {step.label}</li>
             ))}
           </ol>
@@ -376,20 +428,34 @@ const linkButton =
             <p id="logo-error" class:list={[errorClass, 'hidden']} role="alert"></p>
           </section>
 
+          {publishTiersEnabled && (
+            <section data-step="featured" class="space-y-4" hidden>
+              <DirectoryPublishTierCards selected="basic" />
+            </section>
+          )}
+
           <section data-step="boost" class="space-y-4" hidden>
-            <aside
-              id="publish-fee-notice"
-              class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-              role="status"
-              data-publish-fee-notice
-            >
-              <p class="font-semibold text-amber-950" data-publish-fee-notice-heading>{publishFeeCopy.noticeHeading}</p>
-              <p class="mt-1" data-publish-fee-notice-body>{publishFeeCopy.noticeBody}</p>
-              <div class="mt-3 rounded-lg border border-amber-200/80 bg-white/60 px-3 py-2.5" data-publish-fee-why>
-                <p class="font-semibold text-amber-950" data-publish-fee-why-heading>{publishFeeCopy.whyFeeHeading}</p>
-                <p class="mt-1.5 text-amber-950/90" data-publish-fee-why-reason>{publishFeeCopy.whyFeeReason}</p>
-              </div>
-            </aside>
+            {
+              !publishTiersEnabled ? (
+                <aside
+                  id="publish-fee-notice"
+                  class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                  role="status"
+                  data-publish-fee-notice
+                >
+                  <p class="font-semibold text-amber-950" data-publish-fee-notice-heading>{publishFeeCopy.noticeHeading}</p>
+                  <p class="mt-1" data-publish-fee-notice-body>{publishFeeCopy.noticeBody}</p>
+                  <div class="mt-3 rounded-lg border border-amber-200/80 bg-white/60 px-3 py-2.5" data-publish-fee-why>
+                    <p class="font-semibold text-amber-950" data-publish-fee-why-heading>{publishFeeCopy.whyFeeHeading}</p>
+                    <p class="mt-1.5 text-amber-950/90" data-publish-fee-why-reason>{publishFeeCopy.whyFeeReason}</p>
+                  </div>
+                </aside>
+              ) : (
+                <p class="text-sm text-gray-600">
+                  Monthly Spotlight is separate from your free listing and optional Featured Profile — add it here if you want homepage visibility after approval.
+                </p>
+              )
+            }
             <DirectoryBoostOffer
               includeFree={true}
               payNote="add-listing"
@@ -544,6 +610,22 @@ const linkButton =
           <p id="done-boost-paid" class="hidden text-gray-700 text-sm"><span id="done-boost-paid-lead">Payment received</span> for <strong class="text-gray-900" id="done-boost-plan-paid"></strong>. Your Featured spotlight starts the moment we approve the listing. If it isn't approved, you get a full refund.</p>
           <p id="done-publish-fee-pending" class="hidden text-gray-700 text-sm">{publishFeeCopy.donePendingBody}</p>
           <p id="done-publish-fee-unconfirmed" class="hidden text-gray-700 text-sm">{publishFeeCopy.doneUnconfirmedBody}</p>
+          {publishTiersEnabled && (
+            <>
+              <div
+                id="done-featured-upgrade"
+                class="hidden rounded-xl border border-amber-200 bg-white/80 px-4 py-3 text-sm text-gray-800 space-y-2"
+                data-done-featured-upgrade
+              >
+                <p class="font-semibold text-gray-900">{PUBLISH_FEE_COPY.doneUpgradeHeading}</p>
+                <p>{PUBLISH_FEE_COPY.doneUpgradeBody}</p>
+                <button type="button" id="done-featured-upgrade-cta" class={secondaryButton}>{PUBLISH_FEE_COPY.doneUpgradeCta}</button>
+              </div>
+              <div id="done-featured-profile" class="hidden space-y-4 border-t border-gray-200 pt-6" data-done-featured-profile>
+                <DirectoryFeaturedProfileForm listingId="00000000-0000-0000-0000-000000000000" showSkipLink={true} skipHref="/console/" />
+              </div>
+            </>
+          )}
           <p id="done-boost-canceled" class="hidden text-gray-700 text-sm">Your listing is submitted for review. Featured payment was not completed — complete payment to reserve a Featured spotlight. If we don't approve the listing after you pay, you get a full refund.</p>
           <p id="done-boost-sold-out" class="hidden text-gray-700 text-sm">{ADD_LISTING_BOOST_SOLD_OUT_COPY} Your listing is in review without a Featured spot.</p>
           <p id="done-boost-waitlist-confirmed" class="hidden text-gray-700 text-sm">We'll email you when a Featured spot opens.</p>
@@ -619,9 +701,16 @@ const linkButton =
     trackDirectoryAddBoostSelected,
     trackDirectoryAddError,
     trackDirectoryAddEvent,
+    trackDirectoryAddFeaturedProfileFormView,
+    trackDirectoryAddFeaturedProfileSaved,
+    trackDirectoryAddFeaturedCheckout,
+    trackDirectoryAddFeaturedDeclined,
+    trackDirectoryAddFeaturedUpgradeClicked,
+    trackDirectoryAddFeaturedUpsellShown,
     trackDirectoryAddPublishFeeCheckout,
     trackDirectoryAddPublishFeeNotice,
     trackDirectoryAddPublishFeePaid,
+    trackDirectoryAddPublishTierSelected,
     trackDirectoryAddStepComplete,
     trackDirectoryAddStepView,
     trackDirectoryAddVariantImpression,
@@ -630,9 +719,11 @@ const linkButton =
     DIRECTORY_PUBLISH_FEE_CONFIG,
     PUBLISH_FEE_COPY,
     isPublishFeeGatedCategory,
+    isPublishTierId,
     publishFeePaidReturnUi,
     publishFeeUiCopy,
     shouldFirePublishFeePaidAnalytics,
+    type PublishTierId,
   } from '~/utils/directory-publish-fee'
   import { DIRECTORY_EMAIL_OTP_FAILED_COPY } from '~/utils/directory-auth'
   type Saved = {
@@ -648,22 +739,24 @@ const linkButton =
   const categories: string[] = JSON.parse(root.dataset.categories || '[]')
   const signedInEmail = root.dataset.signedInEmail || ''
   const formVariant: DirectoryAddFormVariant = assignDirectoryAddFormVariantFromWindow()
-  const ADD_LISTING_STEPS = addListingStepsForVariant(formVariant)
+  const tiersOn = () => root.dataset.publishTiersEnabled === '1'
+  const ADD_LISTING_STEPS = addListingStepsForVariant(formVariant, { includeFeaturedStep: tiersOn() })
   root.dataset.formVariant = formVariant
   trackDirectoryAddVariantImpression(formVariant)
   const publishFeeRuntimeConfig = {
     ...DIRECTORY_PUBLISH_FEE_CONFIG,
     enabled: root.dataset.publishFeeEnabled === '1',
     allCategories: root.dataset.publishFeeAllCategories !== '0',
+    tiersEnabled: tiersOn(),
   }
   const feeUiCopy = publishFeeUiCopy(publishFeeRuntimeConfig)
+  let selectedPublishTier: PublishTierId = 'basic'
   const gatedCategorySelected = () => isPublishFeeGatedCategory(state.values.category, publishFeeRuntimeConfig)
-  /** When all-categories mode is on and fee enabled, treat any selection (or empty) as fee-on for hero. */
-  const publishFeeAppliesToNewListings = () =>
-    publishFeeRuntimeConfig.enabled &&
-    (publishFeeRuntimeConfig.allCategories || gatedCategorySelected())
   const showValueFirstPitch = () =>
-    publishFeeRuntimeConfig.enabled && Boolean(publishFeeRuntimeConfig.allCategories)
+    !tiersOn() &&
+    publishFeeRuntimeConfig.enabled &&
+    Boolean(publishFeeRuntimeConfig.allCategories)
+  const wantsFeaturedProfileAddonSelected = () => tiersOn() && selectedPublishTier === 'featured_profile'
   const fieldNames = ['title', 'category', 'website', 'description', 'location', 'special_offer', 'email', 'contact_first_name', 'contact_last_name', 'newsletter_opt_in'] as const
   const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
   const alertBox = byId('wizard-alert')
@@ -935,9 +1028,28 @@ const linkButton =
   }
 
   function boostContinueLabel() {
+    if (tiersOn()) {
+      if (state.values.boost === 'monthly' || state.values.boost === 'yearly') {
+        return wantsFeaturedProfileAddonSelected()
+          ? 'Continue — Featured Profile, then Spotlight'
+          : 'Continue to secure payment'
+      }
+      return 'Next'
+    }
     if (state.values.boost === 'monthly' || state.values.boost === 'yearly') return 'Continue to secure payment'
     if (gatedCategorySelected()) return feeUiCopy.publishButton
     return 'Continue with standard listing'
+  }
+
+  function submitCtaLabel() {
+    if (tiersOn()) {
+      if (wantsFeaturedProfileAddonSelected()) return PUBLISH_FEE_COPY.tierFeaturedCta
+      return 'Submit free listing'
+    }
+    if (needsStripeAfterSubmit()) {
+      return gatedCategorySelected() && !isPaidBoost() ? feeUiCopy.publishButton : 'Submit, then pay with Stripe'
+    }
+    return 'Submit for review'
   }
 
   function isPaidBoost() {
@@ -945,7 +1057,53 @@ const linkButton =
   }
 
   function needsStripeAfterSubmit() {
+    if (wantsFeaturedProfileAddonSelected()) return true
+    if (tiersOn()) return isPaidBoost()
     return isPaidBoost() || gatedCategorySelected()
+  }
+
+  function readSelectedPublishTier(): PublishTierId {
+    const checked = form.querySelector<HTMLInputElement>('input[name="publish_tier"]:checked')
+    if (checked && isPublishTierId(checked.value)) return checked.value
+    return selectedPublishTier
+  }
+
+  function updateFeaturedComparisonPreview() {
+    const title = state.values.title.trim() || 'Your business'
+    const blurb =
+      state.values.description.trim() ||
+      'Your short description appears here.'
+    const profileBlurb =
+      state.values.description.trim() || 'Longer product overview on your own page.'
+    const initial = (title.charAt(0) || '?').toUpperCase()
+    for (const el of form.querySelectorAll<HTMLElement>('[data-compare-basic-title], [data-compare-profile-title]')) {
+      el.textContent = title
+    }
+    for (const el of form.querySelectorAll<HTMLElement>('[data-compare-basic-blurb]')) {
+      el.textContent = blurb
+    }
+    for (const el of form.querySelectorAll<HTMLElement>('[data-compare-profile-blurb]')) {
+      el.textContent = profileBlurb
+    }
+    for (const pair of [
+      ['data-compare-basic-logo', 'data-compare-basic-initial'],
+      ['data-compare-profile-logo', 'data-compare-profile-initial'],
+    ] as const) {
+      const img = form.querySelector<HTMLImageElement>(`[${pair[0]}]`)
+      const initialEl = form.querySelector<HTMLElement>(`[${pair[1]}]`)
+      if (initialEl) initialEl.textContent = initial
+      if (img && initialEl) {
+        if (state.logo) {
+          img.src = state.logo
+          img.classList.remove('hidden')
+          initialEl.classList.add('hidden')
+        } else {
+          img.removeAttribute('src')
+          img.classList.add('hidden')
+          initialEl.classList.remove('hidden')
+        }
+      }
+    }
   }
 
   function updatePublishFeeUi() {
@@ -953,10 +1111,14 @@ const linkButton =
     const feeMasterOn = publishFeeRuntimeConfig.enabled
     const allCategories = Boolean(publishFeeRuntimeConfig.allCategories)
     const valuePitch = showValueFirstPitch()
+    selectedPublishTier = readSelectedPublishTier()
     const intro = byId('add-listing-intro')
     if (intro) {
-      // All-categories value pitch lives in the intro step; gated/free keep the hero under the H1.
-      if (valuePitch) {
+      if (tiersOn()) {
+        intro.classList.remove('hidden')
+        intro.textContent = feeUiCopy.hero
+      } else if (valuePitch) {
+        // All-categories value pitch lives in the intro step; gated/free keep the hero under the H1.
         intro.classList.add('hidden')
       } else if (feeMasterOn && !allCategories) {
         intro.classList.remove('hidden')
@@ -976,7 +1138,7 @@ const linkButton =
       el.classList.toggle('hidden', feeMasterOn)
     }
     for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-notice]')) {
-      el.classList.toggle('hidden', !gated)
+      el.classList.toggle('hidden', tiersOn() || !gated)
     }
     for (const el of document.querySelectorAll<HTMLElement>('[data-publish-fee-notice-heading]')) {
       el.textContent = feeUiCopy.noticeHeading
@@ -999,30 +1161,39 @@ const linkButton =
     const shortWhy = document.querySelector<HTMLElement>('[data-why-not-free-short]')
     if (shortWhy) shortWhy.textContent = feeUiCopy.whyFeeReasonShort
     const cardHeading = byId('card-preview-heading')
-    if (cardHeading) cardHeading.textContent = gated ? 'Your directory card preview' : 'Your directory card'
+    if (cardHeading) {
+      cardHeading.textContent = tiersOn()
+        ? 'Your free directory card'
+        : gated
+          ? 'Your directory card preview'
+          : 'Your directory card'
+    }
     const freeLabel = form.querySelector<HTMLElement>('label[for="boost-free"] .font-semibold')
     const freeBlurb = form.querySelector<HTMLElement>('label[for="boost-free"] .text-xs')
     const freePrice = form.querySelector<HTMLElement>('label[for="boost-free"] .text-lg')
-    if (freeLabel) freeLabel.textContent = ADD_LISTING_BOOST_PLANS.free.label
+    if (freeLabel) freeLabel.textContent = tiersOn() ? 'Free listing' : ADD_LISTING_BOOST_PLANS.free.label
     if (freeBlurb) {
-      freeBlurb.textContent = gated
-        ? '€19 once · permanent listing · no Featured spot'
-        : ADD_LISTING_BOOST_PLANS.free.blurb
+      freeBlurb.textContent = tiersOn()
+        ? ADD_LISTING_BOOST_PLANS.free.blurb
+        : gated
+          ? '€19 once · permanent listing · no Featured spot'
+          : ADD_LISTING_BOOST_PLANS.free.blurb
     }
-    if (freePrice) freePrice.textContent = gated ? '€19' : ADD_LISTING_BOOST_PLANS.free.priceMain
+    if (freePrice) freePrice.textContent = !tiersOn() && gated ? '€19' : ADD_LISTING_BOOST_PLANS.free.priceMain
     const soldOutCopy = form.querySelector<HTMLElement>('[data-boost-sold-out-copy]')
     if (soldOutCopy) {
-      soldOutCopy.textContent = gated ? feeUiCopy.soldOutSubmit : ADD_LISTING_BOOST_SOLD_OUT_COPY
+      soldOutCopy.textContent = gated && !tiersOn() ? feeUiCopy.soldOutSubmit : ADD_LISTING_BOOST_SOLD_OUT_COPY
     }
-    if (gated) trackDirectoryAddPublishFeeNotice(state.values.category)
+    if (gated && !tiersOn()) trackDirectoryAddPublishFeeNotice(state.values.category)
+    if (tiersOn()) updateFeaturedComparisonPreview()
   }
 
   function updatePaidHints() {
     // Single-page: plan is chosen after email, so only mention publish fee here when gated.
     if (formVariant === 'single_page') {
-      const gated = gatedCategorySelected()
-      byId('verify-paid-hint').classList.toggle('hidden', !gated || Boolean(signedInEmail))
-      byId('check-email-paid-hint').classList.toggle('hidden', !gated)
+      const paid = tiersOn() ? wantsFeaturedProfileAddonSelected() || isPaidBoost() : gatedCategorySelected()
+      byId('verify-paid-hint').classList.toggle('hidden', !paid || Boolean(signedInEmail))
+      byId('check-email-paid-hint').classList.toggle('hidden', !paid)
       byId('verify-paid-hint').textContent = feeUiCopy.singlePagePaidHint
       byId('check-email-paid-hint').textContent = feeUiCopy.singlePagePaidHint
       return
@@ -1030,10 +1201,20 @@ const linkButton =
     const paid = needsStripeAfterSubmit()
     byId('verify-paid-hint').classList.toggle('hidden', !paid || Boolean(signedInEmail))
     byId('check-email-paid-hint').classList.toggle('hidden', !paid)
-    if (gatedCategorySelected() && !isPaidBoost()) {
+    if (tiersOn() && wantsFeaturedProfileAddonSelected() && !isPaidBoost()) {
+      byId('verify-paid-hint').textContent =
+        'Confirm your email, then pay the one-time €19 Featured Profile fee with Stripe.'
+      byId('check-email-paid-hint').textContent =
+        'Confirm your email, then pay the €19 Featured Profile with Stripe.'
+    } else if (gatedCategorySelected() && !isPaidBoost() && !tiersOn()) {
       byId('verify-paid-hint').textContent = 'Confirm your email, then pay the one-time €19 publish fee with Stripe.'
       byId('check-email-paid-hint').textContent = 'Confirm your email, then pay the one-time €19 publish fee with Stripe.'
-    } else if (isPaidBoost() && gatedCategorySelected()) {
+    } else if (isPaidBoost() && wantsFeaturedProfileAddonSelected()) {
+      byId('verify-paid-hint').textContent =
+        'Confirm your email, then pay the €19 Featured Profile, then Spotlight with Stripe.'
+      byId('check-email-paid-hint').textContent =
+        'Confirm your email, then pay securely with Stripe (Featured Profile, then Spotlight).'
+    } else if (isPaidBoost() && gatedCategorySelected() && !tiersOn()) {
       byId('verify-paid-hint').textContent = 'Confirm your email, then pay the €19 publish fee, then Spotlight with Stripe.'
       byId('check-email-paid-hint').textContent = 'Confirm your email, then pay securely with Stripe (publish fee, then Spotlight).'
     } else if (isPaidBoost()) {
@@ -1045,15 +1226,25 @@ const linkButton =
   function updateNextLabel() {
     const step = ADD_LISTING_STEPS[state.step].id
     if (step === 'intro') {
-      nextButton.textContent = feeUiCopy.continueButton
+      nextButton.textContent = tiersOn() ? 'Next' : feeUiCopy.continueButton
+    } else if (step === 'featured') {
+      nextButton.textContent = 'Next'
     } else if (step === 'boost') {
       const label =
         formVariant === 'single_page'
-          ? isPaidBoost()
-            ? 'Publish & pay securely'
-            : gatedCategorySelected()
-              ? feeUiCopy.publishButton
-              : 'Publish my listing'
+          ? tiersOn()
+            ? isPaidBoost()
+              ? wantsFeaturedProfileAddonSelected()
+                ? `${PUBLISH_FEE_COPY.tierFeaturedCta}, then Spotlight`
+                : 'Publish & pay securely'
+              : wantsFeaturedProfileAddonSelected()
+                ? PUBLISH_FEE_COPY.tierFeaturedCta
+                : 'Submit free listing'
+            : isPaidBoost()
+              ? 'Publish & pay securely'
+              : gatedCategorySelected()
+                ? feeUiCopy.publishButton
+                : 'Publish my listing'
           : boostContinueLabel()
       nextButton.textContent = label
       const mobileNext = byId<HTMLButtonElement>('boost-mobile-next')
@@ -1062,13 +1253,13 @@ const linkButton =
       if (formVariant === 'single_page') {
         nextButton.textContent = signedInEmail ? 'Continue to Promote' : 'Send verification code'
       } else if (signedInEmail) {
-        nextButton.textContent = needsStripeAfterSubmit()
-          ? gatedCategorySelected() && !isPaidBoost()
-            ? feeUiCopy.publishButton
-            : 'Submit, then pay with Stripe'
-          : 'Submit for review'
+        nextButton.textContent = submitCtaLabel()
       } else {
-        nextButton.textContent = needsStripeAfterSubmit() ? 'Send code — then pay with Stripe' : 'Send verification code'
+        nextButton.textContent = needsStripeAfterSubmit()
+          ? tiersOn() && wantsFeaturedProfileAddonSelected()
+            ? 'Send code — Featured Profile checkout next'
+            : 'Send code — then pay with Stripe'
+          : 'Send verification code'
       }
     } else nextButton.textContent = 'Next'
   }
@@ -1094,8 +1285,12 @@ const linkButton =
     const heading = byId('submitting-heading')
     const copy = byId('submitting-copy')
     if (mode === 'publish_fee') {
-      heading.textContent = 'Listing saved — opening publish fee checkout…'
-      copy.textContent = 'Pay the one-time €19 fee to send your listing for review.'
+      heading.textContent = tiersOn()
+        ? 'Listing saved — opening Featured Profile checkout…'
+        : 'Listing saved — opening publish fee checkout…'
+      copy.textContent = tiersOn()
+        ? 'Pay the one-time €19 Featured Profile fee to send your listing for review.'
+        : 'Pay the one-time €19 fee to send your listing for review.'
     } else if (mode === 'checkout') {
       heading.textContent = 'Listing submitted — opening secure checkout…'
       copy.textContent = 'Your listing is in review. Pay securely with Stripe to start Featured.'
@@ -1134,8 +1329,13 @@ const linkButton =
       item.classList.toggle('text-gray-500', index > state.step)
     })
     backButton.classList.toggle('invisible', state.step === 0)
+    if (tiersOn()) root.dataset.featuredStepActive = current.id === 'featured' ? '1' : '0'
     if (current.id === 'intro' || current.id === 'boost') {
       renderPreview()
+    }
+    if (current.id === 'featured') {
+      updateFeaturedComparisonPreview()
+      trackDirectoryAddFeaturedUpsellShown()
     }
     if (current.id === 'boost') {
       void refreshSoldOutBanner()
@@ -1232,23 +1432,96 @@ const linkButton =
       id?: string
       code?: string
       requires_publish_fee?: boolean
+      requires_featured_profile?: boolean
+      publish_tier?: string
       category?: string
     }
     return { response, data }
   }
 
-  async function startPublishFeeCheckout(listingId: string, boostPlan: AddListingValues['boost'] = 'free') {
+  async function startPublishFeeCheckout(
+    listingId: string,
+    boostPlan: AddListingValues['boost'] = 'free',
+    publishTier: PublishTierId = readSelectedPublishTier(),
+    featuredCheckoutSource: 'add_flow_upsell' | 'confirmation' = 'add_flow_upsell',
+  ) {
     const response = await fetch('/api/directory-publish-fee-checkout/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ listing_id: listingId, return_to: 'add-listing', boost_plan: boostPlan }),
+      body: JSON.stringify({
+        listing_id: listingId,
+        return_to: 'add-listing',
+        boost_plan: boostPlan,
+        publish_tier: publishTier,
+      }),
     })
     const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string; code?: string }
     if (!response.ok || !data.url) {
       throw new Error(data.error || 'Could not start publish fee checkout.')
     }
-    trackDirectoryAddPublishFeeCheckout(state.values.category)
+    if (publishTier === 'featured_profile') {
+      trackDirectoryAddFeaturedCheckout(featuredCheckoutSource)
+    } else {
+      trackDirectoryAddPublishFeeCheckout(state.values.category, tiersOn() ? publishTier : undefined)
+    }
     window.location.href = data.url
+  }
+
+  function mountFeaturedProfileForm(listingId: string) {
+    const mount = byId('done-featured-profile')
+    if (!mount) return
+    const formEl = mount.querySelector<HTMLFormElement>('[data-featured-profile-form]')
+    const listingInput = mount.querySelector<HTMLInputElement>('input[name="listing_id"]')
+    if (listingInput) listingInput.value = listingId
+    if (formEl) formEl.dataset.listingId = listingId
+    mount.classList.remove('hidden')
+    trackDirectoryAddFeaturedProfileFormView()
+    if (formEl && !formEl.dataset.bound) {
+      formEl.dataset.bound = '1'
+      formEl.addEventListener('submit', (event) => {
+        event.preventDefault()
+        void (async () => {
+          const errorEl = mount.querySelector<HTMLElement>('[data-featured-profile-error]')
+          const successEl = mount.querySelector<HTMLElement>('[data-featured-profile-success]')
+          const saveBtn = mount.querySelector<HTMLButtonElement>('[data-featured-profile-save]')
+          if (errorEl) {
+            errorEl.classList.add('hidden')
+            errorEl.textContent = ''
+          }
+          if (successEl) successEl.classList.add('hidden')
+          if (saveBtn) saveBtn.disabled = true
+          try {
+            const body = new FormData(formEl)
+            body.set('listing_id', listingId)
+            const response = await fetch('/api/directory-featured-profile/', {
+              method: 'POST',
+              body,
+              credentials: 'same-origin',
+            })
+            const data = (await response.json().catch(() => ({}))) as {
+              ok?: boolean
+              error?: string
+              profile_complete?: boolean
+            }
+            if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save your project page.')
+            trackDirectoryAddFeaturedProfileSaved(Boolean(data.profile_complete))
+            if (successEl) {
+              successEl.textContent = data.profile_complete
+                ? 'Project page saved.'
+                : 'Saved. You can finish the remaining fields anytime from My listings.'
+              successEl.classList.remove('hidden')
+            }
+          } catch (err) {
+            if (errorEl) {
+              errorEl.textContent = err instanceof Error ? err.message : 'Could not save.'
+              errorEl.classList.remove('hidden')
+            }
+          } finally {
+            if (saveBtn) saveBtn.disabled = false
+          }
+        })()
+      })
+    }
   }
 
   class BoostCheckoutError extends Error {
@@ -1418,6 +1691,8 @@ const linkButton =
     listingId?: string
     paymentConfirmed?: boolean
     waitlistConfirmed?: boolean
+    /** Hide confirmation upsell after Featured Profile was already paid. */
+    hideFeaturedUpgrade?: boolean
   }) {
     byId('done-title').textContent = options.title
     byId('done-boost-paid').classList.add('hidden')
@@ -1426,6 +1701,8 @@ const linkButton =
     byId('done-boost-waitlist-confirmed').classList.add('hidden')
     byId('done-publish-fee-pending')?.classList.add('hidden')
     byId('done-publish-fee-unconfirmed')?.classList.add('hidden')
+    byId('done-featured-profile')?.classList.add('hidden')
+    byId('done-featured-upgrade')?.classList.add('hidden')
     byId('done-review-paid').classList.add('hidden')
     byId('done-review-offer').classList.add('hidden')
     byId('done-review-offer').innerHTML = ''
@@ -1449,11 +1726,18 @@ const linkButton =
         byId('done-publish-fee-pending').classList.remove('hidden')
       }
       if (options.listingId) {
+        const tier = readSelectedPublishTier()
         payBtn.hidden = false
-        payBtn.textContent = feeUiCopy.donePayButton
+        payBtn.textContent =
+          tiersOn() && tier === 'featured_profile' ? PUBLISH_FEE_COPY.tierFeaturedCta : feeUiCopy.donePayButton
         payBtn.className = primaryButton
         payBtn.onclick = () => {
-          void startPublishFeeCheckout(options.listingId!, options.plan || state.values.boost)
+          void startPublishFeeCheckout(
+            options.listingId!,
+            options.plan || state.values.boost,
+            tier,
+            tier === 'featured_profile' ? 'confirmation' : 'add_flow_upsell',
+          )
         }
       }
       consoleLink.className = secondaryButton
@@ -1522,6 +1806,23 @@ const linkButton =
       }
     } else {
       byId('done-heading').textContent = 'Submitted for review'
+      if (
+        tiersOn() &&
+        options.mode === 'free' &&
+        options.listingId &&
+        !options.hideFeaturedUpgrade &&
+        selectedPublishTier !== 'featured_profile'
+      ) {
+        const upgrade = byId('done-featured-upgrade')
+        upgrade?.classList.remove('hidden')
+        const upgradeBtn = byId<HTMLButtonElement>('done-featured-upgrade-cta')
+        if (upgradeBtn) {
+          upgradeBtn.onclick = () => {
+            trackDirectoryAddFeaturedUpgradeClicked('confirmation')
+            void startPublishFeeCheckout(options.listingId!, 'free', 'featured_profile', 'confirmation')
+          }
+        }
+      }
       consoleLink.className = primaryButton
     }
     showView('done')
@@ -1577,11 +1878,13 @@ const linkButton =
       return
     }
     const gated = gatedCategorySelected()
-    setSubmittingCopy(gated ? 'publish_fee' : isPaidBoost() ? 'paid' : 'free')
+    const featuredCheckout = tiersOn() && wantsFeaturedProfileAddonSelected()
+    setSubmittingCopy(featuredCheckout || (gated && !tiersOn()) ? 'publish_fee' : isPaidBoost() ? 'paid' : 'free')
     showView('submitting')
     const body = new FormData()
     body.set('intent', 'submit')
     for (const name of ['title', 'category', 'website', 'description', 'location', 'special_offer', 'boost', 'contact_first_name', 'contact_last_name'] as const) body.set(name, state.values[name])
+    body.set('publish_tier', readSelectedPublishTier())
     body.set('newsletter_opt_in', state.values.newsletter_opt_in ? 'true' : 'false')
     const soldOutBanner = byId('boost-sold-out')
     const waitlistOptIn = byId<HTMLInputElement>('boost-waitlist-opt-in')?.checked === true
@@ -1604,16 +1907,21 @@ const linkButton =
         return
       }
       if (!response.ok || !data.ok || !data.id) throw new Error(data.error || 'Could not submit your listing. Please try again.')
+      const publishTier = readSelectedPublishTier()
       trackDirectoryAddEvent('directory_add_submitted', {
         boost_plan: state.values.boost,
-        ...(data.requires_publish_fee ? { publish_fee: true, category: state.values.category } : {}),
+        ...(data.requires_publish_fee
+          ? { publish_fee: true, category: state.values.category, ...(tiersOn() ? { publish_tier: publishTier } : {}) }
+          : {}),
       })
       const listingId = String(data.id)
       const title = state.values.title.trim()
       const boost = state.values.boost
 
-      // Gated categories: pay one-time publish fee first (draft → pending on webhook).
-      // If Spotlight Boost was also chosen, Boost Checkout runs after publish fee succeeds.
+      if (data.requires_featured_profile && isPublishTierId(data.publish_tier)) {
+        selectedPublishTier = data.publish_tier
+      }
+      // Test 4 publish fee or Test 5 Featured Profile: pay before pending review.
       if (data.requires_publish_fee) {
         if (boost === 'monthly' || boost === 'yearly') {
           savePendingBoost({ listingId, plan: boost, title })
@@ -1621,7 +1929,7 @@ const linkButton =
         clearSaved()
         setSubmittingCopy('publish_fee')
         try {
-          await startPublishFeeCheckout(listingId, boost)
+          await startPublishFeeCheckout(listingId, boost, publishTier)
         } catch {
           showDoneScreen({
             title,
@@ -1824,12 +2132,15 @@ const linkButton =
       )
     }
     updateNextLabel()
+    if (tiersOn()) updateFeaturedComparisonPreview()
   })
   form.addEventListener('change', (event) => {
     const previousBoost = state.values.boost
+    const previousTier = selectedPublishTier
     readForm()
     if (state.values.boost === 'free') explicitFreeChoice = true
     else if (state.values.boost === 'monthly' || state.values.boost === 'yearly') explicitFreeChoice = false
+    selectedPublishTier = readSelectedPublishTier()
     save()
     updatePublishFeeUi()
     updateNextLabel()
@@ -1837,6 +2148,26 @@ const linkButton =
     const target = event.target as HTMLInputElement
     if (target?.name === 'boost' && state.values.boost !== previousBoost) {
       trackDirectoryAddBoostSelected(state.values.boost)
+    }
+    if (target?.name === 'publish_tier' && selectedPublishTier !== previousTier) {
+      if (tiersOn()) {
+        if (selectedPublishTier === 'featured_profile') {
+          trackDirectoryAddFeaturedUpgradeClicked('add_flow_upsell')
+        } else {
+          trackDirectoryAddFeaturedDeclined('add_flow_upsell')
+        }
+      } else {
+        trackDirectoryAddPublishTierSelected(selectedPublishTier)
+      }
+      for (const card of form.querySelectorAll<HTMLElement>('[data-publish-tier-card]')) {
+        const id = card.getAttribute('data-publish-tier-card')
+        const on = id === selectedPublishTier
+        card.classList.toggle('border-amber-500', on)
+        card.classList.toggle('bg-amber-50', on)
+        card.classList.toggle('shadow-sm', on)
+        card.classList.toggle('border-gray-200', !on)
+        card.classList.toggle('bg-white', !on)
+      }
     }
   })
 
@@ -1874,6 +2205,7 @@ const linkButton =
     }
     trackDirectoryAddStepComplete(current, state.step + 1)
     if (current === 'boost') trackDirectoryAddBoostSelected(state.values.boost)
+    if (current === 'featured') updateFeaturedComparisonPreview()
     // Variant B: Promote is last — submit from that step (after email is verified).
     if (formVariant === 'single_page' && current === 'boost') {
       save()
@@ -2014,9 +2346,15 @@ const linkButton =
               encodeURIComponent(boostListingId),
             { credentials: 'same-origin' },
           )
-          const data = (await response.json().catch(() => ({}))) as { confirmed?: boolean; category?: string | null }
+          const data = (await response.json().catch(() => ({}))) as {
+            confirmed?: boolean
+            category?: string | null
+            publish_tier?: string | null
+          }
           paymentConfirmed = Boolean(data.confirmed)
           if (data.category) paidCategory = String(data.category)
+          // Tier comes from verified Stripe/order via payment-status — never from the URL.
+          if (isPublishTierId(data.publish_tier)) selectedPublishTier = data.publish_tier
         } catch {
           paymentConfirmed = false
         }
@@ -2037,7 +2375,7 @@ const linkButton =
         return
       }
       if (shouldFirePublishFeePaidAnalytics(paymentConfirmed)) {
-        trackDirectoryAddPublishFeePaid(paidCategory || 'unknown')
+        trackDirectoryAddPublishFeePaid(paidCategory || 'unknown', tiersOn() ? selectedPublishTier : undefined)
       }
       clearSaved()
       // Combined flow: publish fee first, then optional Spotlight Boost (never a second publish fee).
@@ -2051,10 +2389,12 @@ const linkButton =
           if (err instanceof BoostCheckoutError && err.code === 'sold_out') {
             clearPendingBoost()
             showDoneScreen({ title, mode: 'sold_out', listingId: boostListingId, plan: publishFeeBoostPlan, waitlistConfirmed: false })
+            if (selectedPublishTier === 'featured_profile') mountFeaturedProfileForm(boostListingId)
             history.replaceState(null, '', '/nomad-directory-add/')
             return
           }
           showDoneScreen({ title, mode: 'canceled', plan: publishFeeBoostPlan, listingId: boostListingId })
+          if (selectedPublishTier === 'featured_profile') mountFeaturedProfileForm(boostListingId)
           history.replaceState(
             null,
             '',
@@ -2064,7 +2404,13 @@ const linkButton =
         return
       }
       clearPendingBoost()
-      showDoneScreen({ title, mode: 'free', listingId: boostListingId })
+      showDoneScreen({
+        title,
+        mode: 'free',
+        listingId: boostListingId,
+        hideFeaturedUpgrade: selectedPublishTier === 'featured_profile',
+      })
+      if (selectedPublishTier === 'featured_profile') mountFeaturedProfileForm(boostListingId)
       history.replaceState(null, '', '/nomad-directory-add/')
       return
     }

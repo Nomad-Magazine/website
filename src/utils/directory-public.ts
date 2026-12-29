@@ -12,7 +12,9 @@ export async function readPublicDirectory<T>(
     | 'directory_award_leaderboard'
     | 'directory_public_active_sponsorships'
     | 'directory_public_active_verified'
-    | 'directory_owner_hidden_listing_ids',
+    | 'directory_owner_hidden_listing_ids'
+    | 'directory_public_featured_profile'
+    | 'directory_public_featured_profile_ids',
   args: Record<string, unknown> = {},
 ): Promise<T[]> {
   const { url, anonKey } = getSupabaseConfig()

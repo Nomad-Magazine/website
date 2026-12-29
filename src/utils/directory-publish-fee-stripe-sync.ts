@@ -1,11 +1,18 @@
 import type Stripe from 'stripe'
+import { env } from 'cloudflare:workers'
 import {
+  BASIC_PUBLISH_TIER,
+  FEATURED_PROFILE_PRODUCT_TIER,
   isActivePublishFeeUniqueViolation,
   isDirectoryPublishFeeMetadata,
+  isPublishTierId,
   listingAwaitingPublishFeePayment,
   listingPublishFeeTransitionOk,
-  publishFeeAmountCents,
+  publishTiersAmountCents,
+  publishTiersLabel,
+  readPublishFeeTiersEnabledFromEnv,
   shouldMoveListingToPendingAfterPublishFee,
+  type PublishTierId,
 } from './directory-publish-fee'
 import {
   findPublishFeeOrderBySessionId,
@@ -13,6 +20,11 @@ import {
   insertPublishFeeOrder,
   markListingPublishFeePaid,
 } from './directory-publish-fee-store'
+import {
+  ensureFeaturedProfileSeeded,
+  promoteFeaturedProfileOnListingApproval,
+  setListingPublishTier,
+} from './directory-featured-profile-store'
 import { refundDuplicatePublishFeePayment } from './directory-publish-fee-refund'
 import { notifyAdminListingSubmitted } from './directory-console-notify'
 import { addListingBoostNote } from './directory-add-listing'
@@ -27,6 +39,8 @@ function paymentIntentId(session: Stripe.Checkout.Session): string | null {
 
 async function listingMeta(listingId: string): Promise<{
   title: string
+  description: string
+  category: string
   boostPlan: string
   ownerId: string
   status: string
@@ -39,13 +53,56 @@ async function listingMeta(listingId: string): Promise<{
     .maybeSingle()
   if (error) throw error
   if (!data) throw new Error(`Publish fee listing ${listingId} not found`)
-  const draft = data.draft as { title?: string } | null
+  const draft = data.draft as {
+    title?: string
+    description?: string
+    category?: string
+  } | null
   return {
     title: String(draft?.title || '').trim() || 'Your listing',
+    description: String(draft?.description || '').trim(),
+    category: String(draft?.category || '').trim(),
     boostPlan: String(data.boost_plan || 'free'),
     ownerId: String(data.owner_id || ''),
     status: String(data.status || ''),
     awaiting: Boolean(data.awaiting_publish_fee),
+  }
+}
+
+function tierFromSession(session: Stripe.Checkout.Session): PublishTierId {
+  const raw = String(session.metadata?.publish_tier || '').trim()
+  if (isPublishTierId(raw)) return raw
+  // Legacy €49 Featured sessions (before Test 5 rework to €19 add-on).
+  const amount =
+    typeof session.amount_total === 'number' && session.amount_total > 0
+      ? session.amount_total
+      : 0
+  if (amount >= 4900) return FEATURED_PROFILE_PRODUCT_TIER
+  return BASIC_PUBLISH_TIER
+}
+
+/** Only writes new tier columns / seeds Featured when Test 5 is on (config or env). */
+function publishTiersFeatureOn(): boolean {
+  return readPublishFeeTiersEnabledFromEnv(env as unknown as Record<string, string | undefined>)
+}
+
+async function unlockPublishTier(listingId: string, tier: PublishTierId, meta: Awaited<ReturnType<typeof listingMeta>>) {
+  if (!publishTiersFeatureOn()) return
+  await setListingPublishTier(listingId, tier)
+  if (tier === FEATURED_PROFILE_PRODUCT_TIER) {
+    await ensureFeaturedProfileSeeded({
+      listingId,
+      ownerId: meta.ownerId,
+      listing: {
+        title: meta.title,
+        description: meta.description,
+        category: meta.category,
+      },
+    })
+    // Upgrade path: listing already approved → publish the seeded profile immediately.
+    if (meta.status === 'approved') {
+      await promoteFeaturedProfileOnListingApproval(listingId)
+    }
   }
 }
 
@@ -81,14 +138,24 @@ export async function syncDirectoryPublishFeeCheckout(
     throw new Error('Directory publish fee checkout session missing required metadata')
   }
 
+  const tier = tierFromSession(session)
+
   const existing = await findPublishFeeOrderBySessionId(session.id)
   if (existing) {
+    // Already processed: never restore publish_tier after a refund or rejection.
+    if (existing.status !== 'paid') {
+      return true
+    }
     // Idempotent: finish a stuck draft if still awaiting; never undo admin approve/reject.
+    const meta = await listingMeta(listingId)
+    if (meta.status === 'rejected') {
+      return true
+    }
+    await unlockPublishTier(listingId, isPublishTierId(existing.tier) ? existing.tier : tier, meta)
     const moved = await transitionAwaitingDraftIfNeeded(listingId)
     if (moved) {
       /* already transitioned */
     } else {
-      const meta = await listingMeta(listingId)
       if (listingAwaitingPublishFeePayment({ status: meta.status, awaiting_publish_fee: meta.awaiting })) {
         throw new Error(`Publish fee sync incomplete: listing ${listingId} still awaiting after retry`)
       }
@@ -107,7 +174,15 @@ export async function syncDirectoryPublishFeeCheckout(
   const amount =
     typeof session.amount_total === 'number' && session.amount_total > 0
       ? session.amount_total
-      : publishFeeAmountCents()
+      : publishTiersAmountCents(tier)
+
+  // Reject underpayment vs server-side tier price (never unlock featured on a €19 charge).
+  const expectedMin = publishTiersAmountCents(tier)
+  if (amount < expectedMin) {
+    throw new Error(
+      `Publish fee amount ${amount} below expected ${expectedMin} for tier ${tier} (session ${session.id})`,
+    )
+  }
 
   const paymentIntent = paymentIntentId(session)
   const meta = await listingMeta(listingId)
@@ -121,6 +196,8 @@ export async function syncDirectoryPublishFeeCheckout(
       amount,
       currency: session.currency || 'eur',
       category: category || 'unknown',
+      // Omit tier until Test 5 is on (column may not exist pre-migration).
+      ...(publishTiersFeatureOn() ? { tier } : {}),
       status: 'paid',
     })
   } catch (error) {
@@ -157,11 +234,14 @@ export async function syncDirectoryPublishFeeCheckout(
     const code = error && typeof error === 'object' && 'code' in error ? String((error as { code?: string }).code || '') : ''
     const message = error instanceof Error ? error.message : String(error ?? '')
     if (code === '23505' && /stripe_session_id/i.test(message)) {
+      await unlockPublishTier(listingId, tier, meta)
       await transitionAwaitingDraftIfNeeded(listingId)
       return true
     }
     throw error
   }
+
+  await unlockPublishTier(listingId, tier, meta)
 
   const moved = await transitionAwaitingDraftIfNeeded(listingId)
   const verified = await listingMeta(listingId)
@@ -171,7 +251,11 @@ export async function syncDirectoryPublishFeeCheckout(
 
   if (moved || listingPublishFeeTransitionOk({ status: verified.status, awaiting_publish_fee: verified.awaiting })) {
     const boostPlan = meta.boostPlan === 'monthly' || meta.boostPlan === 'yearly' ? meta.boostPlan : 'free'
-    const note = `${addListingBoostNote(boostPlan)} Publish fee paid (€${(amount / 100).toFixed(0)}).`
+    const tierNote =
+      tier === FEATURED_PROFILE_PRODUCT_TIER
+        ? `${publishTiersLabel(tier)} paid (€${(amount / 100).toFixed(0)}).`
+        : `Publish fee paid (€${(amount / 100).toFixed(0)}).`
+    const note = `${addListingBoostNote(boostPlan)} ${tierNote}`
     if (moved) {
       await notifyAdminListingSubmitted({
         title: meta.title,

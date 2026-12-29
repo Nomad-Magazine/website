@@ -9,6 +9,7 @@ import { fetchReportRecords } from '~/utils/smartsuite'
 import { buildSpotlightListings } from '~/utils/directory-spotlight'
 import { publicSponsorshipBadgeMap, type PublicActiveSponsorship } from '~/utils/directory-manual-sponsorship'
 import { sortDirectoryEntriesByPriority } from '~/utils/directory-verified-offer'
+import { featuredProfilePath } from '~/utils/directory-featured-profile'
 import DirectorySpotlightRow from '~/components/DirectorySpotlightRow.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
@@ -17,14 +18,18 @@ import {
   DIRECTORY_PUBLISH_FEE_CONFIG,
   DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   directoryCtaSupportLine,
+  readPublishFeeTiersEnabledFromEnv,
   isDirectoryPublishFeeEnabled,
 } from '~/utils/directory-publish-fee'
 
-const [managedRecords, updates, activeSponsorRows, activeVerifiedRows] = await Promise.all([
+const [managedRecords, updates, activeSponsorRows, activeVerifiedRows, featuredProfileRows] = await Promise.all([
   getPublishedDirectoryRecords().catch(() => null),
   readPublicDirectory<PublicUpdate>('directory_public_updates').catch(() => []),
   readPublicDirectory<PublicActiveSponsorship>('directory_public_active_sponsorships').catch(() => []),
   readPublicDirectory<{ listing_id: string }>('directory_public_active_verified').catch(() => []),
+  readPublicDirectory<{ listing_id: string; public_id: string }>('directory_public_featured_profile_ids').catch(
+    () => [],
+  ),
 ])
 const records = managedRecords ?? (await fetchReportRecords('6857167d82358a0f5e038c3f')).records
 const unsortedEntries = getDirectoryEntriesFromRecords(records)
@@ -38,6 +43,12 @@ const spotlightListings = buildSpotlightListings(unsortedEntries, recordsById, {
 const verifiedListingIds = new Set(
   activeVerifiedRows.map((row) => row.listing_id).filter(Boolean),
 )
+const featuredProfileHrefByEntryId = new Map<string, string>()
+for (const row of featuredProfileRows) {
+  const href = featuredProfilePath(row.listing_id)
+  if (row.listing_id) featuredProfileHrefByEntryId.set(String(row.listing_id), href)
+  if (row.public_id) featuredProfileHrefByEntryId.set(String(row.public_id), href)
+}
 const entries = sortDirectoryEntriesByPriority(unsortedEntries, {
   sponsoredIds: sponsoredListingIds,
   verifiedIds: verifiedListingIds,
@@ -55,6 +66,7 @@ const publishFeeEnabled = isDirectoryPublishFeeEnabled(
 )
 const directoryCtaSupport = directoryCtaSupportLine({
   feeEnabled: publishFeeEnabled,
+  tiersEnabled: readPublishFeeTiersEnabledFromEnv(env as unknown as Record<string, string | undefined>),
   allCategories: DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
   listingCount: total,
 })
@@ -274,7 +286,7 @@ const seo: SEOProps = {
             </div>
 
             <!-- Cards -->
-            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} sponsoredListing={sponsoredListingIds.has(entry.id)} sponsoredBadgeLabel={sponsoredBadgeById.get(entry.id)} verifiedListing={verifiedListingIds.has(entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
+            <div id="directory-container" class="space-y-4" data-track-placement="directory listings">{entries.map(entry => <DirectoryEntryCard entry={entry} updates={updates.filter(update => update.listing_id === entry.id)} sponsoredListing={sponsoredListingIds.has(entry.id)} sponsoredBadgeLabel={sponsoredBadgeById.get(entry.id)} verifiedListing={verifiedListingIds.has(entry.id)} featuredProfileHref={featuredProfileHrefByEntryId.get(entry.id)} {...(showVotesOnMain ? { votes: 0 } : {})} />)}</div>
 
             <!-- Empty state -->
             <div id="empty-state" class="hidden text-center py-20">

@@ -5,7 +5,9 @@
 
 import {
   ADD_LISTING_STEPS,
+  ADD_LISTING_STEPS_NO_FEATURED,
   ADD_LISTING_STEPS_SINGLE_PAGE,
+  ADD_LISTING_STEPS_SINGLE_PAGE_NO_FEATURED,
   type AddListingStepId,
 } from './directory-add-listing'
 
@@ -79,8 +81,20 @@ export function assignDirectoryAddFormVariantFromWindow(
   })
 }
 
-export function addListingStepsForVariant(variant: DirectoryAddFormVariant) {
-  return variant === 'single_page' ? ADD_LISTING_STEPS_SINGLE_PAGE : ADD_LISTING_STEPS
+/**
+ * Steps for the active form variant.
+ * When Test 5 (`includeFeaturedStep`) is off, omit the Featured Profile add-on step
+ * so the flow matches main / Test 4.
+ */
+export function addListingStepsForVariant(
+  variant: DirectoryAddFormVariant,
+  options: { includeFeaturedStep?: boolean } = {},
+) {
+  const withFeatured = options.includeFeaturedStep === true
+  if (variant === 'single_page') {
+    return withFeatured ? ADD_LISTING_STEPS_SINGLE_PAGE : ADD_LISTING_STEPS_SINGLE_PAGE_NO_FEATURED
+  }
+  return withFeatured ? ADD_LISTING_STEPS : ADD_LISTING_STEPS_NO_FEATURED
 }
 
 /** Sections shown when the single-page “details” step is active. */

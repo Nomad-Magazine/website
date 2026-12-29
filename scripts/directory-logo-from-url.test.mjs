@@ -91,6 +91,64 @@ describe('fetchLogoBytesFromUrl', () => {
     expect(result.bytes.byteLength).toBe(tinyPng.byteLength)
   })
 
+  test('accepts .webp URL when CDN sends application/octet-stream and bytes are an image', async () => {
+    const result = await fetchLogoBytesFromUrl('https://cdn.example/logo.webp', {
+      resolve: publicResolve,
+      fetch: async () =>
+        new Response(tinyPng, {
+          status: 200,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        }),
+    })
+    // Magic bytes win over the .webp extension (fixture is a PNG).
+    expect(result.contentType).toBe('image/png')
+    expect(result.bytes.byteLength).toBe(tinyPng.byteLength)
+  })
+
+  test('rejects .webp URL when the server returns text/html (no og:image)', async () => {
+    await expect(
+      fetchLogoBytesFromUrl('https://cdn.example/logo.webp', {
+        resolve: publicResolve,
+        fetch: async () =>
+          new Response('<html><body>login wall</body></html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          }),
+      }),
+    ).rejects.toThrow(/couldn.t use that page|direct link/i)
+  })
+
+  test('follows og:image when a .webp URL actually returns HTML with a preview', async () => {
+    const html = `<!doctype html><html><head>
+      <meta property="og:image" content="https://cdn.example/real.webp" />
+    </head><body>soft 404</body></html>`
+    const result = await fetchLogoBytesFromUrl('https://cdn.example/fake.webp', {
+      resolve: publicResolve,
+      fetch: async (input) => {
+        const href = String(input)
+        if (href.endsWith('/fake.webp')) {
+          return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html' } })
+        }
+        return new Response(tinyPng, { status: 200, headers: { 'Content-Type': 'image/webp' } })
+      },
+    })
+    expect(result.finalUrl).toBe('https://cdn.example/real.webp')
+    expect(result.contentType).toBe('image/png')
+  })
+
+  test('rejects octet-stream body that is not an image even with a .webp URL', async () => {
+    await expect(
+      fetchLogoBytesFromUrl('https://cdn.example/logo.webp', {
+        resolve: publicResolve,
+        fetch: async () =>
+          new Response('not-an-image', {
+            status: 200,
+            headers: { 'Content-Type': 'application/octet-stream' },
+          }),
+      }),
+    ).rejects.toThrow(/doesn.t look like an image/i)
+  })
+
   test('follows a limited redirect and re-checks the next URL', async () => {
     let calls = 0
     const result = await fetchLogoBytesFromUrl('https://cdn.example/start', {
@@ -105,7 +163,7 @@ describe('fetchLogoBytesFromUrl', () => {
       },
     })
     expect(calls).toBe(2)
-    expect(result.contentType).toBe('image/webp')
+    expect(result.contentType).toBe('image/png')
   })
 
   test('uses og:image when the URL is an HTML page', async () => {
@@ -123,7 +181,7 @@ describe('fetchLogoBytesFromUrl', () => {
       },
     })
     expect(result.finalUrl).toBe('https://cdn.example/preview.webp')
-    expect(result.contentType).toBe('image/webp')
+    expect(result.contentType).toBe('image/png')
   })
 
   test('large HTML still uses og:image from the readable prefix', async () => {
@@ -152,7 +210,8 @@ describe('fetchLogoBytesFromUrl', () => {
       },
     })
     expect(result.finalUrl).toBe('https://cdn.example/from-prefix.jpg')
-    expect(result.contentType).toBe('image/jpeg')
+    // Bytes are PNG; sniff wins over the declared JPEG Content-Type.
+    expect(result.contentType).toBe('image/png')
   })
 
   test('asks for a direct image link when HTML has no preview image', async () => {

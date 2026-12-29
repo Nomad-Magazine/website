@@ -45,10 +45,12 @@ describe('add-listing wizard', () => {
       'business',
       'about',
       'logo',
+      'featured',
       'boost',
       'verify',
     ])
     expect(ADD_LISTING_STEPS.find((step) => step.id === 'boost')?.label).toBe('Promote')
+    expect(ADD_LISTING_STEPS.find((step) => step.id === 'featured')?.label).toBe('Profile')
     expect(ADD_LISTING_STEPS.find((step) => step.id === 'intro')?.label).toBe('Overview')
   })
 

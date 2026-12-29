@@ -19,6 +19,7 @@ export type WorkspaceListing = {
   newsletter_opt_in?: boolean | null
   boost_plan?: string | null
   awaiting_publish_fee?: boolean | null
+  publish_tier?: string | null
 }
 export type WorkspacePost = {
   id: string

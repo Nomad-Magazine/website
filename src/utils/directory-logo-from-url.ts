@@ -35,18 +35,45 @@ function isImageContentType(value: string): value is 'image/png' | 'image/jpeg' 
   return IMAGE_TYPES.has(value)
 }
 
-function toCanonicalImageType(value: string): 'image/png' | 'image/jpeg' | 'image/webp' {
-  if (value === 'image/jpg' || value === 'image/jpeg') return 'image/jpeg'
-  if (value === 'image/png') return 'image/png'
-  return 'image/webp'
-}
-
 function guessTypeFromUrl(url: string): string | null {
   const path = url.split('?')[0].toLowerCase()
   if (path.endsWith('.png')) return 'image/png'
   if (path.endsWith('.jpg') || path.endsWith('.jpeg')) return 'image/jpeg'
   if (path.endsWith('.webp')) return 'image/webp'
   return null
+}
+
+function isHtmlishContentType(value: string): boolean {
+  return value.startsWith('text/html') || value === 'application/xhtml+xml'
+}
+
+/** Detect real image bytes — never trust URL extension or Content-Type alone. */
+export function sniffImageContentType(bytes: Uint8Array): 'image/png' | 'image/jpeg' | 'image/webp' | null {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return 'image/png'
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg'
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'image/webp'
+  }
+  return null
+}
+
+function looksLikeHtmlPrefix(bytes: Uint8Array): boolean {
+  const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, Math.min(bytes.length, 256))).trimStart()
+  return /^<!doctype\s+html/i.test(head) || /^<html[\s>]/i.test(head)
 }
 
 /** True for loopback, private, link-local, and other non-public addresses. */
@@ -311,17 +338,11 @@ export async function fetchLogoBytesFromUrl(
   const start = await assertPublicHttpUrl(rawUrl, { resolve: options.resolve })
   const { response, url } = await fetchOnce(start, { ...options, depth: 0 })
   const contentType = normalizeContentType(response.headers.get('content-type'))
+  // Many CDNs serve images as application/octet-stream. Extension alone is not enough —
+  // never accept text/html (or other non-images) just because the URL ends in .webp.
+  const guessed = guessTypeFromUrl(url.href)
 
-  if (isImageContentType(contentType) || (!contentType && guessTypeFromUrl(url.href))) {
-    const bytes = await readLimitedBody(response, LOGO_FROM_URL_MAX_BYTES)
-    if (!bytes.byteLength) friendly('That link doesn’t look like an image. Paste a direct PNG, JPG or WebP link.')
-    const type = isImageContentType(contentType)
-      ? toCanonicalImageType(contentType)
-      : toCanonicalImageType(guessTypeFromUrl(url.href) || 'image/webp')
-    return { bytes, contentType: type, finalUrl: url.href }
-  }
-
-  if (allowHtml && (contentType.startsWith('text/html') || contentType === 'application/xhtml+xml')) {
+  if (allowHtml && isHtmlishContentType(contentType)) {
     // Large sites often exceed the HTML cap; read a prefix and still use og/twitter preview tags in it.
     const htmlBytes = await readBodyPrefix(response, LOGO_FROM_URL_HTML_MAX_BYTES)
     const html = new TextDecoder('utf-8', { fatal: false }).decode(htmlBytes)
@@ -331,6 +352,42 @@ export async function fetchLogoBytesFromUrl(
     }
     // One hop to the preview image — do not follow further HTML pages.
     return fetchLogoBytesFromUrl(og, { ...options, allowHtml: false, depth: 0 })
+  }
+
+  if (isImageContentType(contentType)) {
+    const bytes = await readLimitedBody(response, LOGO_FROM_URL_MAX_BYTES)
+    if (!bytes.byteLength) friendly('That link doesn’t look like an image. Paste a direct PNG, JPG or WebP link.')
+    const sniffed = sniffImageContentType(bytes)
+    if (!sniffed) {
+      friendly('That link doesn’t look like an image. Paste a direct PNG, JPG or WebP link.')
+    }
+    return { bytes, contentType: sniffed, finalUrl: url.href }
+  }
+
+  // Missing / octet-stream / unknown: accept only when magic bytes are a real image.
+  if (
+    !contentType ||
+    contentType === 'application/octet-stream' ||
+    contentType === 'binary/octet-stream' ||
+    Boolean(guessed)
+  ) {
+    const bytes = await readLimitedBody(response, LOGO_FROM_URL_MAX_BYTES)
+    if (!bytes.byteLength) friendly('That link doesn’t look like an image. Paste a direct PNG, JPG or WebP link.')
+    const sniffed = sniffImageContentType(bytes)
+    if (sniffed) {
+      return { bytes, contentType: sniffed, finalUrl: url.href }
+    }
+    if (allowHtml && looksLikeHtmlPrefix(bytes)) {
+      const html = new TextDecoder('utf-8', { fatal: false }).decode(
+        bytes.byteLength > LOGO_FROM_URL_HTML_MAX_BYTES
+          ? bytes.subarray(0, LOGO_FROM_URL_HTML_MAX_BYTES)
+          : bytes,
+      )
+      const og = extractOgImageUrl(html, url.href)
+      if (og) return fetchLogoBytesFromUrl(og, { ...options, allowHtml: false, depth: 0 })
+      friendly('We couldn’t use that page. Paste a direct link to a PNG, JPG or WebP file.')
+    }
+    friendly('That link doesn’t look like an image. Paste a direct PNG, JPG or WebP link.')
   }
 
   friendly('That link doesn’t look like an image. Paste a direct PNG, JPG or WebP link.')

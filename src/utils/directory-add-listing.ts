@@ -1,7 +1,35 @@
 import type { ListingPayload } from './directory-workspace'
 
-/** Multi-step control (Variant A) for /nomad-directory-add/. Step id `boost` is internal; label is user-facing. */
+/**
+ * Multi-step control (Variant A) for /nomad-directory-add/.
+ * Step ids `featured` / `boost` are internal; labels are user-facing.
+ * `featured` is only shown when Conversion Test 5 is on (see addListingStepsForVariant).
+ * Overview `intro` is always first (value-first pitch from #137).
+ */
 export const ADD_LISTING_STEPS = [
+  { id: 'intro', label: 'Overview' },
+  { id: 'business', label: 'Business' },
+  { id: 'about', label: 'Details' },
+  { id: 'logo', label: 'Logo' },
+  { id: 'featured', label: 'Profile' },
+  { id: 'boost', label: 'Promote' },
+  { id: 'verify', label: 'Email' },
+] as const
+
+/**
+ * Single-page treatment (Variant B): value overview, then all listing fields,
+ * optional Featured Profile (Test 5), verify email, then promote/publish.
+ */
+export const ADD_LISTING_STEPS_SINGLE_PAGE = [
+  { id: 'intro', label: 'Overview' },
+  { id: 'details', label: 'Listing' },
+  { id: 'featured', label: 'Profile' },
+  { id: 'verify', label: 'Email' },
+  { id: 'boost', label: 'Promote' },
+] as const
+
+/** Test 4 / tiers-off: omit the Featured Profile add-on step (matches main). */
+export const ADD_LISTING_STEPS_NO_FEATURED = [
   { id: 'intro', label: 'Overview' },
   { id: 'business', label: 'Business' },
   { id: 'about', label: 'Details' },
@@ -10,11 +38,7 @@ export const ADD_LISTING_STEPS = [
   { id: 'verify', label: 'Email' },
 ] as const
 
-/**
- * Single-page treatment (Variant B): value overview, then all listing fields,
- * then verify email, then promote/publish.
- */
-export const ADD_LISTING_STEPS_SINGLE_PAGE = [
+export const ADD_LISTING_STEPS_SINGLE_PAGE_NO_FEATURED = [
   { id: 'intro', label: 'Overview' },
   { id: 'details', label: 'Listing' },
   { id: 'verify', label: 'Email' },
@@ -24,6 +48,8 @@ export const ADD_LISTING_STEPS_SINGLE_PAGE = [
 export type AddListingStepId =
   | (typeof ADD_LISTING_STEPS)[number]['id']
   | (typeof ADD_LISTING_STEPS_SINGLE_PAGE)[number]['id']
+  | (typeof ADD_LISTING_STEPS_NO_FEATURED)[number]['id']
+  | (typeof ADD_LISTING_STEPS_SINGLE_PAGE_NO_FEATURED)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
 export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string; newsletter_opt_in: boolean }
 export type AddListingErrors = Partial<Record<keyof AddListingValues | 'logo', string>>
@@ -211,6 +237,7 @@ const fieldsByStep: Record<AddListingStepId, Array<keyof AddListingValues | 'log
   about: ['description', 'location', 'special_offer'],
   logo: ['logo'],
   details: ['title', 'category', 'website', 'description', 'location', 'special_offer', 'logo'],
+  featured: [],
   boost: ['boost'],
   verify: ['email', 'contact_first_name', 'contact_last_name', 'newsletter_opt_in'],
 }
