@@ -2,10 +2,8 @@
 import {
   FEATURED_BADGE_ALT,
   FEATURED_BADGE_HEIGHT,
-  FEATURED_BADGE_OPTIONAL_NOTE,
   FEATURED_BADGE_PLACEMENT_HINT,
   FEATURED_BADGE_PLATFORM_TIPS,
-  FEATURED_BADGE_TRUST_COPY,
   FEATURED_BADGE_WIDTH,
   featuredBadgeAssetPath,
   featuredBadgeEmbed,
@@ -14,29 +12,25 @@ import {
 
 interface Props {
   listingPublicId: string
-  listingTitle?: string
-  /** When true, skip the outer panel chrome (already inside a panel). */
-  compact?: boolean
+  listingTitle: string
 }
 
-const { listingPublicId, listingTitle = '', compact = false } = Astro.props
+const { listingPublicId, listingTitle } = Astro.props
 const fieldId = `featured-embed-${listingPublicId}`
 const lightEmbed = featuredBadgeEmbed(listingPublicId, 'light')
 const darkEmbed = featuredBadgeEmbed(listingPublicId, 'dark')
 const lightPngEmbed = featuredBadgeEmbed(listingPublicId, 'light', 'png')
 const darkPngEmbed = featuredBadgeEmbed(listingPublicId, 'dark', 'png')
+const heading = listingTitle.trim() || 'Your listing'
 ---
 
 <section
-  class:list={['featured-badge-embed', compact && 'featured-badge-embed--compact']}
+  class="featured-badge-embed"
   data-featured-badge-section
   data-listing-id={listingPublicId}
   aria-labelledby={`${fieldId}-heading`}
 >
-  <h3 id={`${fieldId}-heading`}>Show you’re featured</h3>
-  <p class="muted featured-badge-trust">{FEATURED_BADGE_TRUST_COPY}</p>
-  <p class="muted featured-badge-optional">{FEATURED_BADGE_OPTIONAL_NOTE}</p>
-  {listingTitle && <p class="muted">Badge for <strong>{listingTitle}</strong></p>}
+  <h3 id={`${fieldId}-heading`}>{heading}</h3>
 
   <div class="featured-badge-preview-row" data-featured-preview-wrap>
     <div class="featured-badge-preview" data-featured-preview="light">
@@ -120,13 +114,6 @@ const darkPngEmbed = featuredBadgeEmbed(listingPublicId, 'dark', 'png')
   }
   .featured-badge-embed h3 {
     margin: 0 0 8px;
-  }
-  .featured-badge-trust {
-    margin: 0 0 6px;
-  }
-  .featured-badge-optional {
-    margin: 0 0 12px;
-    font-size: 13px;
   }
   .featured-badge-preview-row {
     margin: 16px 0;

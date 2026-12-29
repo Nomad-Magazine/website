@@ -39,7 +39,7 @@ describe('directory console email templates', () => {
     )
     expect(content.text).toContain('https://nomad-magazine.com/console/badges/#featured')
     expect(content.html).toContain('https://nomad-magazine.com/console/badges/#featured')
-    expect(content.text).toContain('Optional: show you’re featured')
+    expect(content.text).toContain('Optional: add a Nomad Directory badge to your site')
     expect(content.html).not.toMatch(/great news/i)
     expect(content.html).not.toContain('Sponsored Spotlight')
     expect(content.text).not.toContain('Sponsored Spotlight')

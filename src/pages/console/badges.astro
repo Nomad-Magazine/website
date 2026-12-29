@@ -7,7 +7,11 @@ import { loadWorkspace, workspaceError } from '~/utils/directory-workspace'
 import { isListingPubliclyVisible } from '~/utils/directory-listing-visibility'
 import { readPublicDirectory } from '~/utils/directory-public'
 import { awardNames, awardPeriodLabel, awardPath, type DirectoryAward } from '~/utils/directory-awards'
-import { FEATURED_BADGE_TRUST_COPY } from '~/utils/directory-featured-badge'
+import {
+  FEATURED_BADGE_OPTIONAL_NOTE,
+  FEATURED_BADGE_SECTION_HEADING,
+  FEATURED_BADGE_TRUST_COPY,
+} from '~/utils/directory-featured-badge'
 
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 let awards: DirectoryAward[] = [],
@@ -42,29 +46,28 @@ try {
 
 <ConsoleLayout title="Your badges" currentPage="badges">
   <p class="eyebrow">Recognition you can share</p>
-  <h2>Show you’re part of the directory.</h2>
-  <p class="muted">
-    {FEATURED_BADGE_TRUST_COPY} Award winners can also share an official period badge.
-  </p>
+  <h2 id="featured">{FEATURED_BADGE_SECTION_HEADING}</h2>
+  <p class="muted">{FEATURED_BADGE_TRUST_COPY}</p>
+  <p class="muted">{FEATURED_BADGE_OPTIONAL_NOTE}</p>
   {error && (
     <p role="alert" class="notice error">
       {error}
     </p>
   )}
 
-  <section class="panel" id="featured">
-    <p class="eyebrow">Featured listing badge</p>
-    <h3>Show you’re featured</h3>
-    {!error && publishedListings.length === 0 && (
+  {!error && publishedListings.length === 0 && (
+    <section class="panel">
       <p class="muted">
         Once a listing is approved and live, you’ll get a copy-paste badge that links to your directory
         page. Sharing it is optional.
       </p>
-    )}
-    {publishedListings.map((listing) => (
+    </section>
+  )}
+  {publishedListings.map((listing) => (
+    <section class="panel">
       <FeaturedDirectoryBadgeEmbed listingPublicId={listing.publicId} listingTitle={listing.title} />
-    ))}
-  </section>
+    </section>
+  ))}
 
   <p class="eyebrow" style="margin-top: 2rem;">Community awards</p>
   <h2>Earned by your community.</h2>

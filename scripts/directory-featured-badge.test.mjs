@@ -5,6 +5,7 @@ import {
   FEATURED_BADGE_HEIGHT,
   FEATURED_BADGE_PLATFORM_TIPS,
   FEATURED_BADGE_PLACEMENT_HINT,
+  FEATURED_BADGE_SECTION_HEADING,
   FEATURED_BADGE_TRUST_COPY,
   FEATURED_BADGE_WIDTH,
   escapeFeaturedBadgeMarkup,
@@ -66,12 +67,14 @@ describe('directory featured badge', () => {
 
   test('owner-facing copy avoids SEO promises and boost language', () => {
     const blob = [
+      FEATURED_BADGE_SECTION_HEADING,
       FEATURED_BADGE_TRUST_COPY,
       FEATURED_BADGE_PLACEMENT_HINT,
       ...FEATURED_BADGE_PLATFORM_TIPS.map((t) => `${t.platform}: ${t.tip}`),
       featuredBadgeApprovalEmailLine().html,
       featuredBadgeApprovalEmailLine().text,
     ].join('\n')
+    expect(FEATURED_BADGE_SECTION_HEADING).toBe('Add the Nomad Directory badge to your site')
     expect(blob.toLowerCase()).not.toContain('boost')
     expect(blob.toLowerCase()).not.toMatch(/\bseo\b|ranking|pagerank|backlink|domain rating|ahrefs/i)
     expect(FEATURED_BADGE_PLATFORM_TIPS.map((t) => t.platform)).toEqual([
@@ -81,6 +84,10 @@ describe('directory featured badge', () => {
       'Squarespace',
       'Framer',
     ])
+    const wix = FEATURED_BADGE_PLATFORM_TIPS.find((t) => t.platform === 'Wix')
+    expect(wix?.tip.toLowerCase()).toContain('embed html')
+    expect(wix?.tip.toLowerCase()).toContain('footer')
+    expect(wix?.tip.toLowerCase()).not.toContain('html iframe')
     expect(FEATURED_BADGE_PLACEMENT_HINT.toLowerCase()).toContain('footer')
   })
 

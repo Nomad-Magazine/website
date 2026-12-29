@@ -122,8 +122,13 @@ const isLocalhost = Astro.url.hostname === 'localhost' || Astro.url.hostname ===
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
-            gtag('config', 'G-XZWKPJVBR7');
-            gtag('config', 'G-644SVQLMN8');
+            // Console URLs may carry tokens, codes or emails in the query — never send those.
+            ;(function () {
+              var path = location.pathname + (location.hash || '');
+              var fields = { page_path: path, page_location: location.origin + path };
+              gtag('config', 'G-XZWKPJVBR7', fields);
+              gtag('config', 'G-644SVQLMN8', fields);
+            })();
           </script>
         </>
       )

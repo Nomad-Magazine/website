@@ -13,6 +13,8 @@ export const FEATURED_BADGE_HEIGHT = 60
 export const featuredBadgeVariants = ['light', 'dark'] as const
 export type FeaturedBadgeVariant = (typeof featuredBadgeVariants)[number]
 
+export const FEATURED_BADGE_SECTION_HEADING = 'Add the Nomad Directory badge to your site'
+
 export const FEATURED_BADGE_TRUST_COPY =
   'Show visitors you’re part of a curated directory of vetted companies for digital nomads.'
 
@@ -98,7 +100,7 @@ export const FEATURED_BADGE_PLATFORM_TIPS: FeaturedBadgePlatformTip[] = [
   },
   {
     platform: 'Wix',
-    tip: 'Add an Embed Code (HTML iframe) element and paste the snippet, or add an Image, upload the PNG, and link it to your directory listing URL.',
+    tip: 'In the editor, add Embed Code → Embed HTML (custom code) and paste the snippet—ideally in your footer. Prefer that over an iframe-style widget. Or add an Image, upload the PNG, and link it to your directory listing URL.',
   },
   {
     platform: 'Squarespace',
@@ -115,7 +117,7 @@ export const FEATURED_BADGE_PLACEMENT_HINT =
 
 /** Short optional line for the “listing is live” approval email. */
 export function featuredBadgeApprovalEmailLine(): { html: string; text: string } {
-  const html = `<p>Optional: show you’re featured with a Nomad Directory badge for your site — <a href="${FEATURED_BADGE_CONSOLE_URL}">get the snippet in your console</a>.</p>`
-  const text = `Optional: show you’re featured with a Nomad Directory badge for your site — get the snippet in your console: ${FEATURED_BADGE_CONSOLE_URL}`
+  const html = `<p>Optional: add a Nomad Directory badge to your site — <a href="${FEATURED_BADGE_CONSOLE_URL}">get the snippet in your console</a>.</p>`
+  const text = `Optional: add a Nomad Directory badge to your site — get the snippet in your console: ${FEATURED_BADGE_CONSOLE_URL}`
   return { html, text }
 }
