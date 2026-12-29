@@ -1,10 +1,14 @@
 {
   "name": "nomad-magazine",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  "main": "./src/worker.ts",
   "compatibility_date": "2025-06-17",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": true
+  },
+  "triggers": {
+    // Hourly unpaid publish-fee recovery sweep (Bento email). Also handles Stripe webhook events.
+    "crons": ["15 * * * *"]
   },
   "assets": {
     "directory": "./dist",
@@ -28,7 +32,8 @@
     "DIRECTORY_FROM_EMAIL": "Valeria at Nomad Magazine <hey@nomad-magazine.com>",
     "DIRECTORY_ADMIN_NOTIFY_EMAIL": "hey@nomad-magazine.com",
     "DIRECTORY_EMAIL_MODE": "live",
-    "DIRECTORY_EMAIL_TEST_TO": "lera@nomadgossip.com"
+    "DIRECTORY_EMAIL_TEST_TO": "lera@nomadgossip.com",
+    "DIRECTORY_CRON_SECRET": "DIRECTORY_CRON_SECRET_PLACEHOLDER"
   },
   "ratelimits": [
     {

@@ -729,6 +729,8 @@ describe('VAT-ready publish fee Checkout session params', () => {
     expect(source).toContain('stripeCustomerId: priorBilling?.stripe_customer_id')
     expect(source).toContain('customerEmail: user.email')
     expect(source).toContain('fee_scope')
+    // Starting Checkout resets the recovery wait so we never email while the buyer is paying.
+    expect(source).toContain("nudgePublishFeeRecoveryUnpaid(listingId, 'checkout_started')")
     const helper = readFileSync(path.join(import.meta.dir, '../src/utils/directory-publish-fee.ts'), 'utf8')
     expect(helper).toContain("billing_address_collection: 'required'")
     expect(helper).toContain('tax_id_collection: { enabled: true }')

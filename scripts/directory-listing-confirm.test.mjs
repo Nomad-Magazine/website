@@ -412,9 +412,9 @@ describe('directory listing confirm migration', () => {
     expect(sql).not.toMatch(/drop function if exists public\.directory_save_listing/i)
   })
 
-  test('middleware only preserves next for confirm deep links and badges', () => {
+  test('middleware preserves console home query (confirm/UTMs) via next= and badges next=', () => {
     const middleware = readFileSync(join(import.meta.dir, '../src/middleware.ts'), 'utf8')
-    expect(middleware).toContain("url.searchParams.get('confirm')")
+    expect(middleware).toContain('unsignedConsoleHomeLoginRedirect')
     expect(middleware).toContain('/console/badges/')
     expect(middleware).toContain("return redirect('/nomad-directory-edit/')")
   })

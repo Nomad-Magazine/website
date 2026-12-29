@@ -26,6 +26,7 @@ import {
   type PublishTierId,
 } from '~/utils/directory-publish-fee'
 import { findActivePublishFeeOrderForListing } from '~/utils/directory-publish-fee-store'
+import { nudgePublishFeeRecoveryUnpaid } from '~/utils/directory-publish-fee-recovery-store'
 
 export const prerender = false
 
@@ -217,6 +218,17 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   )
 
   if (!session.url) return json({ error: 'Checkout could not be started.' }, 503)
+
+  // Starting Checkout counts as activity: reset the recovery 1h wait so we never email while paying.
+  try {
+    await nudgePublishFeeRecoveryUnpaid(listingId, 'checkout_started')
+  } catch (err) {
+    console.error('[directory-publish-fee] recovery nudge on checkout start failed', {
+      listingId,
+      message: err instanceof Error ? err.message : 'unknown',
+    })
+  }
+
   return json({
     url: session.url,
     amount_cents: amountCents,

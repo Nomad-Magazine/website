@@ -14,6 +14,7 @@ import { isDirectoryPublishFeeMetadata } from '~/utils/directory-publish-fee'
 import { isDirectoryVerifiedMetadata } from '~/utils/directory-verified-offer'
 import { requireWorkerSecret } from '~/utils/directory-vote-secrets'
 import { activateNextPendingReviewFeatured } from '~/utils/directory-review-store'
+import { nudgePublishFeeRecoveryFromStripeListingId } from '~/utils/directory-publish-fee-recovery-send'
 
 export const prerender = false
 
@@ -160,6 +161,35 @@ export const POST: APIRoute = async ({ request }) => {
         console.log('❌ Handling invoice payment failed')
         await handleInvoicePaymentFailed(event.data.object as Stripe.Invoice, bentoSiteUuid, bentoPublishableKey, bentoSecretKey)
         break
+
+      // Unpaid publish-fee recovery: nudge + reason only. Hourly cron sends after ~1h (buyer may still retry Checkout).
+      case 'checkout.session.expired': {
+        console.log('📭 Nudging publish-fee recovery (expired)', event.type)
+        const session = event.data.object as Stripe.Checkout.Session
+        if (isDirectoryPublishFeeMetadata(session.metadata)) {
+          requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
+          await nudgePublishFeeRecoveryFromStripeListingId(session.metadata?.listing_id, 'expired')
+        }
+        break
+      }
+      case 'checkout.session.async_payment_failed': {
+        console.log('📭 Nudging publish-fee recovery (failed)', event.type)
+        const session = event.data.object as Stripe.Checkout.Session
+        if (isDirectoryPublishFeeMetadata(session.metadata)) {
+          requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
+          await nudgePublishFeeRecoveryFromStripeListingId(session.metadata?.listing_id, 'failed')
+        }
+        break
+      }
+      case 'payment_intent.payment_failed': {
+        console.log('📭 Nudging publish-fee recovery on payment_intent.payment_failed')
+        const paymentIntent = event.data.object as Stripe.PaymentIntent
+        if (isDirectoryPublishFeeMetadata(paymentIntent.metadata)) {
+          requireWorkerSecret('SUPABASE_SERVICE_ROLE_KEY')
+          await nudgePublishFeeRecoveryFromStripeListingId(paymentIntent.metadata?.listing_id, 'failed')
+        }
+        break
+      }
       
       default:
         console.log(`⚠️ Unhandled event type: ${event.type}`)
