@@ -30,15 +30,17 @@ import {
   DIRECTORY_PUBLISH_FEE_CONFIG,
   DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   isDirectoryPublishFeeEnabled,
+  readPublishFeeTiersEnabledFromEnv,
+  requiresFeaturedProfilePayment,
   requiresPublishFee,
 } from '~/utils/directory-publish-fee'
 import { setListingAwaitingPublishFee } from '~/utils/directory-publish-fee-store'
 
 function publishFeeRuntimeConfig() {
-  const enabled = isDirectoryPublishFeeEnabled(
-    (env as unknown as Record<string, string | undefined>)[DIRECTORY_PUBLISH_FEE_ENABLED_ENV],
-  )
-  return { ...DIRECTORY_PUBLISH_FEE_CONFIG, enabled }
+  const envRecord = env as unknown as Record<string, string | undefined>
+  const enabled = isDirectoryPublishFeeEnabled(envRecord[DIRECTORY_PUBLISH_FEE_ENABLED_ENV])
+  const tiersEnabled = readPublishFeeTiersEnabledFromEnv(envRecord)
+  return { ...DIRECTORY_PUBLISH_FEE_CONFIG, enabled, tiersEnabled }
 }
 
 export const prerender = false
@@ -126,14 +128,23 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const payload = addListingPayload(values, image)
       const contactFirstName = values.contact_first_name.trim()
       const contactLastName = values.contact_last_name.trim()
-      // Brand-new gated creates (while the test is on): draft until the one-time publish fee is paid.
+      // Test 4: gated creates stay draft until the €19 publish fee is paid.
+      // Test 5: basic is free (pending); Featured Profile add-on holds draft until €19 is paid.
       const feeConfig = publishFeeRuntimeConfig()
-      const needsPublishFee = requiresPublishFee({
-        category: values.category,
-        isNewListing: true,
+      const publishTierRaw = textField(form, 'publish_tier')
+      const needsFeaturedPayment = requiresFeaturedProfilePayment({
+        publishTier: publishTierRaw,
         hadPublished: false,
         config: feeConfig,
       })
+      const needsPublishFee =
+        needsFeaturedPayment ||
+        requiresPublishFee({
+          category: values.category,
+          isNewListing: true,
+          hadPublished: false,
+          config: feeConfig,
+        })
       const submitForReview = !needsPublishFee
 
       // Prefer full RPC signature; fall back through older overloads still present in some environments.
@@ -320,6 +331,8 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
         ok: true,
         id: listingId,
         requires_publish_fee: needsPublishFee,
+        requires_featured_profile: needsFeaturedPayment,
+        publish_tier: needsFeaturedPayment ? 'featured_profile' : 'basic',
         category: values.category,
       })
     } catch (err) {

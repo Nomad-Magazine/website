@@ -42,6 +42,11 @@ export async function findLatestPublishFeeOrderForListing(
   return (data as DirectoryPublishFeeOrder | null) ?? null
 }
 
+/**
+ * Insert a paid publish-fee order.
+ * `tier` is only written when provided — omit it before migration 20261229000001
+ * (Test 4 / tiersEnabled false) so Checkout sync stays deploy-safe.
+ */
 export async function insertPublishFeeOrder(row: {
   listingId: string
   userId: string
@@ -50,20 +55,25 @@ export async function insertPublishFeeOrder(row: {
   amount: number
   currency?: string
   category: string
+  tier?: DirectoryPublishFeeOrder['tier']
   status?: DirectoryPublishFeeOrder['status']
 }): Promise<DirectoryPublishFeeOrder> {
+  const payload: Record<string, unknown> = {
+    listing_id: row.listingId,
+    user_id: row.userId,
+    stripe_session_id: row.stripeSessionId,
+    payment_intent: row.paymentIntent,
+    amount: row.amount,
+    currency: row.currency ?? 'eur',
+    category: row.category,
+    status: row.status ?? 'paid',
+  }
+  if (row.tier === 'basic' || row.tier === 'featured_profile') {
+    payload.tier = row.tier
+  }
   const { data, error } = await serviceClient()
     .from('directory_publish_fee_orders')
-    .insert({
-      listing_id: row.listingId,
-      user_id: row.userId,
-      stripe_session_id: row.stripeSessionId,
-      payment_intent: row.paymentIntent,
-      amount: row.amount,
-      currency: row.currency ?? 'eur',
-      category: row.category,
-      status: row.status ?? 'paid',
-    })
+    .insert(payload)
     .select('*')
     .single()
   if (error) throw error

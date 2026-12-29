@@ -1,6 +1,7 @@
 ---
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import { directoryJoinFormUrl } from '~/const/directoryJoinForm'
+import { DIRECTORY_PUBLISH_FEE_CONFIG } from '~/utils/directory-publish-fee'
 
 interface Props {
   class?: string
@@ -12,10 +13,15 @@ interface Props {
   supportClass?: string
 }
 
+/** Test 5 (tiersEnabled): free-listing CTA. Otherwise match main (“List your business”). */
+const defaultLabel = DIRECTORY_PUBLISH_FEE_CONFIG.tiersEnabled
+  ? 'List your business free'
+  : 'List your business'
+
 const {
   class: className = 'inline-flex items-center gap-2 bg-black hover:bg-gray-900 border-2 border-yellow-400 px-8 py-3 rounded-lg text-yellow-400 font-bold text-lg transition duration-200',
   showIcon = true,
-  label = 'List your business',
+  label = defaultLabel,
   href: hrefOverride,
   support,
   supportClass = 'mt-3 max-w-xl text-sm text-gray-400',

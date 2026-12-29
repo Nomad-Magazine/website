@@ -202,6 +202,7 @@ describe('directory-submission redirect target', () => {
       'business',
       'about',
       'logo',
+      'featured',
       'boost',
       'verify',
     ])

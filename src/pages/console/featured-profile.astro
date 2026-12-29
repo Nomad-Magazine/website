@@ -1,0 +1,155 @@
+---
+export const prerender = false
+import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
+import DirectoryFeaturedProfileForm from '~/components/DirectoryFeaturedProfileForm.astro'
+import { createSupabaseServerClient } from '~/utils/supabase-server'
+import {
+  findFeaturedProfileByListingId,
+  rowToFeaturedProfilePayload,
+} from '~/utils/directory-featured-profile-store'
+import { emptyFeaturedProfile } from '~/utils/directory-featured-profile'
+import { featuredProfilePath } from '~/utils/directory-featured-profile'
+import { readPublishFeeTiersEnabledFromEnv } from '~/utils/directory-publish-fee'
+import { env } from 'cloudflare:workers'
+
+Astro.response.headers.set('Cache-Control', 'private, no-store')
+const client = createSupabaseServerClient(Astro.request, Astro.cookies)
+const {
+  data: { user },
+} = await client.auth.getUser()
+if (!user) return Astro.redirect('/console/login/?next=/console/featured-profile/', 303)
+
+const listingId = Astro.url.searchParams.get('listing_id')?.trim() || ''
+let error = ''
+let profile = emptyFeaturedProfile
+let title = 'Featured Profile'
+let publicPath = ''
+const tiersEnabled = readPublishFeeTiersEnabledFromEnv(
+  env as unknown as Record<string, string | undefined>,
+)
+
+if (!tiersEnabled) {
+  error = 'Featured Profile is not available right now.'
+} else if (!listingId || !/^[0-9a-f-]{36}$/i.test(listingId)) {
+  error = 'Choose a listing from My listings to edit its Featured Profile.'
+} else {
+  // Avoid selecting publish_tier alone failing hard if migration not applied yet —
+  // catch PostgREST errors and fall back to a clear message.
+  let listing: {
+    id: string
+    owner_id: string
+    publish_tier?: string | null
+    draft?: unknown
+    published?: unknown
+  } | null = null
+  try {
+    const { data, error: listingError } = await client
+      .from('directory_managed_listings')
+      .select('id, owner_id, publish_tier, draft, published')
+      .eq('id', listingId)
+      .maybeSingle()
+    if (listingError) throw listingError
+    listing = data
+  } catch {
+    error = 'Featured Profile is not available yet. Try again after the directory update is live.'
+  }
+  if (!error) {
+    if (!listing || listing.owner_id !== user.id) {
+      error = 'Listing unavailable.'
+    } else if (listing.publish_tier !== 'featured_profile') {
+      error = 'Featured Profile unlocks after a verified €19 payment.'
+    } else {
+      const row = await findFeaturedProfileByListingId(listingId).catch(() => null)
+      if (!row) {
+        error = 'Your Featured Profile is still preparing. Refresh in a moment.'
+      } else {
+        profile = rowToFeaturedProfilePayload(row)
+        const payload = (listing.published || listing.draft) as { title?: string } | null
+        title = String(payload?.title || 'Your listing').trim() || 'Your listing'
+        publicPath = featuredProfilePath(listingId)
+      }
+    }
+  }
+}
+---
+
+<ConsoleLayout title="Featured Profile" currentPage="featured-profile">
+  <h1>Featured Profile</h1>
+  <p class="console-lede">
+    Edit the dedicated project page for <strong>{title}</strong>. Directory visitors open this page first.
+  </p>
+  {
+    error ? (
+      <p class="console-flash console-flash-error" role="alert">
+        {error} <a href="/console/">Back to My listings</a>
+      </p>
+    ) : (
+      <div class="space-y-4">
+        {
+          publicPath && (
+            <p class="text-sm text-gray-600">
+              Public page:{' '}
+              <a href={publicPath} class="underline underline-offset-2">
+                {publicPath}
+              </a>
+              {' '}(visible after approval)
+            </p>
+          )
+        }
+        <DirectoryFeaturedProfileForm listingId={listingId} profile={profile} showSkipLink={true} skipHref="/console/" />
+        <script is:inline>
+          ;(function () {
+            const form = document.querySelector('[data-featured-profile-form]')
+            if (!form || form.dataset.bound) return
+            form.dataset.bound = '1'
+            const errEl = form.querySelector('[data-featured-profile-error]')
+            const okEl = form.querySelector('[data-featured-profile-success]')
+            form.addEventListener('submit', async (event) => {
+              event.preventDefault()
+              const target = event.currentTarget
+              if (!(target instanceof HTMLFormElement)) return
+              const submit = target.querySelector('button[type="submit"]')
+              if (submit instanceof HTMLButtonElement) submit.disabled = true
+              if (errEl instanceof HTMLElement) {
+                errEl.classList.add('hidden')
+                errEl.textContent = ''
+              }
+              if (okEl instanceof HTMLElement) {
+                okEl.classList.add('hidden')
+                okEl.textContent = ''
+              }
+              try {
+                const response = await fetch(target.action, {
+                  method: 'POST',
+                  body: new FormData(target),
+                  credentials: 'same-origin',
+                })
+                const data = await response.json().catch(() => ({}))
+                if (!response.ok) {
+                  if (errEl instanceof HTMLElement) {
+                    errEl.textContent = data.error || 'Could not save Featured Profile.'
+                    errEl.classList.remove('hidden')
+                  }
+                  return
+                }
+                if (okEl instanceof HTMLElement) {
+                  okEl.textContent = data.review_queued
+                    ? 'Saved — update queued for review.'
+                    : 'Saved.'
+                  okEl.classList.remove('hidden')
+                }
+              } catch {
+                if (errEl instanceof HTMLElement) {
+                  errEl.textContent = 'Could not save Featured Profile.'
+                  errEl.classList.remove('hidden')
+                }
+              } finally {
+                if (submit instanceof HTMLButtonElement) submit.disabled = false
+              }
+            })
+          })()
+        </script>
+      </div>
+    )
+  }
+</ConsoleLayout>

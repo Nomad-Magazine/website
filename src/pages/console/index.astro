@@ -18,7 +18,13 @@ import { isOverCapCanceledStatus } from '~/utils/directory-boost-cap'
 import { ADD_LISTING_BOOST_PLANS } from '~/utils/directory-add-listing'
 import Stripe from 'stripe'
 import { getSecret } from 'astro:env/server'
-import { PUBLISH_FEE_COPY, checkoutSessionMatchesPublishFeeOwner } from '~/utils/directory-publish-fee'
+import {
+  PUBLISH_FEE_COPY,
+  checkoutSessionMatchesPublishFeeOwner,
+  readPublishFeeTiersEnabledFromEnv,
+} from '~/utils/directory-publish-fee'
+import { env } from 'cloudflare:workers'
+import { featuredProfilePath } from '~/utils/directory-featured-profile'
 import { checkoutSessionPaymentConfirmed } from '~/utils/directory-boost-checkout'
 import { getDirectoryEntries } from '~/utils/directory'
 import { countSponsoredSalesOccupied } from '~/utils/directory-review-store'
@@ -51,8 +57,12 @@ let sponsoredSoldOut = false
 const publishFeeFlash = Astro.url.searchParams.get('publish_fee')
 const publishFeeSessionId = Astro.url.searchParams.get('session_id')?.trim() || ''
 const publishFeeListingId = Astro.url.searchParams.get('listing_id')?.trim() || ''
+const publishTiersEnabled = readPublishFeeTiersEnabledFromEnv(
+  env as unknown as Record<string, string | undefined>,
+)
 /** Only show paid success after Stripe confirms — never from ?publish_fee=paid alone. */
 let publishFeePaidConfirmed: boolean | null = null
+let publishFeePaidTier: string | null = null
 if (publishFeeFlash === 'paid' && publishFeeSessionId && publishFeeListingId) {
   try {
     const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
@@ -64,6 +74,7 @@ if (publishFeeFlash === 'paid' && publishFeeSessionId && publishFeeListingId) {
       const session = await stripe.checkout.sessions.retrieve(publishFeeSessionId)
       if (checkoutSessionMatchesPublishFeeOwner(session, feeUser.id, publishFeeListingId)) {
         publishFeePaidConfirmed = checkoutSessionPaymentConfirmed(session)
+        publishFeePaidTier = session.metadata?.publish_tier || 'basic'
       } else {
         publishFeePaidConfirmed = false
       }
@@ -164,7 +175,7 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
       </p>
     )
   }
-  <div class="row">
+  <div class="row" data-publish-tiers-enabled={publishTiersEnabled ? '1' : '0'}>
     <div>
       <p class="eyebrow">Your space in the nomad community</p><h2>Make your next connection.</h2><p class="muted">
         Manage your listings, share what’s new and bring your offers to nomads.
@@ -191,7 +202,17 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
   {
     publishFeeFlash === 'paid' && publishFeePaidConfirmed === true && (
       <p role="status" class="notice" data-publish-fee-return="confirmed">
-        {PUBLISH_FEE_COPY.consolePaidFlash}
+        {publishFeePaidTier === 'featured_profile'
+          ? PUBLISH_FEE_COPY.consolePaidFlashFeatured
+          : PUBLISH_FEE_COPY.consolePaidFlash}
+        {publishFeePaidTier === 'featured_profile' && publishFeeListingId && (
+          <>
+            {' '}
+            <a href={`/console/featured-profile/?listing_id=${encodeURIComponent(publishFeeListingId)}`}>
+              Edit your project page
+            </a>
+          </>
+        )}
       </p>
     )
   }
@@ -310,6 +331,13 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
       const confirmedLabel = formatConfirmedOn(listing.last_confirmed_at)
       const confirmTarget = listingMatchesConfirmParam(listing, confirmParam)
       const awaitingPublishFee = !hidden && Boolean(listing.awaiting_publish_fee) && listing.status === 'draft' && !listing.published
+      const listingPublishTier = (listing as WorkspaceListing).publish_tier || 'basic'
+      const canUpgradeFeaturedProfile =
+        publishTiersEnabled &&
+        !hidden &&
+        !awaitingPublishFee &&
+        (listing.status === 'pending' || listing.status === 'approved') &&
+        listingPublishTier !== 'featured_profile'
       const hasActiveVerified = verifiedByListing.has(listing.id)
       const upsellForThisListing =
         Boolean(confirmedListingId) &&
@@ -365,17 +393,62 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
           {awaitingPublishFee && (
             <div class="notice actions" data-publish-fee-pay="1" style="margin-top: 0.75rem;">
               <p style="margin: 0 0 0.5rem;">
-                <strong>{PUBLISH_FEE_COPY.consolePayHeading}</strong>
+                <strong>
+                  {publishTiersEnabled ? PUBLISH_FEE_COPY.consolePayHeadingTiers : PUBLISH_FEE_COPY.consolePayHeading}
+                </strong>
+              </p>
+              {
+                publishTiersEnabled ? (
+                  <button
+                    type="button"
+                    class="button console-pay-publish-fee"
+                    data-listing-id={listing.id}
+                    data-publish-tier="featured_profile"
+                    data-boost-plan={boostPlan === 'monthly' || boostPlan === 'yearly' ? boostPlan : 'free'}
+                  >
+                    {PUBLISH_FEE_COPY.consolePayFeaturedButton}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    class="button console-pay-publish-fee"
+                    data-listing-id={listing.id}
+                    data-publish-tier="basic"
+                    data-boost-plan={boostPlan === 'monthly' || boostPlan === 'yearly' ? boostPlan : 'free'}
+                  >
+                    {PUBLISH_FEE_COPY.consolePayButton}
+                  </button>
+                )
+              }
+            </div>
+          )}
+          {canUpgradeFeaturedProfile && (
+            <div class="notice actions" data-featured-upgrade="1" style="margin-top: 0.75rem;">
+              <p style="margin: 0 0 0.5rem;">
+                <strong>{PUBLISH_FEE_COPY.doneUpgradeBody}</strong>
               </p>
               <button
                 type="button"
-                class="button console-pay-publish-fee"
+                class="button console-upgrade-featured-profile"
                 data-listing-id={listing.id}
                 data-boost-plan={boostPlan === 'monthly' || boostPlan === 'yearly' ? boostPlan : 'free'}
               >
-                {PUBLISH_FEE_COPY.consolePayButton}
+                {PUBLISH_FEE_COPY.consolePayFeaturedButton}
               </button>
             </div>
+          )}
+          {publishTiersEnabled && (listing as WorkspaceListing).publish_tier === 'featured_profile' && (
+            <p class="notice" style="margin-top: 0.75rem;">
+              <a href={`/console/featured-profile/?listing_id=${encodeURIComponent(listing.id)}`}>
+                Edit Featured Profile page
+              </a>
+              {listing.published && (
+                <>
+                  {' · '}
+                  <a href={featuredProfilePath(listing.id)}>View public page</a>
+                </>
+              )}
+            </p>
           )}
           {unpaidPlan && (
             <div class="notice actions" data-complete-boost="1" style="margin-top: 0.75rem;">
@@ -564,6 +637,31 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
   } from '~/utils/directory-confirm-ui'
   import { showVerifiedUpsellAfterConfirm } from '~/utils/directory-verified-ui'
   import { trackDirectoryVerifiedPaidOnce } from '~/utils/directory-verified-analytics'
+  import {
+    trackDirectoryAddFeaturedCheckout,
+    trackDirectoryAddFeaturedUpgradeClicked,
+  } from '~/utils/directory-add-analytics'
+
+  const consoleTiersEnabled = () =>
+    document.querySelector<HTMLElement>('[data-publish-tiers-enabled]')?.dataset.publishTiersEnabled === '1'
+
+  async function startConsoleFeaturedCheckout(listingId: string, boostPlan: string, upgradeSource: 'console' | 'email_approval') {
+    trackDirectoryAddFeaturedUpgradeClicked(upgradeSource)
+    trackDirectoryAddFeaturedCheckout(upgradeSource)
+    const response = await fetch('/api/directory-publish-fee-checkout/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        listing_id: listingId,
+        return_to: 'console',
+        boost_plan: boostPlan,
+        publish_tier: 'featured_profile',
+      }),
+    })
+    const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
+    if (!response.ok || !data.url) throw new Error(data.error || 'Could not start Featured Profile checkout.')
+    window.location.href = data.url
+  }
 
   const closeMenu = (root: HTMLElement) => {
     const trigger = root.querySelector<HTMLButtonElement>('.console-more-trigger')!
@@ -773,13 +871,26 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
         button.dataset.boostPlan === 'yearly' || button.dataset.boostPlan === 'monthly'
           ? button.dataset.boostPlan
           : 'free'
+      const publishTier =
+        button.dataset.publishTier === 'featured_profile' || button.getAttribute('data-publish-tier') === 'featured_profile'
+          ? 'featured_profile'
+          : 'basic'
       if (!listingId) return
       button.disabled = true
       try {
+        if (publishTier === 'featured_profile' && consoleTiersEnabled()) {
+          await startConsoleFeaturedCheckout(listingId, boostPlan, 'console')
+          return
+        }
         const response = await fetch('/api/directory-publish-fee-checkout/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ listing_id: listingId, return_to: 'console', boost_plan: boostPlan }),
+          body: JSON.stringify({
+            listing_id: listingId,
+            return_to: 'console',
+            boost_plan: boostPlan,
+            publish_tier: publishTier,
+          }),
         })
         const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
         if (!response.ok || !data.url) throw new Error(data.error || 'Could not start publish fee checkout.')
@@ -790,6 +901,42 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
       }
     })
   })
+
+  document.querySelectorAll<HTMLButtonElement>('.console-upgrade-featured-profile').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const listingId = button.dataset.listingId
+      const boostPlan =
+        button.dataset.boostPlan === 'yearly' || button.dataset.boostPlan === 'monthly'
+          ? button.dataset.boostPlan
+          : 'free'
+      if (!listingId) return
+      button.disabled = true
+      try {
+        const upgradeSource =
+          new URL(window.location.href).searchParams.get('upgrade_source') === 'email_approval'
+            ? 'email_approval'
+            : 'console'
+        await startConsoleFeaturedCheckout(listingId, boostPlan, upgradeSource)
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Could not start Featured Profile checkout.')
+        button.disabled = false
+      }
+    })
+  })
+
+  void (async () => {
+    const params = new URLSearchParams(window.location.search)
+    if (!consoleTiersEnabled() || params.get('upgrade') !== 'featured') return
+    const listingId = params.get('listing_id')?.trim()
+    if (!listingId) return
+    const card = document.querySelector<HTMLElement>(`[data-listing-id="${listingId}"]`)
+    const boostPlan = card?.querySelector<HTMLButtonElement>('.console-upgrade-featured-profile')?.dataset.boostPlan || 'free'
+    try {
+      await startConsoleFeaturedCheckout(listingId, boostPlan, 'email_approval')
+    } catch (err) {
+      console.error('[console] featured upgrade deep link failed', err)
+    }
+  })()
 
   const formatConfirmedLabel = (iso: string) => {
     const date = new Date(iso)

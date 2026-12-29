@@ -64,13 +64,8 @@ describe('directory add form variant', () => {
   })
 
   test('variant step lists keep control order and single-page reorder', () => {
-    expect(addListingStepsForVariant('multi_step').map((s) => s.id)).toEqual(
-      ADD_LISTING_STEPS.map((s) => s.id),
-    )
-    expect(addListingStepsForVariant('single_page').map((s) => s.id)).toEqual(
-      ADD_LISTING_STEPS_SINGLE_PAGE.map((s) => s.id),
-    )
-    expect(ADD_LISTING_STEPS.map((s) => s.id)).toEqual([
+    // Default (Test 4 / tiers off): Overview intro, no Featured step (= main).
+    expect(addListingStepsForVariant('multi_step').map((s) => s.id)).toEqual([
       'intro',
       'business',
       'about',
@@ -78,7 +73,35 @@ describe('directory add form variant', () => {
       'boost',
       'verify',
     ])
-    expect(ADD_LISTING_STEPS_SINGLE_PAGE.map((s) => s.id)).toEqual(['intro', 'details', 'verify', 'boost'])
+    expect(addListingStepsForVariant('single_page').map((s) => s.id)).toEqual([
+      'intro',
+      'details',
+      'verify',
+      'boost',
+    ])
+    // Test 5: include Featured Profile add-on step.
+    expect(addListingStepsForVariant('multi_step', { includeFeaturedStep: true }).map((s) => s.id)).toEqual(
+      ADD_LISTING_STEPS.map((s) => s.id),
+    )
+    expect(addListingStepsForVariant('single_page', { includeFeaturedStep: true }).map((s) => s.id)).toEqual(
+      ADD_LISTING_STEPS_SINGLE_PAGE.map((s) => s.id),
+    )
+    expect(ADD_LISTING_STEPS.map((s) => s.id)).toEqual([
+      'intro',
+      'business',
+      'about',
+      'logo',
+      'featured',
+      'boost',
+      'verify',
+    ])
+    expect(ADD_LISTING_STEPS_SINGLE_PAGE.map((s) => s.id)).toEqual([
+      'intro',
+      'details',
+      'featured',
+      'verify',
+      'boost',
+    ])
     expect(ADD_LISTING_STEPS.find((s) => s.id === 'boost')?.label).toBe('Promote')
     expect(ADD_LISTING_STEPS_SINGLE_PAGE.find((s) => s.id === 'boost')?.label).toBe('Promote')
     expect(ADD_LISTING_STEPS[0].id).toBe('intro')

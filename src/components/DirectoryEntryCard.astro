@@ -14,6 +14,8 @@ interface Props {
   locationLabel?: string
   browseCard?: boolean
   openWebsiteOnCardClick?: boolean
+  /** When set, card click + primary link open the Featured Profile page first. */
+  featuredProfileHref?: string
   sponsoredListing?: boolean
   sponsoredBadgeLabel?: string
   verifiedListing?: boolean
@@ -26,6 +28,7 @@ const {
   locationLabel = '',
   browseCard = false,
   openWebsiteOnCardClick = false,
+  featuredProfileHref = '',
   sponsoredListing = false,
   sponsoredBadgeLabel = DEFAULT_STRIPE_BADGE_LABEL,
   verifiedListing = false,
@@ -33,8 +36,17 @@ const {
 const description = entry.description?.trim() || (browseCard ? 'Description not available' : entry.description)
 const resolvedCountry = country || entry.country
 const searchBlob = `${entry.title} ${entry.description} ${entry.category} ${entry.offer} ${entry.location} ${resolvedCountry} ${locationLabel}`.toLowerCase()
-const visitRel = directoryOutboundRel(entry.website, { sponsoredListing, verifiedListing })
+const visitRel = directoryOutboundRel(entry.website, {
+  sponsoredListing: sponsoredListing || Boolean(featuredProfileHref),
+  verifiedListing,
+})
 const sponsorBadge = String(sponsoredBadgeLabel || DEFAULT_STRIPE_BADGE_LABEL).trim() || DEFAULT_STRIPE_BADGE_LABEL
+const profileHref = String(featuredProfileHref || '').trim()
+const cardLink = profileHref
+  ? profileHref
+  : openWebsiteOnCardClick && entry.website
+    ? entry.website
+    : undefined
 ---
 
 <article
@@ -49,10 +61,11 @@ const sponsorBadge = String(sponsoredBadgeLabel || DEFAULT_STRIPE_BADGE_LABEL).t
   data-location={entry.location.toLowerCase()}
   data-sponsored={sponsoredListing ? '1' : undefined}
   data-verified={verifiedListing ? '1' : undefined}
+  data-featured-profile={profileHref ? '1' : undefined}
   data-priority={sponsoredListing ? '0' : verifiedListing ? '1' : '2'}
-  data-link={openWebsiteOnCardClick && entry.website ? entry.website : undefined}
+  data-link={cardLink || undefined}
   class="group w-full min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 transition duration-300 hover:bg-white/10 lg:p-5"
-  style={openWebsiteOnCardClick && entry.website ? 'cursor:pointer' : undefined}
+  style={cardLink ? 'cursor:pointer' : undefined}
 >
   <div class:list={['flex w-full min-w-0 gap-4', votes !== undefined ? 'flex-col lg:flex-row lg:items-start' : 'items-start']}>
     <div class="flex min-w-0 flex-1 items-start gap-4 w-full">
@@ -87,6 +100,14 @@ const sponsorBadge = String(sponsoredBadgeLabel || DEFAULT_STRIPE_BADGE_LABEL).t
               data-verified-badge
             >
               {VERIFIED_BADGE_LABEL}
+            </span>
+          )}
+          {profileHref && (
+            <span
+              class="rounded-full border border-sky-400/40 bg-sky-500/20 px-2.5 py-0.5 text-xs font-medium text-sky-300"
+              data-profile-badge
+            >
+              Profile
             </span>
           )}
           <span class="rounded-full border border-yellow-400/30 bg-yellow-400/20 px-2.5 py-0.5 text-xs font-medium text-yellow-400">{entry.category}</span>
@@ -137,18 +158,43 @@ const sponsorBadge = String(sponsoredBadgeLabel || DEFAULT_STRIPE_BADGE_LABEL).t
         ))
       }
       {
-        entry.website && (
-          <div class="mt-2">
+        profileHref ? (
+          <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1">
             <a
-              href={entry.website}
-              target="_blank"
-              rel={visitRel}
-              aria-label={`Visit ${entry.title} (opens in new tab)`}
+              href={profileHref}
+              aria-label={`View ${entry.title} Featured Profile`}
               class="text-xs text-blue-300 underline hover:text-blue-200"
+              data-featured-profile-link
             >
-              Visit {entry.title} →
+              View profile →
             </a>
+            {entry.website && (
+              <a
+                href={entry.website}
+                target="_blank"
+                rel={visitRel}
+                aria-label={`Visit ${entry.title} website (opens in new tab)`}
+                class="text-xs text-blue-300/80 underline hover:text-blue-200"
+                data-featured-website-link
+              >
+                Visit website →
+              </a>
+            )}
           </div>
+        ) : (
+          entry.website && (
+            <div class="mt-2">
+              <a
+                href={entry.website}
+                target="_blank"
+                rel={visitRel}
+                aria-label={`Visit ${entry.title} (opens in new tab)`}
+                class="text-xs text-blue-300 underline hover:text-blue-200"
+              >
+                Visit {entry.title} →
+              </a>
+            </div>
+          )
         )
       }
     </div>

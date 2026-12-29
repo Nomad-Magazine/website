@@ -1,0 +1,45 @@
+---
+/**
+ * Capture-only preview of a real DirectoryEntryCard with Profile badge.
+ * Copied into src/pages/internal/ only while scripts/capture-conversion-test-5-pr.mjs runs.
+ * Never ship this route in production.
+ */
+export const prerender = true
+import Layout, { type SEOProps } from '~/layouts/Layout.astro'
+import DirectoryEntryCard from '~/components/DirectoryEntryCard.astro'
+import type { DirectoryEntry } from '~/utils/directory'
+import { featuredProfilePath } from '~/utils/directory-featured-profile'
+
+const listingId = '11111111-1111-4111-8111-111111111111'
+const entry: DirectoryEntry = {
+  id: listingId,
+  title: 'Atlas CoWork (EXAMPLE)',
+  description: 'Quiet desks and fast Wi‑Fi for digital nomads — EXAMPLE listing for screenshots.',
+  category: 'Coworking',
+  website: 'https://example.com/',
+  image: '',
+  location: 'Lisbon, Portugal',
+  country: 'Portugal',
+  offer: '',
+}
+const profileHref = featuredProfilePath(listingId)
+
+const seo: SEOProps = {
+  title: 'Featured Directory Card Capture Preview | Nomad Magazine',
+  description:
+    'Internal noindex preview that renders a real DirectoryEntryCard with Profile badge for Conversion Test 5 PR screenshots only.',
+  canonical: 'https://nomad-magazine.com/internal/directory-featured-card-capture/',
+  image: 'https://nomad-magazine.com/images/Nomad-directory.webp',
+  keywords: 'directory card capture, featured profile badge',
+  noIndex: true,
+}
+---
+
+<Layout seo={seo}>
+  <main id="main-content" class="min-h-screen bg-[#0b1220] px-4 py-16 text-white">
+    <div class="mx-auto max-w-2xl space-y-4">
+      <p class="text-sm text-white/60">Capture preview — real DirectoryEntryCard with Profile badge</p>
+      <DirectoryEntryCard entry={entry} featuredProfileHref={profileHref} browseCard={true} locationLabel="Lisbon" />
+    </div>
+  </main>
+</Layout>

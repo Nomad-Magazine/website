@@ -124,7 +124,8 @@ describe('directory publish fee gating', () => {
   })
 
   test('UI copy reflects all-categories vs crowded-only', () => {
-    const allCopy = publishFeeUiCopy(onAll)
+    // Test 4 rollback UX (tiersEnabled false) — Test 5 has its own suite.
+    const allCopy = publishFeeUiCopy({ ...onAll, tiersEnabled: false })
     expect(allCopy.hero).toBe(PUBLISH_FEE_COPY.heroAll)
     expect(allCopy.noticeBody).toMatch(/€19 once/i)
     expect(allCopy.noticeBody).toMatch(/real, reviewed projects/i)
@@ -132,7 +133,7 @@ describe('directory publish fee gating', () => {
     expect(allCopy.hero).not.toMatch(/\bboost\b/i)
     expect(allCopy.hero).toMatch(/€19 once/i)
     expect(allCopy.hero).not.toMatch(/listing is free/i)
-    const gatedCopy = publishFeeUiCopy(on)
+    const gatedCopy = publishFeeUiCopy({ ...on, tiersEnabled: false })
     expect(gatedCopy.hero).toBe(PUBLISH_FEE_COPY.heroGated)
     expect(gatedCopy.noticeBody).toMatch(/high-volume/i)
     expect(gatedCopy.hero).toMatch(/Most categories are free/i)
@@ -141,8 +142,8 @@ describe('directory publish fee gating', () => {
   })
 
   test('Why isn’t it free explanation is buyer-benefit and shared for both fee scopes', () => {
-    const allCopy = publishFeeUiCopy(onAll)
-    const gatedCopy = publishFeeUiCopy(on)
+    const allCopy = publishFeeUiCopy({ ...onAll, tiersEnabled: false })
+    const gatedCopy = publishFeeUiCopy({ ...on, tiersEnabled: false })
     for (const copy of [allCopy, gatedCopy]) {
       expect(copy.whyFeeHeading).toMatch(/Why isn’t it free/i)
       expect(copy.whyFeeReason).toMatch(/spam/i)
@@ -170,7 +171,7 @@ describe('directory publish fee gating', () => {
   })
 
   test('marketing CTA copy adapts to allCategories and fee-off rollback', () => {
-    const all = publishFeeMarketingCopy({ allCategories: true })
+    const all = publishFeeMarketingCopy({ allCategories: true, tiersEnabled: false })
     expect(all.marketingTierPrice).toBe('€19 once')
     expect(all.marketingCta).toBe('List your business')
     expect(all.marketingCta).not.toMatch(/free/i)
@@ -178,7 +179,7 @@ describe('directory publish fee gating', () => {
     expect(all.featureSoldOutCta).toBe('List your business →')
     expect(all.featureSoldOutCta).not.toMatch(/for free/i)
 
-    const gated = publishFeeMarketingCopy({ allCategories: false })
+    const gated = publishFeeMarketingCopy({ allCategories: false, tiersEnabled: false })
     expect(gated.marketingTierPrice).toBe('Mostly free')
     expect(gated.marketingTierBlurb).toMatch(/Most categories are free/i)
     expect(gated.marketingTierBlurb).toMatch(/eSIM, TravelTech, Software, App/)
@@ -240,6 +241,9 @@ describe('directory publish fee gating', () => {
     expect(gated.at(-1)).toBe(PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_GATED)
     expect(gated.at(-1)).not.toMatch(/pay once/i)
     expect(gated.at(-1)).toMatch(/free edits anytime/i)
+    // Fee master switch off must not say “pay once” even when allCategories is true.
+    expect(publishFeeValueBenefits(true, false).at(-1)).toBe(PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_GATED)
+    expect(publishFeeValueBenefits(true, false).at(-1)).not.toMatch(/pay once/i)
   })
 
   test('rollback mode: free category (Coworking) submits without publish-fee checkout', () => {
@@ -259,7 +263,7 @@ describe('directory publish fee gating', () => {
       'utf8',
     )
     expect(api).toContain('requiresPublishFee')
-    expect(api).toMatch(/const needsPublishFee = requiresPublishFee\(/)
+    expect(api).toMatch(/const needsPublishFee =\s*needsFeaturedPayment \|\|\s*requiresPublishFee\(/)
     expect(api).toMatch(/const submitForReview = !needsPublishFee/)
     expect(api).toMatch(/requires_publish_fee:\s*needsPublishFee/)
 
@@ -313,7 +317,10 @@ describe('directory publish fee gating', () => {
   })
 
   test('admin badge maps order status including manual refund', () => {
-    expect(publishFeeAdminBadge({ status: 'paid' })).toBe('paid')
+    // With Test 5 tiersEnabled, plain paid maps to paid_basic (legacy paid still accepted for refunded).
+    expect(publishFeeAdminBadge({ status: 'paid' })).toBe(
+      DIRECTORY_PUBLISH_FEE_CONFIG.tiersEnabled ? 'paid_basic' : 'paid',
+    )
     expect(publishFeeAdminBadge({ status: 'refunded' })).toBe('refunded')
     expect(publishFeeAdminBadge({ status: 'paid', refund_manual_needed: true })).toBe('manual_refund')
     expect(publishFeeAdminBadge({ status: 'refunded', refund_manual_needed: true })).toBe('refunded')
@@ -653,6 +660,7 @@ describe('VAT-ready publish fee Checkout session params', () => {
       product_type: PUBLISH_FEE_PRODUCT_TYPE,
       listing_id: listingId,
       category,
+      publish_tier: 'basic',
     })
   }
 

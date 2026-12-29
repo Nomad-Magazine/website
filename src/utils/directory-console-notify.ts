@@ -16,6 +16,7 @@ import {
 } from './directory-console-email'
 import type { ReviewOffer } from './directory-review-offer'
 import { ADD_LISTING_BOOST_PLANS } from './directory-add-listing'
+import { PUBLISH_FEE_COPY, readPublishFeeTiersEnabledFromEnv } from './directory-publish-fee'
 import {
   applyDirectoryEmailSubject,
   isDirectoryEmailLive,
@@ -139,6 +140,9 @@ export function notifyOwnerListingApproved(options: {
   /** Paid/active Boost already on this listing — skip the upsell line. */
   boostActive?: boolean
   reviewOffer?: ReviewOffer | null
+  publishTier?: string | null
+  /** When true and Test 5 is on, include Featured Profile upgrade in approval email. */
+  offerFeaturedUpgrade?: boolean
 }): Promise<boolean> {
   return safeNotify(async () => {
     await notifyOwnerInApp({
@@ -149,6 +153,16 @@ export function notifyOwnerListingApproved(options: {
     })
     const base = siteOrigin(options.origin)
     const consoleUrl = `${base}/console/`
+    const tiersOn = readPublishFeeTiersEnabledFromEnv(env as unknown as Record<string, string | undefined>)
+    const tier = String(options.publishTier || '').trim()
+    const offerFeatured =
+      options.offerFeaturedUpgrade !== false &&
+      tiersOn &&
+      tier !== 'featured_profile' &&
+      Boolean(options.managedListingId)
+    const featuredProfileUpgradeUrl = offerFeatured
+      ? `${base}/console/?upgrade=featured&listing_id=${encodeURIComponent(options.managedListingId!)}&utm_source=email&utm_medium=approval&utm_campaign=featured_profile&upgrade_source=email_approval`
+      : undefined
     const content = buildOwnerApprovalEmail({
       title: options.title,
       firstPublish: options.firstPublish,
@@ -159,6 +173,8 @@ export function notifyOwnerListingApproved(options: {
         : undefined,
       directoryUrl: options.listingId ? `${base}/nomad_directory/#listing-${encodeURIComponent(options.listingId)}` : `${base}/nomad_directory/`,
       consoleUrl,
+      featuredProfileUpgradeLine: offerFeatured ? PUBLISH_FEE_COPY.emailUpgradeLine : undefined,
+      featuredProfileUpgradeUrl,
     })
     return deliverOwnerEmail(options.ownerId, content)
   })

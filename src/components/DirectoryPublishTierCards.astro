@@ -1,0 +1,198 @@
+---
+/**
+ * Conversion Test 5 — Featured Profile (€19) upsell step (“Step 2 of 2 optional”).
+ * Live Basic vs Featured comparison is filled by client JS from the form values.
+ */
+import { PUBLISH_FEE_COPY } from '~/utils/directory-publish-fee'
+import { directoryLogoBoxClass, directoryLogoInitialClass } from '~/const/nomadDirectoryWhiteLogos'
+
+interface Props {
+  selected?: 'basic' | 'featured_profile'
+  name?: string
+  idPrefix?: string
+  /** Live directory company count for trust line (fallback 280+). */
+  vettedCount?: number
+}
+
+const {
+  selected = 'basic',
+  name = 'publish_tier',
+  idPrefix = 'publish-tier',
+  vettedCount = 280,
+} = Astro.props
+
+const trustCount = Number.isFinite(vettedCount) && vettedCount > 0 ? Math.floor(vettedCount) : 280
+const featuredChecked = selected === 'featured_profile'
+const freeChecked = selected === 'basic'
+---
+
+<div class="space-y-5" data-publish-tier-cards data-featured-addon-step>
+  <div class="rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-sm text-emerald-950" data-featured-free-safe>
+    <p class="font-semibold">Your free listing is already included</p>
+    <p class="mt-1 text-emerald-900/90">
+      Logo, short description, and a link to your site — reviewed before it goes live. This step is optional.
+    </p>
+  </div>
+
+  <div>
+    <p class="text-xs font-semibold uppercase tracking-wider text-amber-700">Step 2 of 2 (optional)</p>
+    <h2 class="mt-1 text-xl md:text-2xl font-bold text-gray-900">{PUBLISH_FEE_COPY.tierPickerHeading}</h2>
+    <p class="text-sm text-gray-600 mt-1">{PUBLISH_FEE_COPY.tierPickerSubline}</p>
+  </div>
+
+  <ul class="space-y-2 text-sm text-gray-800" data-featured-upsell-bullets>
+    {PUBLISH_FEE_COPY.tierFeaturedBullets.map((line) => (
+      <li class="flex gap-2">
+        <span class="mt-0.5 text-amber-600" aria-hidden="true">✓</span>
+        <span>{line}</span>
+      </li>
+    ))}
+  </ul>
+
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+    <span class="text-2xl font-bold text-gray-900">{PUBLISH_FEE_COPY.tierFeaturedPrice}</span>
+    <span class="text-gray-600">{PUBLISH_FEE_COPY.tierFeaturedPriceFraming}</span>
+    <span class="text-gray-500">{PUBLISH_FEE_COPY.tierFeaturedPriceAside}</span>
+  </div>
+
+  {/* Side-by-side comparison — values filled live from the form */}
+  <div class="grid gap-3 md:grid-cols-2" data-featured-comparison aria-label="Basic listing versus Featured Profile">
+    <div class="rounded-2xl border border-gray-200 bg-white p-3" data-compare-basic>
+      <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Basic listing (included)</p>
+      <article class="rounded-xl border border-stone-800 bg-stone-900 p-3 text-white">
+        <div class="flex items-start gap-3">
+          <div class="shrink-0">
+            <div class={directoryLogoBoxClass}>
+              <img
+                id="featured-compare-basic-logo"
+                alt=""
+                class="hidden h-full w-full object-cover"
+                width="56"
+                height="56"
+                data-compare-basic-logo
+              />
+              <span
+                id="featured-compare-basic-initial"
+                class={directoryLogoInitialClass}
+                aria-hidden="true"
+                data-compare-basic-initial
+              ></span>
+            </div>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-bold leading-tight" data-compare-basic-title>Your business</p>
+            <p class="mt-1 line-clamp-2 text-xs text-stone-300" data-compare-basic-blurb>Your short description appears here.</p>
+            <p class="mt-2 text-xs text-sky-300" aria-hidden="true">Visit website ↗</p>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="rounded-2xl border-2 border-amber-400 bg-amber-50/40 p-3" data-compare-featured>
+      <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-amber-800">Featured Profile (+€19 one-time)</p>
+      <div class="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+        <div class="border-b border-stone-100 bg-stone-900 px-2.5 py-1.5">
+          <p class="truncate text-[10px] font-medium text-stone-300">nomad-magazine.com/nomad_directory/p/…</p>
+        </div>
+        <div class="space-y-2.5 p-3">
+          <div class="flex items-start gap-2.5">
+            <div class="shrink-0">
+              <div class={`${directoryLogoBoxClass} !h-10 !w-10`}>
+                <img
+                  id="featured-compare-profile-logo"
+                  alt=""
+                  class="hidden h-full w-full object-cover"
+                  width="40"
+                  height="40"
+                  data-compare-profile-logo
+                />
+                <span
+                  id="featured-compare-profile-initial"
+                  class={directoryLogoInitialClass}
+                  aria-hidden="true"
+                  data-compare-profile-initial
+                ></span>
+              </div>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-bold text-stone-900" data-compare-profile-title>Your business</p>
+              <span class="mt-0.5 inline-block rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-800">
+                Best for: digital nomads
+              </span>
+            </div>
+          </div>
+          <p class="line-clamp-2 text-xs text-stone-600" data-compare-profile-blurb>Longer product overview on your own page.</p>
+          <div class="grid grid-cols-3 gap-1" aria-hidden="true">
+            <div class="aspect-4/3 rounded bg-stone-200"></div>
+            <div class="aspect-4/3 rounded bg-stone-200"></div>
+            <div class="aspect-4/3 rounded bg-stone-200"></div>
+          </div>
+          <ul class="space-y-0.5 text-[11px] text-stone-700" aria-hidden="true">
+            <li>· Key feature</li>
+            <li>· Key feature</li>
+            <li>· Key feature</li>
+          </ul>
+          <p class="text-[11px] font-semibold text-stone-800" aria-hidden="true">Pricing · see page</p>
+          <details class="rounded border border-stone-100 bg-stone-50 px-2 py-1.5 text-[11px] text-stone-600" open>
+            <summary class="font-semibold text-stone-800">FAQ</summary>
+            <p class="mt-1">Common questions answered on the page.</p>
+          </details>
+          <div>
+            <span class="inline-flex rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white">Visit website →</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid gap-3" role="radiogroup" aria-label="Featured Profile add-on">
+    <label
+      for={`${idPrefix}-featured_profile`}
+      class:list={[
+        'flex cursor-pointer flex-col rounded-2xl border-2 p-4 transition',
+        featuredChecked ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-gray-200 bg-white hover:border-amber-300',
+      ]}
+      data-publish-tier-card="featured_profile"
+    >
+      <input
+        id={`${idPrefix}-featured_profile`}
+        type="radio"
+        name={name}
+        value="featured_profile"
+        checked={featuredChecked}
+        class="sr-only"
+        data-publish-tier-input
+      />
+      <span class="text-base font-bold text-gray-900">{PUBLISH_FEE_COPY.tierFeaturedCta}</span>
+      <span class="mt-1 text-sm text-gray-600">{PUBLISH_FEE_COPY.tierFeaturedRiskReversal}</span>
+    </label>
+    <label
+      for={`${idPrefix}-basic`}
+      class:list={[
+        'flex cursor-pointer flex-col rounded-2xl border-2 p-4 transition',
+        freeChecked ? 'border-gray-400 bg-gray-50' : 'border-gray-200 bg-white hover:border-gray-300',
+      ]}
+      data-publish-tier-card="basic"
+    >
+      <input
+        id={`${idPrefix}-basic`}
+        type="radio"
+        name={name}
+        value="basic"
+        checked={freeChecked}
+        class="sr-only"
+        data-publish-tier-input
+      />
+      <span class="text-base font-semibold text-gray-900">{PUBLISH_FEE_COPY.tierBasicCta}</span>
+      <span class="mt-1 text-sm text-gray-600">You can upgrade later from My listings.</span>
+    </label>
+  </div>
+
+  <ul class="space-y-1 text-xs text-gray-600" data-featured-trust-lines>
+    <li>Join {trustCount}+ vetted companies in the Nomad Directory</li>
+    <li>Hosted on nomad-magazine.com</li>
+    <li>Every page is reviewed by the Nomad Magazine team</li>
+  </ul>
+
+  <p class="text-xs text-gray-500">{PUBLISH_FEE_COPY.tierDisclaimer}</p>
+</div>

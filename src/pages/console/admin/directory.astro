@@ -36,9 +36,12 @@ import {
   shouldRefundPublishFeeOnReject,
   type DirectoryPublishFeeOrder,
   PUBLISH_FEE_COPY,
+  readPublishFeeTiersEnabledFromEnv,
 } from '~/utils/directory-publish-fee'
 import { findLatestPublishFeeOrderForListing } from '~/utils/directory-publish-fee-store'
 import { refundDirectoryPublishFeeOrderWithStripe } from '~/utils/directory-publish-fee-refund'
+import { promoteFeaturedProfileOnListingApproval } from '~/utils/directory-featured-profile-store'
+import { env } from 'cloudflare:workers'
 import { isReviewQueueLinkField, safeHttpUrl } from '~/utils/directory-owner-notifications'
 import {
   adminListingContactFromRow,
@@ -125,16 +128,28 @@ if (Astro.request.method === 'POST') {
         boostPlan: string | null
         newsletterOptIn: boolean
         ownerHidden: boolean
+        publishTier: string | null
       }
     | undefined
   if (kind === 'listing') {
+    // Deploy-before-migration: never SELECT publish_tier while Test 5 is off (column may not exist).
+    const tiersOnForSelect = readPublishFeeTiersEnabledFromEnv(
+      env as unknown as Record<string, string | undefined>,
+    )
+    const listingSelect = tiersOnForSelect
+      ? 'id,legacy_id,owner_id,draft,published,contact_first_name,contact_last_name,boost_plan,newsletter_opt_in,owner_hidden,publish_tier'
+      : 'id,legacy_id,owner_id,draft,published,contact_first_name,contact_last_name,boost_plan,newsletter_opt_in,owner_hidden'
     const { data: row } = await client
       .from('directory_managed_listings')
-      .select('id,legacy_id,owner_id,draft,published,contact_first_name,contact_last_name,boost_plan,newsletter_opt_in,owner_hidden')
+      .select(listingSelect)
       .eq('id', listingId)
       .single()
     if (row) {
       const draft = row.draft as ListingPayload
+      const publishTierValue =
+        tiersOnForSelect && 'publish_tier' in row && row.publish_tier
+          ? String(row.publish_tier)
+          : null
       listingReview = {
         ownerId: row.owner_id,
         title: String(draft?.title || 'Your listing'),
@@ -147,6 +162,7 @@ if (Astro.request.method === 'POST') {
         boostPlan: row.boost_plan ? String(row.boost_plan) : 'free',
         newsletterOptIn: Boolean(row.newsletter_opt_in),
         ownerHidden: Boolean(row.owner_hidden),
+        publishTier: publishTierValue,
       }
     }
   }
@@ -225,6 +241,15 @@ if (Astro.request.method === 'POST') {
           } catch (featuredError) {
             console.error('[DIRECTORY] Review featured activation on approve failed', listingId, featuredError)
           }
+          if (
+            readPublishFeeTiersEnabledFromEnv(env as unknown as Record<string, string | undefined>)
+          ) {
+            try {
+              await promoteFeaturedProfileOnListingApproval(listingId)
+            } catch (featuredProfileError) {
+              console.error('[DIRECTORY] Featured Profile promote on approve failed', listingId, featuredProfileError)
+            }
+          }
           const reviewOrder = await findActiveReviewOrderForListing(listingId)
           const hasReviewPage = listingHasReviewPage(reviewOrder ? [reviewOrder] : [])
           const occupied = await countSponsoredSalesOccupied(listingId)
@@ -246,6 +271,7 @@ if (Astro.request.method === 'POST') {
           origin: Astro.url.origin,
           boostActive,
           reviewOffer,
+          publishTier: listingReview.publishTier,
         })
       } else if (hardReject) {
         // Explicit Reject only — cancel+refund paid Boost and any paid review order on brand-new listings.

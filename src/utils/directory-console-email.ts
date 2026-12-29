@@ -51,6 +51,12 @@ export function buildOwnerApprovalEmail(options: {
   /** One-time review page upsell (hidden when already purchased). */
   reviewOffer?: ReviewOffer | null
   reviewCtaUrl?: string
+  /**
+   * Conversion Test 5: free listing without Featured Profile — short upgrade line.
+   * Link should include utm/source for GA4 (`upgrade_source=email_approval`).
+   */
+  featuredProfileUpgradeUrl?: string | null
+  featuredProfileUpgradeLine?: string | null
 }): ApprovalEmailContent {
   const title = options.title.trim() || 'Your listing'
   const safeTitle = escapeHtml(title)
@@ -70,17 +76,24 @@ export function buildOwnerApprovalEmail(options: {
     options.reviewOffer && options.reviewCtaUrl
       ? reviewOfferEmailBlock({ offer: options.reviewOffer, ctaUrl: options.reviewCtaUrl })
       : { html: '', text: '' }
+  const upgradeUrl = String(options.featuredProfileUpgradeUrl || '').trim()
+  const upgradeLine = String(options.featuredProfileUpgradeLine || '').trim()
+  const upgradeHtml =
+    upgradeUrl && upgradeLine
+      ? `<p>${escapeHtml(upgradeLine)} <a href="${escapeHtml(upgradeUrl)}">${escapeHtml(upgradeUrl)}</a></p>\n`
+      : ''
+  const upgradeText = upgradeUrl && upgradeLine ? `\n${upgradeLine}\n${upgradeUrl}\n` : ''
   const html = `<p>${escapeHtml(opener)}</p>
 <p>View the directory: <a href="${escapeHtml(options.directoryUrl)}">${escapeHtml(options.directoryUrl)}</a><br />
 Manage your listing: <a href="${escapeHtml(options.consoleUrl)}">${escapeHtml(options.consoleUrl)}</a></p>
-${boostHtml}
+${upgradeHtml}${boostHtml}
 ${review.html}
 <p>— Valeria</p>`
   const text = `${opener}
 
 View the directory: ${options.directoryUrl}
 Manage your listing: ${options.consoleUrl}
-
+${upgradeText}
 ${boostText}
 ${review.text}
 — Valeria`

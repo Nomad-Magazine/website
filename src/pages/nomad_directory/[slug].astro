@@ -14,13 +14,17 @@ import type { VoteCount } from '~/utils/directory-votes'
 import DirectoryJoinDatabaseLink from '~/components/DirectoryJoinDatabaseLink.astro'
 import { publicSponsorshipBadgeMap, type PublicActiveSponsorship } from '~/utils/directory-manual-sponsorship'
 import { sortDirectoryEntriesByPriority } from '~/utils/directory-verified-offer'
+import { featuredProfilePath } from '~/utils/directory-featured-profile'
 
 const { records: originalRecords } = await fetchReportRecords('6857167d82358a0f5e038c3f')
-const [managedRecords, voteRows, activeSponsorRows, activeVerifiedRows] = await Promise.all([
+const [managedRecords, voteRows, activeSponsorRows, activeVerifiedRows, featuredProfileRows] = await Promise.all([
   getPublishedDirectoryRecords().catch(() => null),
   readPublicDirectory<VoteCount>('directory_vote_counts').catch(() => null),
   readPublicDirectory<PublicActiveSponsorship>('directory_public_active_sponsorships').catch(() => []),
   readPublicDirectory<{ listing_id: string }>('directory_public_active_verified').catch(() => []),
+  readPublicDirectory<{ listing_id: string; public_id: string }>('directory_public_featured_profile_ids').catch(
+    () => [],
+  ),
 ])
 const records = managedRecords ?? originalRecords
 const voteCounts = new Map(voteRows?.map(vote => [vote.listing_id, Number(vote.vote_count)]))
@@ -29,6 +33,12 @@ const sponsoredListingIds = new Set(sponsoredBadgeById.keys())
 const verifiedListingIds = new Set(
   activeVerifiedRows.map((row) => row.listing_id).filter(Boolean),
 )
+const featuredProfileHrefByEntryId = new Map<string, string>()
+for (const row of featuredProfileRows) {
+  const href = featuredProfilePath(row.listing_id)
+  if (row.listing_id) featuredProfileHrefByEntryId.set(String(row.listing_id), href)
+  if (row.public_id) featuredProfileHrefByEntryId.set(String(row.public_id), href)
+}
 Astro.response.headers.set('Cache-Control','public, max-age=0, must-revalidate')
 const route = directoryRoutes([...originalRecords,...records]).find(route => route.slug === Astro.params.slug)
 if (!route && managedRecords === null) {
@@ -414,6 +424,7 @@ const seo: SEOProps = {
                     country={extractCountry(loc)}
                     locationLabel={locationLabel}
                     openWebsiteOnCardClick
+                    featuredProfileHref={featuredProfileHrefByEntryId.get(entry.id)}
                     sponsoredListing={sponsoredListingIds.has(entry.id)}
                     sponsoredBadgeLabel={sponsoredBadgeById.get(entry.id)}
                     verifiedListing={verifiedListingIds.has(entry.id)}
@@ -479,6 +490,11 @@ const seo: SEOProps = {
     if (cardLink) {
       card.addEventListener('click', (event) => {
         if (event.target.closest('a,button,input,select,textarea,[data-turnstile-panel],[data-turnstile-close],[data-upvote]')) return;
+        // Featured Profile pages open in the same tab; outbound websites open in a new tab.
+        if (card.getAttribute('data-featured-profile') === '1' || cardLink.startsWith('/')) {
+          window.location.href = cardLink;
+          return;
+        }
         window.open(cardLink, '_blank', 'noopener,noreferrer');
       });
     }

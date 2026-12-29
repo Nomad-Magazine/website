@@ -3,7 +3,15 @@ import Stripe from 'stripe'
 import { getSecret } from 'astro:env/server'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { checkoutSessionPaymentConfirmed } from '~/utils/directory-boost-checkout'
-import { checkoutSessionMatchesPublishFeeOwner } from '~/utils/directory-publish-fee'
+import {
+  BASIC_PUBLISH_TIER,
+  checkoutSessionMatchesPublishFeeOwner,
+  FEATURED_PROFILE_PRODUCT_TIER,
+  isPublishTierId,
+  orderPublishTierId,
+  publishTiersAmountCents,
+} from '~/utils/directory-publish-fee'
+import { findPublishFeeOrderBySessionId } from '~/utils/directory-publish-fee-store'
 
 export const prerender = false
 
@@ -12,6 +20,17 @@ const json = (data: unknown, status = 200) =>
     status,
     headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' },
   })
+
+function tierFromVerifiedSession(session: Stripe.Checkout.Session): string {
+  const raw = String(session.metadata?.publish_tier || '').trim()
+  if (isPublishTierId(raw)) return raw
+  const amount =
+    typeof session.amount_total === 'number' && session.amount_total > 0 ? session.amount_total : 0
+  if (amount >= publishTiersAmountCents(FEATURED_PROFILE_PRODUCT_TIER)) {
+    return FEATURED_PROFILE_PRODUCT_TIER
+  }
+  return BASIC_PUBLISH_TIER
+}
 
 /** Verify a publish-fee Checkout session after return from Stripe. */
 export const GET: APIRoute = async ({ request, cookies, url }) => {
@@ -35,11 +54,26 @@ export const GET: APIRoute = async ({ request, cookies, url }) => {
     if (!checkoutSessionMatchesPublishFeeOwner(session, user.id, listingId)) {
       return json({ confirmed: false, error: 'Session mismatch.' }, 403)
     }
+    const confirmed = checkoutSessionPaymentConfirmed(session)
+    // Prefer the paid order row (authoritative after webhook); fall back to verified Stripe session.
+    let publishTier = tierFromVerifiedSession(session)
+    try {
+      const order = await findPublishFeeOrderBySessionId(sessionId)
+      if (order && order.status === 'paid') {
+        publishTier = orderPublishTierId(order)
+      } else if (order && order.status !== 'paid') {
+        // Refunded / non-paid order: do not treat as featured unlock for the success UI.
+        publishTier = BASIC_PUBLISH_TIER
+      }
+    } catch {
+      /* order lookup optional — Stripe session still verified */
+    }
     return json({
-      confirmed: checkoutSessionPaymentConfirmed(session),
+      confirmed,
       payment_status: session.payment_status ?? null,
       status: session.status ?? null,
       category: session.metadata?.category || null,
+      publish_tier: publishTier,
     })
   } catch (error) {
     return json(
