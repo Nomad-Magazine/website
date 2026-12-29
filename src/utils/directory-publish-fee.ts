@@ -169,12 +169,37 @@ export function publishFeeValueHeadline(listingCount: number): string {
 export const PUBLISH_FEE_VALUE_SUBHEAD =
   'A curated directory published by Nomad Magazine. Every listing is reviewed by our team, stays live permanently, and is free to edit anytime.'
 
+/** Preferred live listings for the add-form “Example listing” card (SafetyWing, then Holafly). */
+export const DIRECTORY_ADD_EXAMPLE_LISTING_IDS = [
+  '655f7bb3e8c7214499517c0d',
+  '691c85a57e3b3231aa18de43',
+] as const
+
+export const PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_ALL =
+  'A permanent home: pay once, no subscription, free edits anytime.'
+
+/** Rollback / free-category copy — never say “pay once” when most listings are free. */
+export const PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_GATED =
+  'A permanent home: stays live after review, free edits anytime.'
+
 export const PUBLISH_FEE_VALUE_BENEFITS = [
   'Nomads browsing eSIMs, coliving and tools see your logo, offer and link.',
   'Your place where they look — the main directory and your category page, with country filters.',
   'Good company: every listing is reviewed before going live.',
-  'A permanent home: pay once, no subscription, free edits anytime.',
+  PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_ALL,
 ] as const
+
+/** “What you get” bullets — permanent-home line adapts when only crowded categories pay. */
+export function publishFeeValueBenefits(
+  allCategories: boolean = DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
+): readonly string[] {
+  return [
+    PUBLISH_FEE_VALUE_BENEFITS[0],
+    PUBLISH_FEE_VALUE_BENEFITS[1],
+    PUBLISH_FEE_VALUE_BENEFITS[2],
+    allCategories ? PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_ALL : PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_GATED,
+  ]
+}
 
 export type PublishFeeUiCopy = {
   hero: string

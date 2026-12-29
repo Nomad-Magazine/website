@@ -27,6 +27,9 @@ import {
   directoryCtaSupportLine,
   publishFeeMarketingCopy,
   publishFeeUiCopy,
+  publishFeeValueBenefits,
+  PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_ALL,
+  PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_GATED,
   requiresPublishFee,
   resolvePublishFeePriceId,
   shouldBecomePublishFeeSubjectOnUpdate,
@@ -227,6 +230,54 @@ describe('directory publish fee gating', () => {
     expect(
       directoryCtaSupportLine({ feeEnabled: true, allCategories: false, listingCount: 290 }),
     ).toMatch(/eSIM, TravelTech, Software, App/)
+  })
+
+  test('What you get permanent-home bullet is neutral in rollback mode', () => {
+    const all = publishFeeValueBenefits(true)
+    const gated = publishFeeValueBenefits(false)
+    expect(all.at(-1)).toBe(PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_ALL)
+    expect(all.at(-1)).toMatch(/pay once/i)
+    expect(gated.at(-1)).toBe(PUBLISH_FEE_VALUE_BENEFIT_PERMANENT_GATED)
+    expect(gated.at(-1)).not.toMatch(/pay once/i)
+    expect(gated.at(-1)).toMatch(/free edits anytime/i)
+  })
+
+  test('rollback mode: free category (Coworking) submits without publish-fee checkout', () => {
+    const rollback = {
+      enabled: true,
+      allCategories: false,
+      gatedCategories: DIRECTORY_PUBLISH_FEE_CONFIG.gatedCategories,
+    }
+    // API: needsPublishFee → false → submitForReview true, no awaiting_publish_fee / checkout
+    expect(requiresPublishFee({ category: 'Coworking', isNewListing: true, config: rollback })).toBe(false)
+    expect(isPublishFeeGatedCategory('Coworking', rollback)).toBe(false)
+    expect(requiresPublishFee({ category: 'eSim', isNewListing: true, config: rollback })).toBe(true)
+    expect(isPublishFeeGatedCategory('eSim', rollback)).toBe(true)
+
+    const api = readFileSync(
+      path.join(import.meta.dir, '../src/pages/api/directory-add-listing.ts'),
+      'utf8',
+    )
+    expect(api).toContain('requiresPublishFee')
+    expect(api).toMatch(/const needsPublishFee = requiresPublishFee\(/)
+    expect(api).toMatch(/const submitForReview = !needsPublishFee/)
+    expect(api).toMatch(/requires_publish_fee:\s*needsPublishFee/)
+
+    const page = readFileSync(path.join(import.meta.dir, '../src/pages/nomad-directory-add.astro'), 'utf8')
+    expect(page).toMatch(/if \(data\.requires_publish_fee\)/)
+    expect(page).toContain('startPublishFeeCheckout')
+    expect(page).toContain('DirectoryEntryCard')
+    expect(page).toContain('data-example-listing')
+    expect(page).toContain('Example listing')
+  })
+
+  test('ListYourProjectFooter description follows fee switch via directoryCtaSupportLine', () => {
+    const footer = readFileSync(
+      path.join(import.meta.dir, '../src/components/ListYourProjectFooter.astro'),
+      'utf8',
+    )
+    expect(footer).toContain('directoryCtaSupportLine')
+    expect(footer).not.toMatch(/€19 once, full refund if we don’t approve your listing\.'/)
   })
 
   test('price is 1900 EUR cents', () => {

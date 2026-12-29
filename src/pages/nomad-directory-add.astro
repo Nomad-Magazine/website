@@ -17,20 +17,26 @@ import DirectoryBoostOffer from '~/components/DirectoryBoostOffer.astro'
 import MaterialSymbolsElectricBolt from '~icons/material-symbols/electric-bolt'
 import MaterialSymbolsCheck from '~icons/material-symbols/check'
 import { env } from 'cloudflare:workers'
+import DirectoryEntryCard from '~/components/DirectoryEntryCard.astro'
 import {
+  DIRECTORY_ADD_EXAMPLE_LISTING_IDS,
   DIRECTORY_ADD_SOCIAL_PROOF_LOGOS,
   DIRECTORY_PUBLISH_FEE_CONFIG,
   DIRECTORY_PUBLISH_FEE_ENABLED_ENV,
   PUBLISH_FEE_COPY,
   PUBLISH_FEE_COPY_VERSION,
-  PUBLISH_FEE_VALUE_BENEFITS,
   PUBLISH_FEE_VALUE_SUBHEAD,
   directoryAddSocialProofLogoSrc,
   isDirectoryPublishFeeEnabled,
   publishFeeUiCopy,
+  publishFeeValueBenefits,
   publishFeeValueHeadline,
 } from '~/utils/directory-publish-fee'
-import { getDirectoryEntriesFromRecords, getPublishedDirectoryRecords } from '~/utils/directory'
+import {
+  getDirectoryEntriesFromRecords,
+  getPublishedDirectoryRecords,
+  type DirectoryEntry,
+} from '~/utils/directory'
 
 Astro.response.headers.set('Cache-Control', 'private, no-store')
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
@@ -50,16 +56,25 @@ const showValueFirstPitch = publishFeeEnabled && publishFeeAllCategories
 const showGatedOrFreeIntro = !showValueFirstPitch
 
 let listingCount = 280
+let directoryEntries: DirectoryEntry[] = []
 try {
   const records = await getPublishedDirectoryRecords()
-  const n = getDirectoryEntriesFromRecords(records).length
-  if (n > 0) listingCount = n
+  directoryEntries = getDirectoryEntriesFromRecords(records)
+  if (directoryEntries.length > 0) listingCount = directoryEntries.length
 } catch {
   /* Keep fallback count if directory data is briefly unavailable. */
 }
 const valueHeadline = publishFeeValueHeadline(listingCount)
 const boostSubline = addListingBoostSubline(listingCount)
 const vettedStripLabel = `${listingCount}+ vetted companies`
+const valueBenefits = publishFeeValueBenefits(publishFeeAllCategories)
+/** Prefer SafetyWing / Holafly; fall back to any strong live card with logo + copy. */
+const exampleEntry =
+  directoryEntries.find((entry) =>
+    (DIRECTORY_ADD_EXAMPLE_LISTING_IDS as readonly string[]).includes(entry.id),
+  ) ||
+  directoryEntries.find((entry) => entry.image && entry.description && entry.website) ||
+  null
 
 const seo: SEOProps = {
   title: 'Add Your Business to the Nomad Directory | Nomad Magazine',
@@ -142,36 +157,46 @@ const linkButton =
         <form id="wizard" novalidate aria-label="Add your business to the Nomad Directory" class="rounded-2xl border border-gray-200 bg-white shadow-sm p-5 md:p-8">
           <section data-step="intro" class="space-y-5" data-value-intro>
             <div class="w-full rounded-2xl bg-neutral-900 p-4 md:p-5 border border-white/10" data-intro-card-preview>
-              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Your listing preview</p>
-              <article class="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <div class="flex w-full min-w-0 items-start gap-4">
-                  <div class="shrink-0">
-                    <div class={directoryLogoBoxClass}>
-                      <img id="intro-card-logo" alt="" class="hidden w-full h-full object-cover" width="56" height="56" />
-                      <span id="intro-card-initial" class={directoryLogoInitialClass} aria-hidden="true">?</span>
-                    </div>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
-                      <h2 id="intro-card-title" class="text-base leading-tight font-bold text-white">Your business name</h2>
-                      <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-                        <span id="intro-card-category" class="rounded-full border border-yellow-400/30 bg-yellow-400/20 px-2.5 py-0.5 text-xs font-medium text-yellow-400">Category</span>
-                        <span id="intro-card-location" class="hidden rounded-full border border-blue-600/30 bg-blue-600/20 px-2.5 py-0.5 text-xs font-medium text-blue-400"></span>
+              {exampleEntry && (
+                <div data-example-listing>
+                  <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Example listing</p>
+                  <DirectoryEntryCard entry={exampleEntry} browseCard={true} />
+                </div>
+              )}
+              <div class:list={[exampleEntry && 'hidden']} data-visitor-listing>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3" data-visitor-listing-label>
+                  Your listing preview
+                </p>
+                <article class="rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <div class="flex w-full min-w-0 items-start gap-4">
+                    <div class="shrink-0">
+                      <div class={directoryLogoBoxClass}>
+                        <img id="intro-card-logo" alt="" class="hidden w-full h-full object-cover" width="56" height="56" />
+                        <span id="intro-card-initial" class={directoryLogoInitialClass} aria-hidden="true">?</span>
                       </div>
                     </div>
-                    <p id="intro-card-description" class="max-w-2xl text-sm leading-relaxed text-gray-300">Your short description appears here — what you do and who it’s for.</p>
-                    <div id="intro-card-offer" class="hidden mt-3 rounded-r-lg border-l-4 border-yellow-400 bg-yellow-400/10 p-3">
-                      <p class="mb-1 text-xs font-bold text-yellow-400 uppercase">Special Offer:</p>
-                      <p id="intro-card-offer-text" class="text-sm whitespace-pre-line text-gray-200"></p>
-                    </div>
-                    <div id="intro-card-website" class="hidden mt-2">
-                      <span class="text-xs text-blue-300 underline">
-                        <span id="intro-card-website-text">Visit →</span>
-                      </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="mb-2 flex flex-wrap items-start justify-between gap-2">
+                        <h2 id="intro-card-title" class="text-base leading-tight font-bold text-white">Your business name</h2>
+                        <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+                          <span id="intro-card-category" class="rounded-full border border-yellow-400/30 bg-yellow-400/20 px-2.5 py-0.5 text-xs font-medium text-yellow-400">Category</span>
+                          <span id="intro-card-location" class="hidden rounded-full border border-blue-600/30 bg-blue-600/20 px-2.5 py-0.5 text-xs font-medium text-blue-400"></span>
+                        </div>
+                      </div>
+                      <p id="intro-card-description" class="max-w-2xl text-sm leading-relaxed text-gray-300">Your short description appears here — what you do and who it’s for.</p>
+                      <div id="intro-card-offer" class="hidden mt-3 rounded-r-lg border-l-4 border-yellow-400 bg-yellow-400/10 p-3">
+                        <p class="mb-1 text-xs font-bold text-yellow-400 uppercase">Special Offer:</p>
+                        <p id="intro-card-offer-text" class="text-sm whitespace-pre-line text-gray-200"></p>
+                      </div>
+                      <div id="intro-card-website" class="hidden mt-2">
+                        <span class="text-xs text-blue-300 underline">
+                          <span id="intro-card-website-text">Visit →</span>
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
+                </article>
+              </div>
             </div>
 
             <div>
@@ -179,8 +204,8 @@ const linkButton =
             </div>
             <div>
               <h2 class="text-lg font-bold text-gray-900">What you get</h2>
-              <ul class="mt-2 space-y-2 text-sm text-gray-700">
-                {PUBLISH_FEE_VALUE_BENEFITS.map((benefit) => (
+              <ul class="mt-2 space-y-2 text-sm text-gray-700" data-value-benefits>
+                {valueBenefits.map((benefit) => (
                   <li class="flex items-start gap-2">
                     <MaterialSymbolsCheck width="18" height="18" class="text-yellow-600 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{benefit}</span>
@@ -885,11 +910,28 @@ const linkButton =
     byId('logo-remove').classList.toggle('hidden', !state.logo)
     setPreviewLogo('card-logo', 'card-initial')
     setPreviewLogo('intro-card-logo', 'intro-card-initial')
+    syncIntroListingPreview()
+  }
+
+  function visitorHasListingPreview() {
+    return Boolean(state.values.title.trim() || state.logo)
+  }
+
+  function syncIntroListingPreview() {
+    const hasVisitor = visitorHasListingPreview()
+    const example = document.querySelector<HTMLElement>('[data-example-listing]')
+    const visitor = document.querySelector<HTMLElement>('[data-visitor-listing]')
+    if (example) example.classList.toggle('hidden', hasVisitor)
+    if (visitor) {
+      // Keep visitor preview available when there is no example card to fall back to.
+      visitor.classList.toggle('hidden', Boolean(example) && !hasVisitor)
+    }
+    if (hasVisitor) fillCardPreview('intro-card', true)
   }
 
   function renderPreview() {
     fillCardPreview('card', false)
-    fillCardPreview('intro-card', true)
+    syncIntroListingPreview()
   }
 
   function boostContinueLabel() {

@@ -219,6 +219,9 @@ async function captureAt(base) {
           for (const el of document.querySelectorAll('[data-why-not-free], [data-value-price]')) {
             el.classList.add('hidden')
           }
+          const benefits = document.querySelectorAll('[data-value-benefits] li span')
+          const last = benefits[benefits.length - 1]
+          if (last) last.textContent = 'A permanent home: stays live after review, free edits anytime.'
           const next = document.getElementById('wizard-next')
           if (next) next.textContent = 'Continue — create my listing'
         })
