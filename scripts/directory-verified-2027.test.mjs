@@ -183,10 +183,11 @@ describe('directory verified priority sort + badge disclosure', () => {
     expect(sorted.map((e) => e.id)).toEqual(['sponsored', 'verified', 'plain', 'stale'])
   })
 
-  test('default sort keeps partners first then newest published among others', () => {
+  test('default sort keeps partners first then newest first-added among others', () => {
     const entries = [
       { id: 'old', title: 'Old Listing', publishedAt: '2024-01-01T00:00:00Z' },
-      { id: 'new', title: 'Onward Sky', publishedAt: '2026-12-30T11:06:00Z' },
+      { id: 'new', title: 'Onward Sky', publishedAt: '2026-12-30T04:51:45Z' },
+      { id: 'edit-bump', title: 'Nomad Tax Help', publishedAt: '2026-11-25T13:34:23Z' },
       { id: 'mid', title: 'Middle Listing', publishedAt: '2025-06-15T12:00:00Z' },
       { id: 'partner-b', title: 'Partner B' },
       { id: 'partner-a', title: 'Partner A' },
@@ -203,6 +204,7 @@ describe('directory verified priority sort + badge disclosure', () => {
       'partner-b',
       'verified',
       'new',
+      'edit-bump',
       'mid',
       'old',
       'undated-a',

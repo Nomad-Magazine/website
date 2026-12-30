@@ -33,7 +33,7 @@ export interface DirectoryEntry {
   image: string
   location: string
   country: string
-  /** ISO timestamp used for default sort (newest first among non-partners). */
+  /** First-added / first-published ISO time for default sort (not edit-approval time). */
   publishedAt?: string | null
 }
 
@@ -54,6 +54,7 @@ export async function getPublishedDirectoryRecords() {
       payload: ListingPayload
       published_at?: string | null
       created_at?: string | null
+      first_published_at?: string | null
     }>('directory_public_listings'),
     getOwnerHiddenListingIds(),
   ])
@@ -64,8 +65,9 @@ export async function getPublishedDirectoryRecords() {
   for (const row of published) {
     const { id, payload } = row
     const index = merged.findIndex((item) => item.id === id)
+    const existing = index >= 0 ? merged[index] : null
     const record = {
-      ...(index >= 0 ? merged[index] : {}),
+      ...(existing || {}),
       id,
       title: payload.title,
       sf4ad525dd: true,
@@ -80,8 +82,10 @@ export async function getPublishedDirectoryRecords() {
         directoryLogoUrlOverrides[payload.title] ||
         (localLogos.has(`${id}.webp`) ? `/images/directory-logos/${id}.webp` : ''),
       managedImage: true,
+      // Keep published_at on the record for other uses, but sort uses first_published_at / first_created / created_at.
       published_at: row.published_at ?? null,
-      created_at: row.created_at ?? (index >= 0 ? merged[index].created_at : null),
+      created_at: row.created_at ?? existing?.created_at ?? null,
+      first_published_at: row.first_published_at ?? existing?.first_published_at ?? null,
     }
     if (index >= 0) merged[index] = record
     else merged.unshift(record)

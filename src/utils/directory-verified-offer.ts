@@ -64,23 +64,30 @@ export function directoryListingPublishedMs(
   return Number.isFinite(ms) ? ms : null
 }
 
-/** Prefer managed published_at, then created_at, then SmartSuite first_created.on. */
+function directoryEntryIsoDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null
+  return Number.isNaN(Date.parse(value)) ? null : value
+}
+
+/**
+ * First-added / first-published date for default directory sort.
+ * Never uses listing published_at (that is overwritten on every edit approval).
+ *
+ * Preference:
+ * 1. SmartSuite first_created.on (legacy/original directory entry)
+ * 2. managed first_published_at (set once on first approval; not bumped by edits)
+ * 3. managed created_at (row birth / claim time)
+ */
 export function directoryEntryPublishAt(record: Record<string, unknown> | null | undefined): string | null {
   if (!record) return null
-  const publishedAt = record.published_at
-  if (typeof publishedAt === 'string' && publishedAt.trim() && !Number.isNaN(Date.parse(publishedAt))) {
-    return publishedAt
-  }
-  const createdAt = record.created_at
-  if (typeof createdAt === 'string' && createdAt.trim() && !Number.isNaN(Date.parse(createdAt))) {
-    return createdAt
-  }
   const firstCreated = record.first_created
   if (firstCreated && typeof firstCreated === 'object' && firstCreated !== null && 'on' in firstCreated) {
-    const on = (firstCreated as { on?: unknown }).on
-    if (typeof on === 'string' && on.trim() && !Number.isNaN(Date.parse(on))) return on
+    const on = directoryEntryIsoDate((firstCreated as { on?: unknown }).on)
+    if (on) return on
   }
-  return null
+  const firstPublished = directoryEntryIsoDate(record.first_published_at)
+  if (firstPublished) return firstPublished
+  return directoryEntryIsoDate(record.created_at)
 }
 
 function directoryListingTitleCompare(a: DirectoryListingPriorityFlags, b: DirectoryListingPriorityFlags): number {
@@ -91,7 +98,7 @@ function directoryListingTitleCompare(a: DirectoryListingPriorityFlags, b: Direc
  * Default directory order:
  * Sponsored/Featured → Verified → everyone else.
  * Within sponsored/verified: title A–Z (unchanged).
- * Within everyone else: newest published first; undated after dated; title tie-break.
+ * Within everyone else: newest first-added first; undated after dated; title tie-break.
  */
 export function compareDirectoryListingPriority(
   a: DirectoryListingPriorityFlags,
