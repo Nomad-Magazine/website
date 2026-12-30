@@ -4,8 +4,11 @@ import { excludeHiddenDirectoryRecords } from './directory-listing-visibility'
 import { fetchReportRecords } from './smartsuite'
 import { directoryLogoUrlOverrides } from '../const/nomadDirectoryWhiteLogos'
 import { extractCountry } from './directory-routes.mjs'
+import { directoryEntryPublishAt } from './directory-verified-offer'
 
 import logoFiles from './directory-logo-files.json'
+
+export { directoryEntryPublishAt } from './directory-verified-offer'
 
 const localLogos = new Set(logoFiles)
 
@@ -30,6 +33,8 @@ export interface DirectoryEntry {
   image: string
   location: string
   country: string
+  /** First-added / first-published ISO time for default sort (not edit-approval time). */
+  publishedAt?: string | null
 }
 
 function websiteUrl(value: string): string {
@@ -44,17 +49,25 @@ function websiteUrl(value: string): string {
 export async function getPublishedDirectoryRecords() {
   const [{ records }, published, hiddenIds] = await Promise.all([
     fetchReportRecords('6857167d82358a0f5e038c3f'),
-    readPublicDirectory<{ id: string; payload: ListingPayload }>('directory_public_listings'),
+    readPublicDirectory<{
+      id: string
+      payload: ListingPayload
+      published_at?: string | null
+      created_at?: string | null
+      first_published_at?: string | null
+    }>('directory_public_listings'),
     getOwnerHiddenListingIds(),
   ])
   const merged: Array<Record<string, any>> = records.map((record) => ({
     ...record,
     image: directoryLogoUrlOverrides[record.title] || (localLogos.has(`${record.id}.webp`) ? `/images/directory-logos/${record.id}.webp` : ''),
   }))
-  for (const { id, payload } of published) {
+  for (const row of published) {
+    const { id, payload } = row
     const index = merged.findIndex((item) => item.id === id)
+    const existing = index >= 0 ? merged[index] : null
     const record = {
-      ...(index >= 0 ? merged[index] : {}),
+      ...(existing || {}),
       id,
       title: payload.title,
       sf4ad525dd: true,
@@ -69,6 +82,10 @@ export async function getPublishedDirectoryRecords() {
         directoryLogoUrlOverrides[payload.title] ||
         (localLogos.has(`${id}.webp`) ? `/images/directory-logos/${id}.webp` : ''),
       managedImage: true,
+      // Keep published_at on the record for other uses, but sort uses first_published_at / first_created / created_at.
+      published_at: row.published_at ?? null,
+      created_at: row.created_at ?? existing?.created_at ?? null,
+      first_published_at: row.first_published_at ?? existing?.first_published_at ?? null,
     }
     if (index >= 0) merged[index] = record
     else merged.unshift(record)
@@ -101,6 +118,7 @@ export function getDirectoryEntriesFromRecords(records: any[]): DirectoryEntry[]
         image: record.managedImage ? record.image : directoryLogoUrlOverrides[record.title] || (localLogos.has(`${record.id}.webp`) ? localLogo : ''),
         location,
         country: extractCountry(location),
+        publishedAt: directoryEntryPublishAt(record),
       }
     })
 }

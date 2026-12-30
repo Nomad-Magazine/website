@@ -51,9 +51,55 @@ export type DirectoryListingPriorityFlags = {
   sponsored?: boolean
   verified?: boolean
   title?: string
+  /** Epoch ms for default sort among non-partner listings; null/undefined = no date. */
+  publishedMs?: number | null
 }
 
-/** Sponsored/Featured (Boost + review Featured) → Verified → everyone else; title as tie-break. */
+export function directoryListingPublishedMs(
+  value: string | number | Date | null | undefined,
+): number | null {
+  if (value == null || value === '') return null
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  const ms = value instanceof Date ? value.getTime() : Date.parse(String(value))
+  return Number.isFinite(ms) ? ms : null
+}
+
+function directoryEntryIsoDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null
+  return Number.isNaN(Date.parse(value)) ? null : value
+}
+
+/**
+ * First-added / first-published date for default directory sort.
+ * Never uses listing published_at (that is overwritten on every edit approval).
+ *
+ * Preference:
+ * 1. SmartSuite first_created.on (legacy/original directory entry)
+ * 2. managed first_published_at (set once on first approval; not bumped by edits)
+ * 3. managed created_at (row birth / claim time)
+ */
+export function directoryEntryPublishAt(record: Record<string, unknown> | null | undefined): string | null {
+  if (!record) return null
+  const firstCreated = record.first_created
+  if (firstCreated && typeof firstCreated === 'object' && firstCreated !== null && 'on' in firstCreated) {
+    const on = directoryEntryIsoDate((firstCreated as { on?: unknown }).on)
+    if (on) return on
+  }
+  const firstPublished = directoryEntryIsoDate(record.first_published_at)
+  if (firstPublished) return firstPublished
+  return directoryEntryIsoDate(record.created_at)
+}
+
+function directoryListingTitleCompare(a: DirectoryListingPriorityFlags, b: DirectoryListingPriorityFlags): number {
+  return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' })
+}
+
+/**
+ * Default directory order:
+ * Sponsored/Featured → Verified → everyone else.
+ * Within sponsored/verified: title A–Z (unchanged).
+ * Within everyone else: newest first-added first; undated after dated; title tie-break.
+ */
 export function compareDirectoryListingPriority(
   a: DirectoryListingPriorityFlags,
   b: DirectoryListingPriorityFlags,
@@ -63,12 +109,21 @@ export function compareDirectoryListingPriority(
     if (flags.verified) return 1
     return 2
   }
-  const diff = rank(a) - rank(b)
+  const aRank = rank(a)
+  const bRank = rank(b)
+  const diff = aRank - bRank
   if (diff !== 0) return diff
-  return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' })
+  if (aRank < 2) return directoryListingTitleCompare(a, b)
+
+  const aMs = a.publishedMs == null || !Number.isFinite(a.publishedMs) ? null : a.publishedMs
+  const bMs = b.publishedMs == null || !Number.isFinite(b.publishedMs) ? null : b.publishedMs
+  if (aMs != null && bMs != null && aMs !== bMs) return bMs - aMs
+  if (aMs != null && bMs == null) return -1
+  if (aMs == null && bMs != null) return 1
+  return directoryListingTitleCompare(a, b)
 }
 
-export function sortDirectoryEntriesByPriority<T extends { id: string; title: string }>(
+export function sortDirectoryEntriesByPriority<T extends { id: string; title: string; publishedAt?: string | null }>(
   entries: T[],
   options: {
     sponsoredIds?: ReadonlySet<string>
@@ -79,8 +134,18 @@ export function sortDirectoryEntriesByPriority<T extends { id: string; title: st
   const verifiedIds = options.verifiedIds ?? new Set<string>()
   return [...entries].sort((a, b) =>
     compareDirectoryListingPriority(
-      { sponsored: sponsoredIds.has(a.id), verified: verifiedIds.has(a.id), title: a.title },
-      { sponsored: sponsoredIds.has(b.id), verified: verifiedIds.has(b.id), title: b.title },
+      {
+        sponsored: sponsoredIds.has(a.id),
+        verified: verifiedIds.has(a.id),
+        title: a.title,
+        publishedMs: directoryListingPublishedMs(a.publishedAt),
+      },
+      {
+        sponsored: sponsoredIds.has(b.id),
+        verified: verifiedIds.has(b.id),
+        title: b.title,
+        publishedMs: directoryListingPublishedMs(b.publishedAt),
+      },
     ),
   )
 }

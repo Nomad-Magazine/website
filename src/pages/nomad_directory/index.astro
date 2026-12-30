@@ -339,15 +339,20 @@ const seo: SEOProps = {
 <script is:inline>
   const ITEMS_PER_PAGE = 20;
   const originalCards = Array.from(document.querySelectorAll('[data-entry]'));
-  const allItems = originalCards.map((card, index) => ({
-    id: card.id,
-    title: card.dataset.title || '',
-    category: card.dataset.category || '',
-    country: card.dataset.country || '',
-    searchText: (card.dataset.search || '').toLowerCase(),
-    priority: Number(card.dataset.priority || '2'),
-    originalIndex: index,
-  }));
+  const allItems = originalCards.map((card, index) => {
+    const publishedRaw = card.dataset.publishedAt || '';
+    const publishedMs = publishedRaw ? Date.parse(publishedRaw) : NaN;
+    return {
+      id: card.id,
+      title: card.dataset.title || '',
+      category: card.dataset.category || '',
+      country: card.dataset.country || '',
+      searchText: (card.dataset.search || '').toLowerCase(),
+      priority: Number(card.dataset.priority || '2'),
+      publishedMs: Number.isFinite(publishedMs) ? publishedMs : null,
+      originalIndex: index,
+    };
+  });
   const cardById = new Map(originalCards.map(card => [card.id,card]));
   let filtered = [];
   let currentPage = 1;
@@ -719,6 +724,15 @@ const seo: SEOProps = {
       filtered.sort((a, b) => {
         const priorityDiff = (a.priority ?? 2) - (b.priority ?? 2);
         if (priorityDiff !== 0) return priorityDiff;
+        // Partners / verified: keep SSR order (title A–Z). Others: newest published first.
+        if ((a.priority ?? 2) < 2) return (a.originalIndex ?? 0) - (b.originalIndex ?? 0);
+        const aMs = a.publishedMs;
+        const bMs = b.publishedMs;
+        if (aMs != null && bMs != null && aMs !== bMs) return bMs - aMs;
+        if (aMs != null && bMs == null) return -1;
+        if (aMs == null && bMs != null) return 1;
+        const titleDiff = (a.title || '').localeCompare(b.title || '');
+        if (titleDiff !== 0) return titleDiff;
         return (a.originalIndex ?? 0) - (b.originalIndex ?? 0);
       });
     }
