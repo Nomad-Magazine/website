@@ -183,10 +183,49 @@ describe('directory verified priority sort + badge disclosure', () => {
     expect(sorted.map((e) => e.id)).toEqual(['sponsored', 'verified', 'plain', 'stale'])
   })
 
+  test('default sort keeps partners first then newest published among others', () => {
+    const entries = [
+      { id: 'old', title: 'Old Listing', publishedAt: '2024-01-01T00:00:00Z' },
+      { id: 'new', title: 'Onward Sky', publishedAt: '2026-12-30T11:06:00Z' },
+      { id: 'mid', title: 'Middle Listing', publishedAt: '2025-06-15T12:00:00Z' },
+      { id: 'partner-b', title: 'Partner B' },
+      { id: 'partner-a', title: 'Partner A' },
+      { id: 'undated-z', title: 'Zebra Undated' },
+      { id: 'undated-a', title: 'Alpha Undated' },
+      { id: 'verified', title: 'Verified Co', publishedAt: '2020-01-01T00:00:00Z' },
+    ]
+    const sorted = sortDirectoryEntriesByPriority(entries, {
+      sponsoredIds: new Set(['partner-b', 'partner-a']),
+      verifiedIds: new Set(['verified']),
+    })
+    expect(sorted.map((e) => e.id)).toEqual([
+      'partner-a',
+      'partner-b',
+      'verified',
+      'new',
+      'mid',
+      'old',
+      'undated-a',
+      'undated-z',
+    ])
+  })
+
   test('compareDirectoryListingPriority ranks correctly', () => {
     expect(compareDirectoryListingPriority({ sponsored: true }, { verified: true })).toBeLessThan(0)
     expect(compareDirectoryListingPriority({ verified: true }, {})).toBeLessThan(0)
     expect(compareDirectoryListingPriority({ title: 'A' }, { title: 'B' })).toBeLessThan(0)
+    expect(
+      compareDirectoryListingPriority(
+        { title: 'Old', publishedMs: Date.parse('2024-01-01T00:00:00Z') },
+        { title: 'New', publishedMs: Date.parse('2026-12-30T11:06:00Z') },
+      ),
+    ).toBeGreaterThan(0)
+    expect(
+      compareDirectoryListingPriority(
+        { title: 'Dated', publishedMs: Date.parse('2026-01-01T00:00:00Z') },
+        { title: 'Undated' },
+      ),
+    ).toBeLessThan(0)
   })
 
   test('paid placement includes verified for outbound rel', () => {

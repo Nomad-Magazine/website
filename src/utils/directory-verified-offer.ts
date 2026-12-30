@@ -51,9 +51,48 @@ export type DirectoryListingPriorityFlags = {
   sponsored?: boolean
   verified?: boolean
   title?: string
+  /** Epoch ms for default sort among non-partner listings; null/undefined = no date. */
+  publishedMs?: number | null
 }
 
-/** Sponsored/Featured (Boost + review Featured) → Verified → everyone else; title as tie-break. */
+export function directoryListingPublishedMs(
+  value: string | number | Date | null | undefined,
+): number | null {
+  if (value == null || value === '') return null
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  const ms = value instanceof Date ? value.getTime() : Date.parse(String(value))
+  return Number.isFinite(ms) ? ms : null
+}
+
+/** Prefer managed published_at, then created_at, then SmartSuite first_created.on. */
+export function directoryEntryPublishAt(record: Record<string, unknown> | null | undefined): string | null {
+  if (!record) return null
+  const publishedAt = record.published_at
+  if (typeof publishedAt === 'string' && publishedAt.trim() && !Number.isNaN(Date.parse(publishedAt))) {
+    return publishedAt
+  }
+  const createdAt = record.created_at
+  if (typeof createdAt === 'string' && createdAt.trim() && !Number.isNaN(Date.parse(createdAt))) {
+    return createdAt
+  }
+  const firstCreated = record.first_created
+  if (firstCreated && typeof firstCreated === 'object' && firstCreated !== null && 'on' in firstCreated) {
+    const on = (firstCreated as { on?: unknown }).on
+    if (typeof on === 'string' && on.trim() && !Number.isNaN(Date.parse(on))) return on
+  }
+  return null
+}
+
+function directoryListingTitleCompare(a: DirectoryListingPriorityFlags, b: DirectoryListingPriorityFlags): number {
+  return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' })
+}
+
+/**
+ * Default directory order:
+ * Sponsored/Featured → Verified → everyone else.
+ * Within sponsored/verified: title A–Z (unchanged).
+ * Within everyone else: newest published first; undated after dated; title tie-break.
+ */
 export function compareDirectoryListingPriority(
   a: DirectoryListingPriorityFlags,
   b: DirectoryListingPriorityFlags,
@@ -63,12 +102,21 @@ export function compareDirectoryListingPriority(
     if (flags.verified) return 1
     return 2
   }
-  const diff = rank(a) - rank(b)
+  const aRank = rank(a)
+  const bRank = rank(b)
+  const diff = aRank - bRank
   if (diff !== 0) return diff
-  return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' })
+  if (aRank < 2) return directoryListingTitleCompare(a, b)
+
+  const aMs = a.publishedMs == null || !Number.isFinite(a.publishedMs) ? null : a.publishedMs
+  const bMs = b.publishedMs == null || !Number.isFinite(b.publishedMs) ? null : b.publishedMs
+  if (aMs != null && bMs != null && aMs !== bMs) return bMs - aMs
+  if (aMs != null && bMs == null) return -1
+  if (aMs == null && bMs != null) return 1
+  return directoryListingTitleCompare(a, b)
 }
 
-export function sortDirectoryEntriesByPriority<T extends { id: string; title: string }>(
+export function sortDirectoryEntriesByPriority<T extends { id: string; title: string; publishedAt?: string | null }>(
   entries: T[],
   options: {
     sponsoredIds?: ReadonlySet<string>
@@ -79,8 +127,18 @@ export function sortDirectoryEntriesByPriority<T extends { id: string; title: st
   const verifiedIds = options.verifiedIds ?? new Set<string>()
   return [...entries].sort((a, b) =>
     compareDirectoryListingPriority(
-      { sponsored: sponsoredIds.has(a.id), verified: verifiedIds.has(a.id), title: a.title },
-      { sponsored: sponsoredIds.has(b.id), verified: verifiedIds.has(b.id), title: b.title },
+      {
+        sponsored: sponsoredIds.has(a.id),
+        verified: verifiedIds.has(a.id),
+        title: a.title,
+        publishedMs: directoryListingPublishedMs(a.publishedAt),
+      },
+      {
+        sponsored: sponsoredIds.has(b.id),
+        verified: verifiedIds.has(b.id),
+        title: b.title,
+        publishedMs: directoryListingPublishedMs(b.publishedAt),
+      },
     ),
   )
 }

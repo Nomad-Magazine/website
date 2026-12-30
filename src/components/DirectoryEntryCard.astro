@@ -63,6 +63,7 @@ const cardLink = profileHref
   data-verified={verifiedListing ? '1' : undefined}
   data-featured-profile={profileHref ? '1' : undefined}
   data-priority={sponsoredListing ? '0' : verifiedListing ? '1' : '2'}
+  data-published-at={entry.publishedAt || undefined}
   data-link={cardLink || undefined}
   class="group w-full min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 transition duration-300 hover:bg-white/10 lg:p-5"
   style={cardLink ? 'cursor:pointer' : undefined}
