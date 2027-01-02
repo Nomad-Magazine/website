@@ -2,7 +2,8 @@
  * Homepage hero directory logo cloud — pool filtering, paid yearly slots, and rotation picks.
  *
  * Paid slots live in `src/data/homepage-hero-paid.json` (see `src/data/homepage-hero-paid.md`).
- * Active paid listings are always included in visible sticker slots first.
+ * Active paid listings fill visible sticker slots that can fit their display title;
+ * if none fit, they take the widest visible slot.
  * If more paid listings are active than visible slots, the mix rotates among paid only in those slots.
  */
 
@@ -13,10 +14,46 @@ import paidFile from '../data/homepage-hero-paid.json'
 import logoFiles from './directory-logo-files.json'
 
 export const HOMEPAGE_HERO_SLOT_COUNT = 10
-/** Organic titles that fit content-sized chips under max-width without ellipsis. */
-export const HOMEPAGE_HERO_MAX_TITLE_LENGTH = 15
-/** Paid yearly spots may use longer names; CSS max-width is sized to fit ~24 chars. */
-export const HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH = 24
+
+/**
+ * Original hard-coded chip titles that sized the collage. Each slot only accepts
+ * titles up to `original.length + HOMEPAGE_HERO_SLOT_TITLE_MARGIN` so content-sized
+ * chips stay within the original footprint (no layout drift / overlap).
+ */
+export const HOMEPAGE_HERO_ORIGINAL_SLOT_TITLES = [
+  'Zenvify',
+  'Mubboo Flights',
+  'eSIM Grab',
+  'Farhaven',
+  'Remote First Jobs',
+  'Reemotee',
+  'Kilobat',
+  'Brijjo',
+  'Nomadr',
+  'Nomad Fly',
+] as const
+
+/** Small character cushion beyond the original title that lived in each slot. */
+export const HOMEPAGE_HERO_SLOT_TITLE_MARGIN = 2
+
+export const HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS: number[] = HOMEPAGE_HERO_ORIGINAL_SLOT_TITLES.map(
+  (title) => title.length + HOMEPAGE_HERO_SLOT_TITLE_MARGIN,
+)
+
+/** Index of the original widest chip (`Remote First Jobs`). */
+export const HOMEPAGE_HERO_WIDEST_SLOT_INDEX = HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS.indexOf(
+  Math.max(...HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS),
+)
+
+/** Global organic pool ceiling = widest slot footprint. */
+export const HOMEPAGE_HERO_MAX_TITLE_LENGTH = Math.max(...HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS)
+
+/**
+ * Paid display titles should use `label` when the listing name exceeds this
+ * (widest slot max). Longer names may still be forced into the widest slot.
+ */
+export const HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH = HOMEPAGE_HERO_MAX_TITLE_LENGTH
+
 export const HOMEPAGE_HERO_SWAP_MS = 4200
 export const HOMEPAGE_HERO_SWAP_ANIM_MS = 550
 export const HOMEPAGE_HERO_PAID_CHECK_MS = 60_000
@@ -83,6 +120,10 @@ export function homepageHeroNeedsDarkLogo(title: string): boolean {
   return needsDarkLogoBackground(title) || HOMEPAGE_HERO_EXTRA_DARK_LOGO_TITLES.has(title)
 }
 
+export function homepageHeroSlotMaxTitleLength(slotIndex: number): number {
+  return HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS[slotIndex] ?? HOMEPAGE_HERO_MAX_TITLE_LENGTH
+}
+
 /** Local `/images/directory-logos/<file>` must exist in the build-time manifest; remote/override paths are kept. */
 export function homepageHeroLogoAvailable(image: string): boolean {
   const trimmed = String(image || '').trim()
@@ -123,13 +164,12 @@ function chipFromEntry(
 ): HomepageHeroChip | null {
   const listing = toHomepageHeroListing(entry)
   if (!listing) return null
-  if (paid && listing.title.length > HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH) return null
   return chipFromListing(listing, paid)
 }
 
 /**
- * Organic pool: published directory entries with a real logo and a title that fits without ellipsis.
- * Paid resolution bypasses the organic title-length filter (up to {@link HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH}).
+ * Organic pool: published directory entries with a real logo and a title that can fit
+ * at least one original slot footprint.
  */
 export function buildHomepageHeroPool(
   entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>,
@@ -179,6 +219,36 @@ function shuffleInPlace<T>(items: T[], random: () => number): T[] {
   return items
 }
 
+function normalizeVisibleIndexes(visibleIndexes: number[] | undefined, slotCount: number): number[] {
+  const source =
+    visibleIndexes && visibleIndexes.length > 0 ? visibleIndexes : HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES
+  return [...new Set(source.filter((index) => index >= 0 && index < slotCount))].sort((a, b) => a - b)
+}
+
+function titleFitsSlot(title: string, slotIndex: number): boolean {
+  return title.length <= homepageHeroSlotMaxTitleLength(slotIndex)
+}
+
+function widestVisibleIndex(visible: number[]): number {
+  let best = visible[0] ?? HOMEPAGE_HERO_WIDEST_SLOT_INDEX
+  for (const index of visible) {
+    if (homepageHeroSlotMaxTitleLength(index) > homepageHeroSlotMaxTitleLength(best)) best = index
+  }
+  return best
+}
+
+function takeOrganicForSlot(
+  queue: HomepageHeroChip[],
+  slotIndex: number,
+  usedIds: Set<string>,
+): HomepageHeroChip | null {
+  const max = homepageHeroSlotMaxTitleLength(slotIndex)
+  const foundIndex = queue.findIndex((chip) => !usedIds.has(chip.id) && chip.title.length <= max)
+  if (foundIndex < 0) return null
+  const [chip] = queue.splice(foundIndex, 1)
+  return chip
+}
+
 function resolvePaidChips(
   entriesById: Map<string, Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>,
   paidSlots: HomepageHeroPaidSlot[],
@@ -192,23 +262,26 @@ function resolvePaidChips(
     if (!id || seen.has(id)) continue
     const entry = entriesById.get(id)
     if (!entry) continue
-    const chip = chipFromEntry(entry, true)
-    if (!chip) continue
+    const listing = toHomepageHeroListing(entry)
+    if (!listing) continue
+    const label = String(slot.label || '').trim()
+    const displayTitle = label || listing.title
+    const brandTitle = listing.title
     seen.add(id)
-    out.push(chip)
+    out.push({
+      ...listing,
+      title: displayTitle,
+      paid: true,
+      darkLogo: homepageHeroNeedsDarkLogo(brandTitle) || homepageHeroNeedsDarkLogo(displayTitle),
+    })
   }
   return out
 }
 
-function normalizeVisibleIndexes(visibleIndexes: number[] | undefined, slotCount: number): number[] {
-  const source =
-    visibleIndexes && visibleIndexes.length > 0 ? visibleIndexes : HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES
-  return [...new Set(source.filter((index) => index >= 0 && index < slotCount))].sort((a, b) => a - b)
-}
-
 /**
- * Place paid chips only into visible sticker indexes; fill everything else from organic.
- * Does not pack paid into array prefix (that would hide a paid chip in desktop sticker-3).
+ * Place paid chips only into visible sticker indexes that fit their display title.
+ * Titles that fit no slot still take the widest visible slot (see paid.md).
+ * Organic chips are chosen per-slot against that slot's original footprint.
  */
 export function assignHomepageHeroSlots(options: {
   paidChips: HomepageHeroChip[]
@@ -228,39 +301,43 @@ export function assignHomepageHeroSlots(options: {
   )
 
   const result: Array<HomepageHeroChip | null> = Array.from({ length: slotCount }, () => null)
-  let paidCursor = 0
-  for (const index of visible) {
-    if (paidCursor >= paidQueue.length) break
-    result[index] = { ...paidQueue[paidCursor++], paid: true }
-  }
+  const usedIds = new Set<string>()
 
-  let organicCursor = 0
-  for (let index = 0; index < slotCount; index += 1) {
-    if (result[index]) continue
-    const next = organicQueue[organicCursor++]
-    if (next) result[index] = { ...next, paid: false }
-  }
-
-  // If organic pool was thin, fill remaining holes with leftover paid only in visible slots,
-  // otherwise duplicate nothing — caller should ensure pool size.
-  for (let index = 0; index < slotCount; index += 1) {
-    if (result[index]) continue
-    if (visible.includes(index) && paidCursor < paidQueue.length) {
-      result[index] = { ...paidQueue[paidCursor++], paid: true }
-      continue
-    }
-    const fallback = organicQueue[organicCursor++] || paidQueue[paidCursor++]
-    if (fallback) {
-      result[index] = {
-        ...fallback,
-        paid: paidIdSet.has(fallback.id) && visible.includes(index),
+  for (const paid of paidQueue) {
+    const emptyFitting = visible.filter((index) => !result[index] && titleFitsSlot(paid.title, index))
+    let slotIndex: number | null = null
+    if (emptyFitting.length > 0) {
+      slotIndex = emptyFitting[Math.floor(random() * emptyFitting.length)]
+    } else {
+      // No empty fitting seat — claim widest visible (evict organic later if needed).
+      const widest = widestVisibleIndex(visible)
+      if (!result[widest] || !result[widest]?.paid) {
+        slotIndex = widest
+      } else {
+        const emptyVisible = visible.filter((index) => !result[index])
+        if (emptyVisible.length === 0) continue
+        emptyVisible.sort(
+          (a, b) => homepageHeroSlotMaxTitleLength(b) - homepageHeroSlotMaxTitleLength(a),
+        )
+        slotIndex = emptyVisible[0]
       }
+    }
+    if (slotIndex === null) continue
+    result[slotIndex] = { ...paid, paid: true }
+    usedIds.add(paid.id)
+  }
+
+  for (let index = 0; index < slotCount; index += 1) {
+    if (result[index]) continue
+    const next = takeOrganicForSlot(organicQueue, index, usedIds)
+    if (next) {
+      result[index] = { ...next, paid: false }
+      usedIds.add(next.id)
     }
   }
 
   return result.map((chip, index) => {
     if (chip) return chip
-    // Last-resort placeholder should not happen with a healthy pool.
     return {
       id: `empty-${index}`,
       title: 'Nomad',
@@ -274,7 +351,7 @@ export function assignHomepageHeroSlots(options: {
 
 /**
  * Build the initial chip set for one page view.
- * Active paid listings fill visible sticker slots first (never desktop-hidden sticker-3 by default).
+ * Active paid listings fill visible sticker slots that fit (never desktop-hidden sticker-3 by default).
  */
 export function selectHomepageHeroChips(options: {
   entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>
@@ -294,7 +371,6 @@ export function selectHomepageHeroChips(options: {
   let paidChips = resolvePaidChips(entriesById, paidSlots, now)
   const paidIdSet = new Set(paidChips.map((chip) => chip.id))
 
-  // Paid-only mode when enough paid to fill every visible sticker.
   if (paidChips.length >= visible.length) {
     paidChips = shuffleInPlace([...paidChips], random).slice(0, visible.length)
   }
@@ -319,7 +395,8 @@ export function selectHomepageHeroChips(options: {
 
 /**
  * Choose one chip to replace for the gentle in-page rotation.
- * Never swaps away an active paid chip; never targets a hidden sticker.
+ * Never swaps away an active paid chip; never targets a hidden sticker;
+ * next title must fit the target slot's original footprint.
  */
 export function pickHomepageHeroSwap(options: {
   chips: HomepageHeroChip[]
@@ -358,20 +435,26 @@ export function pickHomepageHeroSwap(options: {
     const unpaidFromView = activePaid.filter((chip) => !shownIds.has(chip.id))
     if (unpaidFromView.length === 0 || visiblePaidIndexes.length === 0) return null
     const slotIndex = visiblePaidIndexes[Math.floor(random() * visiblePaidIndexes.length)]
-    const next = unpaidFromView[Math.floor(random() * unpaidFromView.length)]
-    return { slotIndex, next: chipFromListing(next, true) }
+    const fitting = unpaidFromView.filter((chip) => titleFitsSlot(chip.title, slotIndex))
+    const candidates = fitting.length > 0 ? fitting : unpaidFromView
+    const next = candidates[Math.floor(random() * candidates.length)]
+    return { slotIndex, next: { ...next, paid: true } }
   }
 
-  if (organicPool.length === 0) return null
-  const slotIndex = swappableIndexes[Math.floor(random() * swappableIndexes.length)]
-  const next = organicPool[Math.floor(random() * organicPool.length)]
-  return { slotIndex, next: chipFromListing(next, false) }
+  shuffleInPlace(swappableIndexes, random)
+  for (const slotIndex of swappableIndexes) {
+    const fitting = organicPool.filter((chip) => titleFitsSlot(chip.title, slotIndex))
+    if (fitting.length === 0) continue
+    const next = fitting[Math.floor(random() * fitting.length)]
+    return { slotIndex, next: chipFromListing(next, false) }
+  }
+  return null
 }
 
 /**
  * Apply paid window changes without packing paid into hidden stickers:
- * - expired paid chips become organic
- * - newly active paid take visible organic slots
+ * - expired paid chips become organic (slot-fitting)
+ * - newly active paid take visible organic slots that fit (else widest)
  * - any paid sitting in a hidden slot is swapped into a visible organic slot
  */
 export function reconcileHomepageHeroChips(options: {
@@ -403,17 +486,26 @@ export function reconcileHomepageHeroChips(options: {
   )
   let organicCursor = 0
 
-  let next: HomepageHeroChip[] = options.chips.slice(0, slotCount).map((chip) => {
+  const nextOrganic = (slotIndex: number): HomepageHeroChip | null => {
+    const max = homepageHeroSlotMaxTitleLength(slotIndex)
+    while (organicCursor < organicPool.length) {
+      const candidate = organicPool[organicCursor++]
+      if (candidate.title.length <= max) return { ...candidate, paid: false }
+    }
+    return null
+  }
+
+  let next: HomepageHeroChip[] = options.chips.slice(0, slotCount).map((chip, index) => {
     if (activePaidIds.has(chip.id)) {
       const paid = activePaid.find((row) => row.id === chip.id) || chip
       return { ...paid, paid: true, darkLogo: homepageHeroNeedsDarkLogo(paid.title) }
     }
     if (chip.paid) {
-      const replacement = organicPool[organicCursor++]
+      const replacement = nextOrganic(index)
       if (replacement) {
         shownIds.delete(chip.id)
         shownIds.add(replacement.id)
-        return { ...replacement, paid: false }
+        return replacement
       }
       return { ...chip, paid: false, darkLogo: homepageHeroNeedsDarkLogo(chip.title) }
     }
@@ -425,33 +517,45 @@ export function reconcileHomepageHeroChips(options: {
   })
 
   while (next.length < slotCount) {
-    const filler = buildHomepageHeroPool(options.entries, {
-      maxTitleLength: options.maxTitleLength,
-    }).find((chip) => !next.some((row) => row.id === chip.id) && !activePaidIds.has(chip.id))
+    const index = next.length
+    const filler = nextOrganic(index)
     if (!filler) break
-    next.push({ ...filler, paid: false })
+    next.push(filler)
   }
 
   // Move paid chips out of hidden stickers into visible organic slots.
   for (let index = 0; index < next.length; index += 1) {
     if (visibleSet.has(index)) continue
     if (!next[index]?.paid || !activePaidIds.has(next[index].id)) continue
-    const organicVisible = next.findIndex((chip, i) => visibleSet.has(i) && !chip.paid)
-    if (organicVisible < 0) {
-      // No visible organic seat — demote to organic placeholder rather than keep paid hidden.
-      const replacement = organicPool[organicCursor++]
-      if (replacement) next[index] = { ...replacement, paid: false }
+    const organicVisible = next.findIndex(
+      (chip, i) => visibleSet.has(i) && !chip.paid && titleFitsSlot(next[index].title, i),
+    )
+    const fallbackVisible = next.findIndex((chip, i) => visibleSet.has(i) && !chip.paid)
+    const target = organicVisible >= 0 ? organicVisible : fallbackVisible
+    if (target < 0) {
+      const replacement = nextOrganic(index)
+      if (replacement) next[index] = replacement
       else next[index] = { ...next[index], paid: false }
       continue
     }
     const hiddenPaid = next[index]
-    next[index] = next[organicVisible]
-    next[organicVisible] = hiddenPaid
+    next[index] = next[target]
+    next[target] = hiddenPaid
   }
 
   const missingPaid = activePaid.filter((paid) => !next.some((chip) => chip.id === paid.id))
   for (const paid of missingPaid) {
-    const organicSlot = next.findIndex((chip, index) => visibleSet.has(index) && !chip.paid)
+    const fitting = next
+      .map((chip, index) => ({ chip, index }))
+      .filter(({ chip, index }) => visibleSet.has(index) && !chip.paid && titleFitsSlot(paid.title, index))
+    let organicSlot = fitting.length > 0 ? fitting[Math.floor(random() * fitting.length)].index : -1
+    if (organicSlot < 0) {
+      const widest = widestVisibleIndex(visible)
+      if (visibleSet.has(widest) && !next[widest]?.paid) organicSlot = widest
+      else {
+        organicSlot = next.findIndex((chip, index) => visibleSet.has(index) && !chip.paid)
+      }
+    }
     if (organicSlot < 0) break
     next[organicSlot] = { ...paid, paid: true }
   }

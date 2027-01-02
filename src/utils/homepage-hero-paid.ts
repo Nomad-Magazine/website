@@ -6,6 +6,11 @@ export type HomepageHeroPaidSlot = {
   start: string
   /** Inclusive end date `YYYY-MM-DD` (UTC). */
   end: string
+  /**
+   * Optional short display name for the hero chip.
+   * Use when the listing title is longer than the widest original slot footprint.
+   */
+  label?: string
 }
 
 export type HomepageHeroPaidFile = {

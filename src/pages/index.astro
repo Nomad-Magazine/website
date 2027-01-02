@@ -982,7 +982,7 @@ const seo: SEOProps = {
   
   .directory-collage {
     position: relative;
-    min-height: 600px;
+    min-height: 480px;
     padding: 0;
     max-width: 100%;
   }
@@ -1022,9 +1022,7 @@ const seo: SEOProps = {
     padding: 9px 11px;
     box-shadow: 2px 2px 0 rgba(0,0,0,0.1);
     transition: transform 0.2s;
-    width: max-content;
-    max-width: 210px;
-    box-sizing: border-box;
+    max-width: 180px;
     text-decoration: none;
     color: inherit;
     cursor: pointer;
@@ -1045,8 +1043,6 @@ const seo: SEOProps = {
     display: flex;
     align-items: center;
     gap: 7px;
-    width: max-content;
-    max-width: 100%;
     transform-origin: center;
     backface-visibility: hidden;
   }
@@ -1098,15 +1094,15 @@ const seo: SEOProps = {
   }
   
   .sticker-1 {
-    top: 46px;
-    left: 6px;
+    top: 70px;
+    left: 30px;
     transform: rotate(-6deg);
     z-index: 15;
   }
   
   .sticker-2 {
-    top: 136px;
-    left: 2px;
+    top: 140px;
+    left: 20px;
     transform: rotate(4deg);
     z-index: 15;
   }
@@ -1116,30 +1112,29 @@ const seo: SEOProps = {
   }
   
   .sticker-4 {
-    top: 44px;
-    right: 4px;
+    top: 60px;
+    right: 25px;
     transform: rotate(5deg);
     z-index: 15;
   }
   
   .sticker-5 {
-    top: 136px;
-    right: 2px;
+    top: 140px;
+    right: 20px;
     transform: rotate(-4deg);
     z-index: 15;
   }
   
-  /* Row 3: left-center + far right only — keeps paid-width chips from colliding. */
   .sticker-6 {
-    top: 236px;
-    right: 4px;
+    top: 220px;
+    right: 80px;
     transform: rotate(3deg);
     z-index: 15;
   }
   
   .sticker-7 {
-    top: 46px;
-    left: 52%;
+    top: 70px;
+    left: 48%;
     transform: translateX(-50%) rotate(-7deg);
     z-index: 15;
   }
@@ -1152,15 +1147,15 @@ const seo: SEOProps = {
   }
   
   .sticker-9 {
-    top: 236px;
-    left: calc(50% - 130px);
-    transform: rotate(-5deg);
+    top: 220px;
+    left: 46%;
+    transform: translateX(-50%) rotate(-5deg);
     z-index: 15;
   }
   
   .sticker-10 {
-    top: 318px;
-    left: 50%;
+    top: 300px;
+    left: 54%;
     transform: translateX(-50%) rotate(4deg);
     z-index: 15;
   }
@@ -1180,20 +1175,20 @@ const seo: SEOProps = {
   
   .magazine-mini img {
     display: block;
-    width: 112px;
+    width: 140px;
     height: auto;
     border-radius: 4px;
   }
   
   .magazine-1 {
-    bottom: 12px;
-    left: 2px;
+    bottom: 40px;
+    left: 10px;
     transform: rotate(-8deg);
   }
   
   .magazine-2 {
-    bottom: 10px;
-    right: 2px;
+    bottom: 30px;
+    right: 15px;
     transform: rotate(6deg);
   }
   
@@ -1219,22 +1214,22 @@ const seo: SEOProps = {
   }
   
   .badge-1 {
-    bottom: 155px;
-    left: 178px;
+    bottom: 80px;
+    left: 170px;
     transform: rotate(-6deg);
     z-index: 16;
   }
   
   .badge-2 {
-    top: 4px;
-    right: 220px;
+    top: 25px;
+    right: 170px;
     transform: rotate(4deg);
     z-index: 16;
   }
   
   .badge-3 {
-    bottom: 158px;
-    right: 178px;
+    bottom: 85px;
+    right: 170px;
     transform: rotate(-3deg);
     z-index: 16;
   }
@@ -1395,10 +1390,6 @@ const seo: SEOProps = {
     .sticker {
       padding: 6px 8px;
       max-width: 130px;
-    }
-    /* Paid yearly spots may carry longer names; keep organic chips compact for the original 3-up cloud. */
-    .sticker[data-paid="true"] {
-      max-width: 190px;
     }
     .sticker-inner {
       gap: 5px;

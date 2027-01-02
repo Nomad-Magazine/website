@@ -1,12 +1,17 @@
 import { describe, expect, test } from 'bun:test'
 import {
   HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+  HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH,
+  HOMEPAGE_HERO_ORIGINAL_SLOT_TITLES,
   HOMEPAGE_HERO_SLOT_COUNT,
+  HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS,
+  HOMEPAGE_HERO_WIDEST_SLOT_INDEX,
   assignHomepageHeroSlots,
   buildHomepageHeroClientListings,
   buildHomepageHeroPool,
   homepageHeroLogoAvailable,
   homepageHeroNeedsDarkLogo,
+  homepageHeroSlotMaxTitleLength,
   isHomepageHeroPaidActive,
   loadHomepageHeroPaidSlots,
   pickHomepageHeroSwap,
@@ -60,6 +65,16 @@ describe('homepage hero paid window', () => {
   })
 })
 
+describe('homepage hero slot footprints', () => {
+  test('slot max lengths are original titles + 2 and widest is Remote First Jobs', () => {
+    expect(HOMEPAGE_HERO_ORIGINAL_SLOT_TITLES).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
+    expect(HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS[0]).toBe('Zenvify'.length + 2)
+    expect(HOMEPAGE_HERO_WIDEST_SLOT_INDEX).toBe(4)
+    expect(homepageHeroSlotMaxTitleLength(4)).toBe('Remote First Jobs'.length + 2)
+    expect(HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH).toBe(homepageHeroSlotMaxTitleLength(4))
+  })
+})
+
 describe('homepage hero pool filtering', () => {
   test('keeps logo listings and drops empty images / long titles / duplicate titles', () => {
     const pool = buildHomepageHeroPool([
@@ -67,7 +82,7 @@ describe('homepage hero pool filtering', () => {
       entry({ id: 'b', title: 'No Logo', image: '' }),
       entry({
         id: 'c',
-        title: 'This Title Is Way Too Long',
+        title: 'This Title Is Way Too Long For Any Slot',
         image: '/images/madeira-remote-logo.webp',
       }),
       entry({ id: 'd', title: 'zenvify', image: '/images/madeira-remote-logo.webp' }),
@@ -95,7 +110,7 @@ describe('homepage hero pool filtering', () => {
 })
 
 describe('homepage hero selection', () => {
-  test('fills slots with a random organic mix from the pool', () => {
+  test('fills slots with a random organic mix from the pool within per-slot limits', () => {
     const entries = manyEntries(40)
     const first = selectHomepageHeroChips({
       entries,
@@ -110,6 +125,9 @@ describe('homepage hero selection', () => {
     expect(first.chips).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
     expect(second.chips).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
     expect(first.chips.every((chip) => chip.image)).toBe(true)
+    first.chips.forEach((chip, index) => {
+      expect(chip.title.length).toBeLessThanOrEqual(homepageHeroSlotMaxTitleLength(index))
+    })
     expect(first.chips.map((c) => c.id).join(',')).not.toBe(second.chips.map((c) => c.id).join(','))
   })
 
@@ -135,19 +153,37 @@ describe('homepage hero selection', () => {
       paidSlots: [
         { listingId: 'paid-a', start: '2026-01-01', end: '2026-12-31' },
         { listingId: 'paid-b', start: '2026-01-01', end: '2026-12-31' },
-        { listingId: 'paid-c', start: '2026-01-01', end: '2026-12-31' },
+        { listingId: 'paid-c', start: '2026-01-01', end: '2026-12-31', label: 'Find Coliving' },
       ],
       now: new Date('2026-06-15T00:00:00Z'),
       random: () => 0.2,
       visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
     })
     expect(paidIds.sort()).toEqual(['paid-a', 'paid-b', 'paid-c'])
-    expect(chips[0].paid).toBe(true)
-    expect(chips[1].paid).toBe(true)
     expect(chips[2].paid).toBe(false) // sticker-3 hidden on desktop
-    expect(chips[3].paid).toBe(true)
     expect(chips.filter((chip) => chip.paid)).toHaveLength(3)
-    expect(chips.find((chip) => chip.id === 'paid-c')?.title).toBe('Find Your Coliving')
+    expect(chips.find((chip) => chip.id === 'paid-c')?.title).toBe('Find Coliving')
+  })
+
+  test('oversized paid without label still lands in the widest visible slot', () => {
+    const entries = [
+      entry({
+        id: 'paid-long',
+        title: 'Find Your Coliving Spot Today',
+        image: '/images/madeira-remote-logo.webp',
+      }),
+      ...manyEntries(20),
+    ]
+    const { chips } = selectHomepageHeroChips({
+      entries,
+      paidSlots: [{ listingId: 'paid-long', start: '2026-01-01', end: '2026-12-31' }],
+      now: new Date('2026-06-15T00:00:00Z'),
+      random: () => 0,
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+    })
+    expect(chips[HOMEPAGE_HERO_WIDEST_SLOT_INDEX].id).toBe('paid-long')
+    expect(chips[HOMEPAGE_HERO_WIDEST_SLOT_INDEX].paid).toBe(true)
+    expect(chips[2].paid).toBe(false)
   })
 
   test('assignHomepageHeroSlots never puts paid into hidden indexes', () => {
@@ -244,6 +280,7 @@ describe('homepage hero swap picks', () => {
     expect(selected.chips.some((chip) => chip.id === swap.next.id)).toBe(false)
     expect(swap.next.paid).toBe(false)
     expect(swap.slotIndex).not.toBe(2)
+    expect(swap.next.title.length).toBeLessThanOrEqual(homepageHeroSlotMaxTitleLength(swap.slotIndex))
   })
 
   test('visibleIndexes never picks a hidden slot', () => {

@@ -68,16 +68,9 @@ function applyChipList(nodes: HTMLAnchorElement[], chips: HomepageHeroChip[]) {
   })
 }
 
-/** Freeze each chip's box after first paint so mobile flex swaps don't reflow neighbours. */
-function reserveChipSizes(nodes: HTMLAnchorElement[]) {
-  nodes.forEach((node) => {
-    if (node.dataset.sizeReserved === 'true') return
-    const rect = node.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) return
-    node.style.minWidth = `${Math.ceil(rect.width)}px`
-    node.style.minHeight = `${Math.ceil(rect.height)}px`
-    node.dataset.sizeReserved = 'true'
-  })
+/** Absolute collage (desktop). Flex wrap layouts get a fresh mix per load only — no live swaps. */
+function isAbsoluteDesktopLayout(): boolean {
+  return window.matchMedia('(min-width: 1200px)').matches
 }
 
 function startHomepageHeroRotation() {
@@ -86,6 +79,7 @@ function startHomepageHeroRotation() {
   if (!data || !collage) return
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const desktopLayout = window.matchMedia('(min-width: 1200px)')
   let chipNodes = Array.from(collage.querySelectorAll<HTMLAnchorElement>('[data-hero-chip]'))
   if (chipNodes.length === 0) return
 
@@ -100,20 +94,17 @@ function startHomepageHeroRotation() {
       visibleIndexes: visibleChipIndexes(chipNodes),
     })
     applyChipList(chipNodes, chips)
-    reserveChipSizes(chipNodes)
     return chips
   }
 
   let chips = runReconcile()
-  // After fonts/layout settle, reserve again so min sizes match final content-sized chips.
-  window.requestAnimationFrame(() => reserveChipSizes(chipNodes))
 
   let swapTimer: ReturnType<typeof setInterval> | null = null
   let paidTimer: ReturnType<typeof setInterval> | null = null
   let swapping = false
 
   const swapOnce = () => {
-    if (swapping || document.hidden || reducedMotion.matches) return
+    if (swapping || document.hidden || reducedMotion.matches || !isAbsoluteDesktopLayout()) return
     chips = runReconcile()
 
     const pick = pickHomepageHeroSwap({
@@ -135,7 +126,6 @@ function startHomepageHeroRotation() {
     const commit = () => {
       applyChip(node, pick.next)
       chips[pick.slotIndex] = pick.next
-      reserveChipSizes([node])
     }
 
     if (!inner) {
@@ -166,7 +156,7 @@ function startHomepageHeroRotation() {
   }
 
   const startSwapTimer = () => {
-    if (swapTimer || document.hidden || reducedMotion.matches) return
+    if (swapTimer || document.hidden || reducedMotion.matches || !isAbsoluteDesktopLayout()) return
     swapTimer = setInterval(swapOnce, data.swapMs || 4200)
   }
 
@@ -206,7 +196,13 @@ function startHomepageHeroRotation() {
     else startSwapTimer()
   })
 
-  // Reduced-motion users still get paid window updates, just without animated swaps.
+  desktopLayout.addEventListener('change', () => {
+    chips = runReconcile()
+    if (!isAbsoluteDesktopLayout()) stopSwapTimer()
+    else startSwapTimer()
+  })
+
+  // Reduced-motion + flex layouts still get paid window updates; animated swaps are desktop-only.
   startPaidTimer()
   startSwapTimer()
 }
