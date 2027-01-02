@@ -35,7 +35,7 @@ async function waitForSpotlight(page) {
         document.getElementById('directory-spotlight-track-home') ||
         document.getElementById('directory-spotlight-track')
       if (!track) return false
-      const count = track.querySelectorAll('a[role="listitem"]').length
+      const count = track.querySelectorAll('[role="listitem"]').length
       return track.getAttribute('aria-busy') === 'false' && count >= 4
     }, { timeout: 45000 })
     .catch(() => {})
