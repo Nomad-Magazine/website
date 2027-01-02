@@ -517,6 +517,11 @@ const confirmablePublished = listings.filter((l) => Boolean(l.published) && !isL
                 View listing
               </a>
             )}
+            {publiclyVisible && (
+              <a class="link" href="/console/badges/#featured">
+                Add directory badge
+              </a>
+            )}
             {hidden && (
               <button
                 type="button"

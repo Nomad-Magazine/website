@@ -8,7 +8,8 @@
     "seo:check:local": "seo-checker",
     "dev": "wrangler types && astro dev",
     "start": "wrangler types && astro dev",
-    "build": "wrangler types && node scripts/cache-directory-logos.mjs && astro check && astro build",
+    "generate:featured-badges": "bun scripts/generate-featured-directory-badges.mjs",
+    "build": "wrangler types && node scripts/cache-directory-logos.mjs && bun scripts/generate-featured-directory-badges.mjs && astro check && astro build",
     "preview": "wrangler types && astro preview",
     "format": "prettier --write '**/*' --ignore-unknown"
   },
