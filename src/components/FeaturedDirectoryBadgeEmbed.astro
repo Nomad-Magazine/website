@@ -1,66 +1,73 @@
 ---
 import {
   FEATURED_BADGE_ALT,
-  FEATURED_BADGE_HEIGHT,
+  FEATURED_BADGE_BAR_LABEL,
   FEATURED_BADGE_PLACEMENT_HINT,
   FEATURED_BADGE_PLATFORM_TIPS,
-  FEATURED_BADGE_WIDTH,
+  FEATURED_BADGE_SIZE,
+  FEATURED_BADGE_TILE_LABEL,
   featuredBadgeAssetPath,
   featuredBadgeEmbed,
-  type FeaturedBadgeVariant,
+  resolveFeaturedBadgeCategory,
 } from '~/utils/directory-featured-badge'
 
 interface Props {
   listingPublicId: string
   listingTitle: string
+  listingCategory: string
 }
 
-const { listingPublicId, listingTitle } = Astro.props
+const { listingPublicId, listingTitle, listingCategory } = Astro.props
+const category = resolveFeaturedBadgeCategory(listingCategory)
 const fieldId = `featured-embed-${listingPublicId}`
-const lightEmbed = featuredBadgeEmbed(listingPublicId, 'light')
-const darkEmbed = featuredBadgeEmbed(listingPublicId, 'dark')
-const lightPngEmbed = featuredBadgeEmbed(listingPublicId, 'light', 'png')
-const darkPngEmbed = featuredBadgeEmbed(listingPublicId, 'dark', 'png')
+const tileEmbed = featuredBadgeEmbed(listingPublicId, category, 'tile')
+const barEmbed = featuredBadgeEmbed(listingPublicId, category, 'bar')
+const tilePngEmbed = featuredBadgeEmbed(listingPublicId, category, 'tile', 'png')
+const barPngEmbed = featuredBadgeEmbed(listingPublicId, category, 'bar', 'png')
 const heading = listingTitle.trim() || 'Your listing'
+const tileSize = FEATURED_BADGE_SIZE.tile
+const barSize = FEATURED_BADGE_SIZE.bar
 ---
 
 <section
   class="featured-badge-embed"
   data-featured-badge-section
   data-listing-id={listingPublicId}
+  data-listing-category={category}
   aria-labelledby={`${fieldId}-heading`}
 >
   <h3 id={`${fieldId}-heading`}>{heading}</h3>
+  <p class="muted featured-badge-category">Category: {category}</p>
 
   <div class="featured-badge-preview-row" data-featured-preview-wrap>
-    <div class="featured-badge-preview" data-featured-preview="light">
+    <div class="featured-badge-preview featured-badge-preview--light" data-featured-preview="tile">
       <img
-        src={featuredBadgeAssetPath('light')}
+        src={featuredBadgeAssetPath(category, 'tile')}
         alt={FEATURED_BADGE_ALT}
-        width={FEATURED_BADGE_WIDTH}
-        height={FEATURED_BADGE_HEIGHT}
+        width={tileSize.width}
+        height={tileSize.height}
         loading="lazy"
         decoding="async"
       />
     </div>
-    <div class="featured-badge-preview" data-featured-preview="dark" hidden>
+    <div class="featured-badge-preview featured-badge-preview--light" data-featured-preview="bar" hidden>
       <img
-        src={featuredBadgeAssetPath('dark')}
+        src={featuredBadgeAssetPath(category, 'bar')}
         alt={FEATURED_BADGE_ALT}
-        width={FEATURED_BADGE_WIDTH}
-        height={FEATURED_BADGE_HEIGHT}
+        width={barSize.width}
+        height={barSize.height}
         loading="lazy"
         decoding="async"
       />
     </div>
   </div>
 
-  <div class="featured-badge-variant-toggle" role="group" aria-label="Badge colour">
-    <button type="button" class="button secondary" data-featured-variant="light" aria-pressed="true">
-      Light
+  <div class="featured-badge-format-toggle" role="group" aria-label="Badge format">
+    <button type="button" class="button secondary" data-featured-format="tile" aria-pressed="true">
+      {FEATURED_BADGE_TILE_LABEL}
     </button>
-    <button type="button" class="button secondary" data-featured-variant="dark" aria-pressed="false">
-      Dark
+    <button type="button" class="button secondary" data-featured-format="bar" aria-pressed="false">
+      {FEATURED_BADGE_BAR_LABEL}
     </button>
   </div>
 
@@ -72,10 +79,10 @@ const heading = listingTitle.trim() || 'Your listing'
     spellcheck="false"
     class="badge-code"
     data-featured-code
-    data-embed-light={lightEmbed}
-    data-embed-dark={darkEmbed}
-    data-embed-light-png={lightPngEmbed}
-    data-embed-dark-png={darkPngEmbed}>{lightEmbed}</textarea
+    data-embed-tile={tileEmbed}
+    data-embed-bar={barEmbed}
+    data-embed-tile-png={tilePngEmbed}
+    data-embed-bar-png={barPngEmbed}>{tileEmbed}</textarea
   >
   <div class="featured-badge-actions">
     <button type="button" hidden class="badge-copy" data-copy-featured={fieldId}>Copy embed code</button>
@@ -100,9 +107,9 @@ const heading = listingTitle.trim() || 'Your listing'
     </ul>
     <p class="muted">
       PNG files (for builders that prefer them):{' '}
-      <a class="link" href={featuredBadgeAssetPath('light', 'png')}>light</a>
+      <a class="link" href={featuredBadgeAssetPath(category, 'tile', 'png')}>award tile</a>
       {' · '}
-      <a class="link" href={featuredBadgeAssetPath('dark', 'png')}>dark</a>
+      <a class="link" href={featuredBadgeAssetPath(category, 'bar', 'png')}>compact bar</a>
     </p>
   </details>
 </section>
@@ -113,7 +120,11 @@ const heading = listingTitle.trim() || 'Your listing'
     min-width: 0;
   }
   .featured-badge-embed h3 {
+    margin: 0 0 4px;
+  }
+  .featured-badge-category {
     margin: 0 0 8px;
+    font-size: 14px;
   }
   .featured-badge-preview-row {
     margin: 16px 0;
@@ -122,22 +133,20 @@ const heading = listingTitle.trim() || 'Your listing'
     display: inline-flex;
     padding: 16px;
     border-radius: 8px;
-    background: #e7e5e4;
-  }
-  .featured-badge-preview[data-featured-preview='dark'] {
-    background: #1c1917;
+    background: #f5f5f4;
   }
   .featured-badge-preview img {
     display: block;
     max-width: 100%;
     height: auto;
   }
-  .featured-badge-variant-toggle {
+  .featured-badge-format-toggle {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 16px;
   }
-  .featured-badge-variant-toggle .button[aria-pressed='true'] {
+  .featured-badge-format-toggle .button[aria-pressed='true'] {
     background: #1c1917;
     color: #fafaf9;
     border-color: #1c1917;
@@ -174,7 +183,7 @@ const heading = listingTitle.trim() || 'Your listing'
     color: #131513;
     cursor: pointer;
   }
-  :is(.badge-copy, .badge-code, .featured-badge-variant-toggle .button):focus-visible {
+  :is(.badge-copy, .badge-code, .featured-badge-format-toggle .button):focus-visible {
     outline: 3px solid #facc15;
     outline-offset: 4px;
   }
@@ -235,24 +244,24 @@ const heading = listingTitle.trim() || 'Your listing'
     const maybeField = section.querySelector<HTMLTextAreaElement>('[data-featured-code]')
     if (!(maybeField instanceof HTMLTextAreaElement)) return
     const field: HTMLTextAreaElement = maybeField
-    let variant: FeaturedBadgeVariant = 'light'
-    type FeaturedBadgeVariant = 'light' | 'dark'
+    let format: FeaturedBadgeFormat = 'tile'
+    type FeaturedBadgeFormat = 'tile' | 'bar'
 
-    const setVariant = (next: FeaturedBadgeVariant) => {
-      variant = next
-      field.value = next === 'dark' ? field.dataset.embedDark || '' : field.dataset.embedLight || ''
+    const setFormat = (next: FeaturedBadgeFormat) => {
+      format = next
+      field.value = next === 'bar' ? field.dataset.embedBar || '' : field.dataset.embedTile || ''
       section.querySelectorAll<HTMLElement>('[data-featured-preview]').forEach((preview) => {
         preview.hidden = preview.dataset.featuredPreview !== next
       })
-      section.querySelectorAll<HTMLButtonElement>('[data-featured-variant]').forEach((button) => {
-        button.setAttribute('aria-pressed', button.dataset.featuredVariant === next ? 'true' : 'false')
+      section.querySelectorAll<HTMLButtonElement>('[data-featured-format]').forEach((button) => {
+        button.setAttribute('aria-pressed', button.dataset.featuredFormat === next ? 'true' : 'false')
       })
     }
 
-    section.querySelectorAll<HTMLButtonElement>('[data-featured-variant]').forEach((button) => {
+    section.querySelectorAll<HTMLButtonElement>('[data-featured-format]').forEach((button) => {
       button.addEventListener('click', () => {
-        const next = button.dataset.featuredVariant === 'dark' ? 'dark' : 'light'
-        setVariant(next)
+        const next = button.dataset.featuredFormat === 'bar' ? 'bar' : 'tile'
+        setFormat(next)
       })
     })
 
@@ -278,16 +287,15 @@ const heading = listingTitle.trim() || 'Your listing'
     }
 
     copySvg?.addEventListener('click', () => {
-      const text = variant === 'dark' ? field.dataset.embedDark || field.value : field.dataset.embedLight || field.value
+      const text = format === 'bar' ? field.dataset.embedBar || field.value : field.dataset.embedTile || field.value
       field.value = text
-      void copyText(text, variant)
+      void copyText(text, format)
     })
 
     copyPng?.addEventListener('click', () => {
-      const text =
-        variant === 'dark' ? field.dataset.embedDarkPng || '' : field.dataset.embedLightPng || ''
+      const text = format === 'bar' ? field.dataset.embedBarPng || '' : field.dataset.embedTilePng || ''
       if (text) field.value = text
-      void copyText(text, variant === 'dark' ? 'dark_png' : 'light_png')
+      void copyText(text, format === 'bar' ? 'bar_png' : 'tile_png')
     })
   })
 </script>

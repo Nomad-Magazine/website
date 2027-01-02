@@ -7,7 +7,7 @@ export type DirectoryFeaturedBadgeEvent =
   | 'directory_featured_badge_section_view'
   | 'directory_featured_badge_snippet_copy'
 
-export type FeaturedBadgeAnalyticsVariant = 'light' | 'dark' | 'light_png' | 'dark_png'
+export type FeaturedBadgeAnalyticsVariant = 'tile' | 'bar' | 'tile_png' | 'bar_png'
 
 type Gtag = (command: 'event', name: string, params: Record<string, unknown>) => void
 

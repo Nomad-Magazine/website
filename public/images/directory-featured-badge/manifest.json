@@ -1,0 +1,868 @@
+{
+  "year": 2027,
+  "generatedAt": "2027-01-02T13:13:04.235Z",
+  "categories": [
+    {
+      "label": "Accommodation",
+      "slug": "accommodation",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-accommodation.svg",
+        "tilePng2x": "tile-accommodation@2x.png",
+        "barSvg": "bar-accommodation.svg",
+        "barPng2x": "bar-accommodation@2x.png"
+      },
+      "categoryFit": {
+        "text": "Accommodation",
+        "size": 7.0967,
+        "width": 53,
+        "shrunk": true,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Accommodation App",
+      "slug": "accommodation-app",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-accommodation-app.svg",
+        "tilePng2x": "tile-accommodation-app@2x.png",
+        "barSvg": "bar-accommodation-app.svg",
+        "barPng2x": "bar-accommodation-app@2x.png"
+      },
+      "categoryFit": {
+        "text": "Accom. App",
+        "size": 9.3,
+        "width": 51.627,
+        "shrunk": false,
+        "shortened": true,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "App",
+      "slug": "app",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-app.svg",
+        "tilePng2x": "tile-app@2x.png",
+        "barSvg": "bar-app.svg",
+        "barPng2x": "bar-app@2x.png"
+      },
+      "categoryFit": {
+        "text": "App",
+        "size": 9.3,
+        "width": 17.279,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Blog",
+      "slug": "blog",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-blog.svg",
+        "tilePng2x": "tile-blog@2x.png",
+        "barSvg": "bar-blog.svg",
+        "barPng2x": "bar-blog@2x.png"
+      },
+      "categoryFit": {
+        "text": "Blog",
+        "size": 9.3,
+        "width": 18.605,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Book Store",
+      "slug": "book-store",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-book-store.svg",
+        "tilePng2x": "tile-book-store@2x.png",
+        "barSvg": "bar-book-store.svg",
+        "barPng2x": "bar-book-store@2x.png"
+      },
+      "categoryFit": {
+        "text": "Book Store",
+        "size": 9.3,
+        "width": 45.941,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Cafe",
+      "slug": "cafe",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-cafe.svg",
+        "tilePng2x": "tile-cafe@2x.png",
+        "barSvg": "bar-cafe.svg",
+        "barPng2x": "bar-cafe@2x.png"
+      },
+      "categoryFit": {
+        "text": "Cafe",
+        "size": 9.3,
+        "width": 19.912,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Citizenship",
+      "slug": "citizenship",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-citizenship.svg",
+        "tilePng2x": "tile-citizenship@2x.png",
+        "barSvg": "bar-citizenship.svg",
+        "barPng2x": "bar-citizenship@2x.png"
+      },
+      "categoryFit": {
+        "text": "Citizenship",
+        "size": 9.3,
+        "width": 46.913,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Coaching",
+      "slug": "coaching",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-coaching.svg",
+        "tilePng2x": "tile-coaching@2x.png",
+        "barSvg": "bar-coaching.svg",
+        "barPng2x": "bar-coaching@2x.png"
+      },
+      "categoryFit": {
+        "text": "Coaching",
+        "size": 9.3,
+        "width": 40.165,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Coliving",
+      "slug": "coliving",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-coliving.svg",
+        "tilePng2x": "tile-coliving@2x.png",
+        "barSvg": "bar-coliving.svg",
+        "barPng2x": "bar-coliving@2x.png"
+      },
+      "categoryFit": {
+        "text": "Coliving",
+        "size": 9.3,
+        "width": 33.903,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Coliving Service",
+      "slug": "coliving-service",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-coliving-service.svg",
+        "tilePng2x": "tile-coliving-service@2x.png",
+        "barSvg": "bar-coliving-service.svg",
+        "barPng2x": "bar-coliving-service@2x.png"
+      },
+      "categoryFit": {
+        "text": "Coliving Service",
+        "size": 7.3242,
+        "width": 53,
+        "shrunk": true,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Community",
+      "slug": "community",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-community.svg",
+        "tilePng2x": "tile-community@2x.png",
+        "barSvg": "bar-community.svg",
+        "barPng2x": "bar-community@2x.png"
+      },
+      "categoryFit": {
+        "text": "Community",
+        "size": 9.3,
+        "width": 48.82,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Community Platform",
+      "slug": "community-platform",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-community-platform.svg",
+        "tilePng2x": "tile-community-platform@2x.png",
+        "barSvg": "bar-community-platform.svg",
+        "barPng2x": "bar-community-platform@2x.png"
+      },
+      "categoryFit": {
+        "text": "Comm. Platform",
+        "size": 7.2223,
+        "width": 53,
+        "shrunk": true,
+        "shortened": true,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Conference",
+      "slug": "conference",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-conference.svg",
+        "tilePng2x": "tile-conference@2x.png",
+        "barSvg": "bar-conference.svg",
+        "barPng2x": "bar-conference@2x.png"
+      },
+      "categoryFit": {
+        "text": "Conference",
+        "size": 9.3,
+        "width": 49.529,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Coworking",
+      "slug": "coworking",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-coworking.svg",
+        "tilePng2x": "tile-coworking@2x.png",
+        "barSvg": "bar-coworking.svg",
+        "barPng2x": "bar-coworking@2x.png"
+      },
+      "categoryFit": {
+        "text": "Coworking",
+        "size": 9.3,
+        "width": 45.769,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": true
+      }
+    },
+    {
+      "label": "Dating",
+      "slug": "dating",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-dating.svg",
+        "tilePng2x": "tile-dating@2x.png",
+        "barSvg": "bar-dating.svg",
+        "barPng2x": "bar-dating@2x.png"
+      },
+      "categoryFit": {
+        "text": "Dating",
+        "size": 9.3,
+        "width": 27.464,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Destination",
+      "slug": "destination",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-destination.svg",
+        "tilePng2x": "tile-destination@2x.png",
+        "barSvg": "bar-destination.svg",
+        "barPng2x": "bar-destination@2x.png"
+      },
+      "categoryFit": {
+        "text": "Destination",
+        "size": 9.3,
+        "width": 47.808,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Education",
+      "slug": "education",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-education.svg",
+        "tilePng2x": "tile-education@2x.png",
+        "barSvg": "bar-education.svg",
+        "barPng2x": "bar-education@2x.png"
+      },
+      "categoryFit": {
+        "text": "Education",
+        "size": 9.3,
+        "width": 42.013,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "eSim",
+      "slug": "esim",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-esim.svg",
+        "tilePng2x": "tile-esim@2x.png",
+        "barSvg": "bar-esim.svg",
+        "barPng2x": "bar-esim@2x.png"
+      },
+      "categoryFit": {
+        "text": "eSim",
+        "size": 9.3,
+        "width": 20.92,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Events",
+      "slug": "events",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-events.svg",
+        "tilePng2x": "tile-events@2x.png",
+        "barSvg": "bar-events.svg",
+        "barPng2x": "bar-events@2x.png"
+      },
+      "categoryFit": {
+        "text": "Events",
+        "size": 9.3,
+        "width": 28.731,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Freelance",
+      "slug": "freelance",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-freelance.svg",
+        "tilePng2x": "tile-freelance@2x.png",
+        "barSvg": "bar-freelance.svg",
+        "barPng2x": "bar-freelance@2x.png"
+      },
+      "categoryFit": {
+        "text": "Freelance",
+        "size": 9.3,
+        "width": 41.341,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Fulfillment",
+      "slug": "fulfillment",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-fulfillment.svg",
+        "tilePng2x": "tile-fulfillment@2x.png",
+        "barSvg": "bar-fulfillment.svg",
+        "barPng2x": "bar-fulfillment@2x.png"
+      },
+      "categoryFit": {
+        "text": "Fulfillment",
+        "size": 9.3,
+        "width": 43.567,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Game",
+      "slug": "game",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-game.svg",
+        "tilePng2x": "tile-game@2x.png",
+        "barSvg": "bar-game.svg",
+        "barPng2x": "bar-game@2x.png"
+      },
+      "categoryFit": {
+        "text": "Game",
+        "size": 9.3,
+        "width": 24.853,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Health",
+      "slug": "health",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-health.svg",
+        "tilePng2x": "tile-health@2x.png",
+        "barSvg": "bar-health.svg",
+        "barPng2x": "bar-health@2x.png"
+      },
+      "categoryFit": {
+        "text": "Health",
+        "size": 9.3,
+        "width": 27.364,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Hostel",
+      "slug": "hostel",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-hostel.svg",
+        "tilePng2x": "tile-hostel@2x.png",
+        "barSvg": "bar-hostel.svg",
+        "barPng2x": "bar-hostel@2x.png"
+      },
+      "categoryFit": {
+        "text": "Hostel",
+        "size": 9.3,
+        "width": 27.033,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Insurance",
+      "slug": "insurance",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-insurance.svg",
+        "tilePng2x": "tile-insurance@2x.png",
+        "barSvg": "bar-insurance.svg",
+        "barPng2x": "bar-insurance@2x.png"
+      },
+      "categoryFit": {
+        "text": "Insurance",
+        "size": 9.3,
+        "width": 41.482,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Investment",
+      "slug": "investment",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-investment.svg",
+        "tilePng2x": "tile-investment@2x.png",
+        "barSvg": "bar-investment.svg",
+        "barPng2x": "bar-investment@2x.png"
+      },
+      "categoryFit": {
+        "text": "Investment",
+        "size": 9.3,
+        "width": 47.322,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Job Platform",
+      "slug": "job-platform",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-job-platform.svg",
+        "tilePng2x": "tile-job-platform@2x.png",
+        "barSvg": "bar-job-platform.svg",
+        "barPng2x": "bar-job-platform@2x.png"
+      },
+      "categoryFit": {
+        "text": "Job Platform",
+        "size": 9.2417,
+        "width": 53,
+        "shrunk": true,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Legal & Taxes",
+      "slug": "legal-taxes",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-legal-taxes.svg",
+        "tilePng2x": "tile-legal-taxes@2x.png",
+        "barSvg": "bar-legal-taxes.svg",
+        "barPng2x": "bar-legal-taxes@2x.png"
+      },
+      "categoryFit": {
+        "text": "Legal & Taxes",
+        "size": 8.5072,
+        "width": 53,
+        "shrunk": true,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Media",
+      "slug": "media",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-media.svg",
+        "tilePng2x": "tile-media@2x.png",
+        "barSvg": "bar-media.svg",
+        "barPng2x": "bar-media@2x.png"
+      },
+      "categoryFit": {
+        "text": "Media",
+        "size": 9.3,
+        "width": 25.793,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Other",
+      "slug": "other",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-other.svg",
+        "tilePng2x": "tile-other@2x.png",
+        "barSvg": "bar-other.svg",
+        "barPng2x": "bar-other@2x.png"
+      },
+      "categoryFit": {
+        "text": "Other",
+        "size": 9.3,
+        "width": 23.899,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Photography",
+      "slug": "photography",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-photography.svg",
+        "tilePng2x": "tile-photography@2x.png",
+        "barSvg": "bar-photography.svg",
+        "barPng2x": "bar-photography@2x.png"
+      },
+      "categoryFit": {
+        "text": "Photography",
+        "size": 9.0529,
+        "width": 53,
+        "shrunk": true,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Platform",
+      "slug": "platform",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-platform.svg",
+        "tilePng2x": "tile-platform@2x.png",
+        "barSvg": "bar-platform.svg",
+        "barPng2x": "bar-platform@2x.png"
+      },
+      "categoryFit": {
+        "text": "Platform",
+        "size": 9.3,
+        "width": 35.756,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Podcast",
+      "slug": "podcast",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-podcast.svg",
+        "tilePng2x": "tile-podcast@2x.png",
+        "barSvg": "bar-podcast.svg",
+        "barPng2x": "bar-podcast@2x.png"
+      },
+      "categoryFit": {
+        "text": "Podcast",
+        "size": 9.3,
+        "width": 34.385,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Publishing Software",
+      "slug": "publishing-software",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-publishing-software.svg",
+        "tilePng2x": "tile-publishing-software@2x.png",
+        "barSvg": "bar-publishing-software.svg",
+        "barPng2x": "bar-publishing-software@2x.png"
+      },
+      "categoryFit": {
+        "text": "Pub. Software",
+        "size": 8.315,
+        "width": 53,
+        "shrunk": true,
+        "shortened": true,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Rentals",
+      "slug": "rentals",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-rentals.svg",
+        "tilePng2x": "tile-rentals@2x.png",
+        "barSvg": "bar-rentals.svg",
+        "barPng2x": "bar-rentals@2x.png"
+      },
+      "categoryFit": {
+        "text": "Rentals",
+        "size": 9.3,
+        "width": 31.224,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Retreats",
+      "slug": "retreats",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-retreats.svg",
+        "tilePng2x": "tile-retreats@2x.png",
+        "barSvg": "bar-retreats.svg",
+        "barPng2x": "bar-retreats@2x.png"
+      },
+      "categoryFit": {
+        "text": "Retreats",
+        "size": 9.3,
+        "width": 35.488,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Service",
+      "slug": "service",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-service.svg",
+        "tilePng2x": "tile-service@2x.png",
+        "barSvg": "bar-service.svg",
+        "barPng2x": "bar-service@2x.png"
+      },
+      "categoryFit": {
+        "text": "Service",
+        "size": 9.3,
+        "width": 31.433,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "Software",
+      "slug": "software",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-software.svg",
+        "tilePng2x": "tile-software@2x.png",
+        "barSvg": "bar-software.svg",
+        "barPng2x": "bar-software@2x.png"
+      },
+      "categoryFit": {
+        "text": "Software",
+        "size": 9.3,
+        "width": 38.299,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    },
+    {
+      "label": "TravelTech",
+      "slug": "traveltech",
+      "year": 2027,
+      "files": {
+        "tileSvg": "tile-traveltech.svg",
+        "tilePng2x": "tile-traveltech@2x.png",
+        "barSvg": "bar-traveltech.svg",
+        "barPng2x": "bar-traveltech@2x.png"
+      },
+      "categoryFit": {
+        "text": "TravelTech",
+        "size": 9.3,
+        "width": 47.708,
+        "shrunk": false,
+        "shortened": false,
+        "ellipsis": false,
+        "exact": false
+      }
+    }
+  ],
+  "fitIssues": [
+    {
+      "label": "Accommodation",
+      "slug": "accommodation",
+      "displayText": "Accommodation",
+      "size": 7.0967,
+      "shrunk": true,
+      "shortened": false,
+      "ellipsis": false,
+      "width": 53
+    },
+    {
+      "label": "Accommodation App",
+      "slug": "accommodation-app",
+      "displayText": "Accom. App",
+      "size": 9.3,
+      "shrunk": false,
+      "shortened": true,
+      "ellipsis": false,
+      "width": 51.627
+    },
+    {
+      "label": "Coliving Service",
+      "slug": "coliving-service",
+      "displayText": "Coliving Service",
+      "size": 7.3242,
+      "shrunk": true,
+      "shortened": false,
+      "ellipsis": false,
+      "width": 53
+    },
+    {
+      "label": "Community Platform",
+      "slug": "community-platform",
+      "displayText": "Comm. Platform",
+      "size": 7.2223,
+      "shrunk": true,
+      "shortened": true,
+      "ellipsis": false,
+      "width": 53
+    },
+    {
+      "label": "Job Platform",
+      "slug": "job-platform",
+      "displayText": "Job Platform",
+      "size": 9.2417,
+      "shrunk": true,
+      "shortened": false,
+      "ellipsis": false,
+      "width": 53
+    },
+    {
+      "label": "Legal & Taxes",
+      "slug": "legal-taxes",
+      "displayText": "Legal & Taxes",
+      "size": 8.5072,
+      "shrunk": true,
+      "shortened": false,
+      "ellipsis": false,
+      "width": 53
+    },
+    {
+      "label": "Photography",
+      "slug": "photography",
+      "displayText": "Photography",
+      "size": 9.0529,
+      "shrunk": true,
+      "shortened": false,
+      "ellipsis": false,
+      "width": 53
+    },
+    {
+      "label": "Publishing Software",
+      "slug": "publishing-software",
+      "displayText": "Pub. Software",
+      "size": 8.315,
+      "shrunk": true,
+      "shortened": true,
+      "ellipsis": false,
+      "width": 53
+    }
+  ]
+}

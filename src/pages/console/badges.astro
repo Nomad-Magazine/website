@@ -16,7 +16,7 @@ import {
 const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
 let awards: DirectoryAward[] = [],
   error = '',
-  publishedListings: { publicId: string; title: string }[] = []
+  publishedListings: { publicId: string; title: string; category: string }[] = []
 try {
   const { listings } = await loadWorkspace(supabase)
   publishedListings = listings
@@ -24,6 +24,7 @@ try {
     .map((listing) => ({
       publicId: listing.legacy_id || listing.id,
       title: listing.published?.title || listing.draft.title,
+      category: listing.published?.category || listing.draft.category || 'Other',
     }))
   for (const listing of listings) {
     // Page through each owned listing so older earned badges remain available.
@@ -65,7 +66,11 @@ try {
   )}
   {publishedListings.map((listing) => (
     <section class="panel">
-      <FeaturedDirectoryBadgeEmbed listingPublicId={listing.publicId} listingTitle={listing.title} />
+      <FeaturedDirectoryBadgeEmbed
+        listingPublicId={listing.publicId}
+        listingTitle={listing.title}
+        listingCategory={listing.category}
+      />
     </section>
   ))}
 

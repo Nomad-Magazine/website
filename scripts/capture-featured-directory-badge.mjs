@@ -297,6 +297,31 @@ async function renderApprovalEmailShot(page, outfile, width, height) {
   await page.screenshot({ path: outfile, fullPage: true, animations: 'disabled' })
 }
 
+/** Real-size tile + bar on a sample footer (light or dark). */
+async function renderFooterBadgeShot(page, outfile, theme) {
+  const tile = path.join(root, 'public/images/directory-featured-badge/tile-coliving.svg')
+  const bar = path.join(root, 'public/images/directory-featured-badge/bar-coliving.svg')
+  const tileSvg = await readFile(tile, 'utf8')
+  const barSvg = await readFile(bar, 'utf8')
+  const bg = theme === 'dark' ? '#171817' : '#f5f5f4'
+  const fg = theme === 'dark' ? '#e7e5e4' : '#29251b'
+  const muted = theme === 'dark' ? '#a8a29e' : '#78716c'
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;background:${bg};font-family:Georgia,serif;color:${fg};">
+  <footer style="max-width:720px;margin:0 auto;padding:48px 32px 40px;">
+    <p style="margin:0 0 8px;font-size:18px;font-weight:700;">Harbor Desk Coliving</p>
+    <p style="margin:0 0 28px;font-size:14px;color:${muted};">Quiet desks · Lisbon</p>
+    <p style="margin:0 0 12px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:${muted};">Award tile</p>
+    <div style="margin:0 0 28px;line-height:0;">${tileSvg}</div>
+    <p style="margin:0 0 12px;font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:${muted};">Compact bar</p>
+    <div style="margin:0;line-height:0;">${barSvg}</div>
+  </footer>
+</body></html>`
+  await page.setViewportSize({ width: 800, height: 700 })
+  await page.setContent(html, { waitUntil: 'networkidle' })
+  await page.screenshot({ path: outfile, fullPage: true, animations: 'disabled' })
+}
+
 await mkdir(outDir, { recursive: true })
 // Drop leftover mockup HTML from the first pass.
 for (const stale of [
@@ -414,6 +439,15 @@ try {
       await renderApprovalEmailShot(page, path.join(outDir, emailName), width, Math.max(height, 900))
       files.push(emailName)
       console.log('wrote', emailName)
+    }
+  }
+
+  if (phase === 'after') {
+    for (const theme of ['light', 'dark']) {
+      const name = `after-footer-${theme}.png`
+      await renderFooterBadgeShot(page, path.join(outDir, name), theme)
+      files.push(name)
+      console.log('wrote', name)
     }
   }
 
