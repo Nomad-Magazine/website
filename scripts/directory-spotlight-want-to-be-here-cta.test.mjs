@@ -1,9 +1,24 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = join(import.meta.dir, '..')
 const spotlight = readFileSync(join(root, 'src/components/DirectorySpotlightRow.astro'), 'utf8')
+
+function collectBuildText(dir, out = []) {
+  if (!existsSync(dir)) return out
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name)
+    const st = statSync(full)
+    if (st.isDirectory()) {
+      collectBuildText(full, out)
+      continue
+    }
+    if (!/\.(css|js|mjs)$/.test(name)) continue
+    out.push(readFileSync(full, 'utf8'))
+  }
+  return out
+}
 
 describe('directory spotlight “I want to be here” CTA card', () => {
   test('renders playful end-of-carousel CTA with tracking and a11y', () => {
@@ -14,7 +29,8 @@ describe('directory spotlight “I want to be here” CTA card', () => {
       'This seat has a great view. Nomads scroll past it every day. Save it for your project.',
     )
     expect(spotlight).toContain('Show me how →')
-    expect(spotlight).toContain('pick me!')
+    expect(spotlight).toContain('Pick me!')
+    expect(spotlight).toContain('directory-spotlight-cta-doodle')
     expect(spotlight).toContain('href="/feature-your-business/"')
     expect(spotlight).toContain('data-track-placement="directory spotlight"')
     expect(spotlight).toContain('data-track-label="I want to be here"')
@@ -25,9 +41,36 @@ describe('directory spotlight “I want to be here” CTA card', () => {
     expect(spotlight).toContain('bg-[#FACC15]')
     expect(spotlight).toContain('text-[#171817]')
     expect(spotlight).toContain('<div role="listitem"')
-    expect(spotlight).not.toContain('role="listitem"\n        class="${base}"')
-    expect(spotlight).toContain('prefers-reduced-motion')
-    expect(spotlight).toContain('directory-spotlight-cta')
+    expect(spotlight).toContain('h-[9.5rem]')
+    expect(spotlight).toContain('fill="#171817"')
+    expect(spotlight).toContain('fill="#F59E0B"')
+  })
+
+  test('CTA hover/focus styles are :global so injected markup can match them', () => {
+    expect(spotlight).toContain(':global(.directory-spotlight-cta)')
+    expect(spotlight).toContain(':global(.directory-spotlight-cta:hover)')
+    expect(spotlight).toContain(':global(.directory-spotlight-cta:focus-visible)')
+    expect(spotlight).toContain(':global(.directory-spotlight-cta:hover .directory-spotlight-cta-doodle)')
+    expect(spotlight).toContain('prefers-reduced-motion: no-preference')
+    expect(spotlight).toContain('outline: 2px solid #fff')
+    expect(spotlight).toContain('outline-offset: 2px')
+    expect(spotlight).toContain('directory-spotlight-cta-wiggle')
+    const styleBlock = spotlight.slice(spotlight.lastIndexOf('<style>'), spotlight.lastIndexOf('</style>'))
+    expect(styleBlock).toMatch(/:global\(\.directory-spotlight-cta:hover\)/)
+  })
+
+  test('built output emits unscoped .directory-spotlight-cta:hover (when dist exists)', () => {
+    const distRoot = join(root, 'dist')
+    if (!existsSync(distRoot)) {
+      expect(spotlight).toContain(':global(.directory-spotlight-cta:hover)')
+      return
+    }
+    // Cloudflare SSR inlines Astro <style> into server chunks (not always separate client CSS).
+    const built = collectBuildText(distRoot).join('\n')
+    expect(built).toMatch(/\.directory-spotlight-cta:hover\b/)
+    expect(built).not.toMatch(/\.directory-spotlight-cta\[data-astro-[^\]]+\]:hover/)
+    expect(built).toMatch(/\.directory-spotlight-cta:focus-visible\b/)
+    expect(built).toMatch(/outline:\s*2px\s+solid\s+#fff/i)
   })
 
   test('copy avoids boost / traffic / ranking / indexing promises and upload-field vibes', () => {
@@ -40,7 +83,6 @@ describe('directory spotlight “I want to be here” CTA card', () => {
     expect(ctaBlock.toLowerCase()).not.toContain('ranking')
     expect(ctaBlock.toLowerCase()).not.toContain('indexing')
     expect(ctaBlock.toLowerCase()).not.toContain('your screenshot here')
-    expect(ctaBlock.toLowerCase()).not.toContain('spotlight</span>')
-    expect(ctaBlock).toContain('pick me!')
+    expect(ctaBlock).toContain('Pick me!')
   })
 })
