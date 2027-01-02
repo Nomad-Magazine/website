@@ -17,14 +17,15 @@ Edit `homepage-hero-paid.json` and append to `slots`:
 
 - `listingId` — directory listing id (SmartSuite / managed id), same as `#listing-<id>`
 - `start` / `end` — inclusive `YYYY-MM-DD` (UTC date)
-- `label` — optional short display name on the chip. Use when the listing title is longer than the collage can hold without changing the original layout
+- `label` — **recommended** short display name on the chip when the listing title is wider than the original collage footprint (uppercase runs wider than the same character count). Prefer setting `label` rather than relying on auto-shorten
 - Active slots are placed into **visible** sticker slots that fit the display title (desktop hides sticker-3; small mobile hides sticker-9/10). They are **not** packed into a fixed “first N” array prefix
-- If a paid display title fits no visible slot, it still takes the **widest** visible slot (originally “Remote First Jobs”, max **19** characters including a +2 margin). Prefer a shorter `label` instead of relying on that fallback
+- If a paid display title (label or listing title) is still wider than every visible slot, it is **auto-shortened** to the leading words that fit the widest slot (no ellipsis) and a build/runtime warning is logged. A short `label` is the supported way to control the copy
 - After `end`, the listing drops out automatically (checked on each request and in the browser) — no manual deploy required to expire
 - The listing must be published and have a logo to appear
+- Dark logo tiles follow the **listing/brand title** (and listing id), never the paid `label` — e.g. Falmouth University stays dark even when labeled `Falmouth`
 
 Leave `"slots": []` when none are sold.
 
-## Display-title length limit
+## Display-title width limit
 
-Organic chips are capped per slot to the original title length + 2 characters so the collage stays pixel-identical to the designed layout. Paid chips should stay within the same footprint via `label` when needed. Hard ceiling for the widest slot: **19 characters**.
+Organic chips are capped per slot by estimated rendered width of the original chip title (plus a small margin), not raw character count — so wide uppercase names cannot overflow the border. Paid chips should stay within the same footprint via `label` when needed. The widest original chip is “Remote First Jobs”.

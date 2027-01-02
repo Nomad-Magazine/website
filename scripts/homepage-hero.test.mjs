@@ -1,23 +1,26 @@
 import { describe, expect, test } from 'bun:test'
 import {
   HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
-  HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH,
   HOMEPAGE_HERO_ORIGINAL_SLOT_TITLES,
   HOMEPAGE_HERO_SLOT_COUNT,
-  HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS,
+  HOMEPAGE_HERO_SLOT_MAX_TITLE_WIDTH_EM,
   HOMEPAGE_HERO_WIDEST_SLOT_INDEX,
+  HOMEPAGE_HERO_WIDEST_SLOT_MAX_WIDTH_EM,
   assignHomepageHeroSlots,
   buildHomepageHeroClientListings,
   buildHomepageHeroPool,
+  estimateHomepageHeroTitleWidthEm,
   homepageHeroLogoAvailable,
   homepageHeroNeedsDarkLogo,
-  homepageHeroSlotMaxTitleLength,
+  homepageHeroTitleFitsSlot,
+  homepageHeroTitleFitsWidestSlot,
   isHomepageHeroPaidActive,
   loadHomepageHeroPaidSlots,
   pickHomepageHeroSwap,
   reconcileHomepageHeroChips,
   selectHomepageHeroChips,
   serializeHomepageHeroClientData,
+  shortenHomepageHeroTitleToWidth,
 } from '../src/utils/homepage-hero.ts'
 
 function entry(overrides = {}) {
@@ -39,7 +42,7 @@ function manyEntries(count, { titlePrefix = 'Brand' } = {}) {
   return Array.from({ length: count }, (_, i) =>
     entry({
       id: `id-${i}`,
-      title: `${titlePrefix}${String(i).padStart(2, '0')}`.slice(0, 15),
+      title: `${titlePrefix}${String(i).padStart(2, '0')}`.slice(0, 12),
       image: '/images/madeira-remote-logo.webp',
     }),
   )
@@ -66,23 +69,36 @@ describe('homepage hero paid window', () => {
 })
 
 describe('homepage hero slot footprints', () => {
-  test('slot max lengths are original titles + 2 and widest is Remote First Jobs', () => {
+  test('slot max widths come from original titles and widest is Remote First Jobs', () => {
     expect(HOMEPAGE_HERO_ORIGINAL_SLOT_TITLES).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
-    expect(HOMEPAGE_HERO_SLOT_MAX_TITLE_LENGTHS[0]).toBe('Zenvify'.length + 2)
     expect(HOMEPAGE_HERO_WIDEST_SLOT_INDEX).toBe(4)
-    expect(homepageHeroSlotMaxTitleLength(4)).toBe('Remote First Jobs'.length + 2)
-    expect(HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH).toBe(homepageHeroSlotMaxTitleLength(4))
+    expect(HOMEPAGE_HERO_SLOT_MAX_TITLE_WIDTH_EM[4]).toBe(HOMEPAGE_HERO_WIDEST_SLOT_MAX_WIDTH_EM)
+    expect(homepageHeroTitleFitsSlot('Remote First Jobs', 4)).toBe(true)
+    expect(homepageHeroTitleFitsWidestSlot('START2BEE COWORKING')).toBe(false)
+    expect(
+      estimateHomepageHeroTitleWidthEm('START2BEE COWORKING'),
+    ).toBeGreaterThan(estimateHomepageHeroTitleWidthEm('start2bee coworking'))
+  })
+
+  test('shorten keeps leading words that fit the widest slot', () => {
+    const short = shortenHomepageHeroTitleToWidth(
+      'START2BEE COWORKING SPACE NETWORK',
+      HOMEPAGE_HERO_WIDEST_SLOT_MAX_WIDTH_EM,
+    )
+    expect(homepageHeroTitleFitsWidestSlot(short)).toBe(true)
+    expect(short.length).toBeGreaterThan(0)
+    expect(short.includes('…')).toBe(false)
   })
 })
 
 describe('homepage hero pool filtering', () => {
-  test('keeps logo listings and drops empty images / long titles / duplicate titles', () => {
+  test('keeps logo listings and drops empty images / wide titles / duplicate titles', () => {
     const pool = buildHomepageHeroPool([
       entry({ id: 'a', title: 'Zenvify', image: '/images/madeira-remote-logo.webp' }),
       entry({ id: 'b', title: 'No Logo', image: '' }),
       entry({
         id: 'c',
-        title: 'This Title Is Way Too Long For Any Slot',
+        title: 'START2BEE COWORKING SPACE',
         image: '/images/madeira-remote-logo.webp',
       }),
       entry({ id: 'd', title: 'zenvify', image: '/images/madeira-remote-logo.webp' }),
@@ -99,6 +115,8 @@ describe('homepage hero pool filtering', () => {
     expect(homepageHeroNeedsDarkLogo('Anytime Mailbox')).toBe(true)
     expect(homepageHeroNeedsDarkLogo('Planit')).toBe(true)
     expect(homepageHeroNeedsDarkLogo("LET'S GO eSIM")).toBe(true)
+    expect(homepageHeroNeedsDarkLogo('Falmouth University')).toBe(true)
+    expect(homepageHeroNeedsDarkLogo('Falmouth')).toBe(false)
     expect(homepageHeroNeedsDarkLogo('Zenvify')).toBe(false)
     const pool = buildHomepageHeroPool([
       entry({ id: 'missing', title: 'Missing', image: '/images/directory-logos/does-not-exist.webp' }),
@@ -110,7 +128,7 @@ describe('homepage hero pool filtering', () => {
 })
 
 describe('homepage hero selection', () => {
-  test('fills slots with a random organic mix from the pool within per-slot limits', () => {
+  test('fills slots with a random organic mix from the pool within per-slot width limits', () => {
     const entries = manyEntries(40)
     const first = selectHomepageHeroChips({
       entries,
@@ -126,12 +144,12 @@ describe('homepage hero selection', () => {
     expect(second.chips).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
     expect(first.chips.every((chip) => chip.image)).toBe(true)
     first.chips.forEach((chip, index) => {
-      expect(chip.title.length).toBeLessThanOrEqual(homepageHeroSlotMaxTitleLength(index))
+      expect(homepageHeroTitleFitsSlot(chip.title, index)).toBe(true)
     })
     expect(first.chips.map((c) => c.id).join(',')).not.toBe(second.chips.map((c) => c.id).join(','))
   })
 
-  test('places active paid into visible slots and skips desktop-hidden sticker-3', () => {
+  test('places active paid into visible slots, keeps brand darkLogo with label, skips sticker-3', () => {
     const entries = manyEntries(30)
     entries[5] = entry({
       id: 'paid-a',
@@ -145,7 +163,7 @@ describe('homepage hero selection', () => {
     })
     entries[7] = entry({
       id: 'paid-c',
-      title: 'Find Your Coliving',
+      title: 'Falmouth University',
       image: '/images/madeira-remote-logo.webp',
     })
     const { chips, paidIds } = selectHomepageHeroChips({
@@ -153,23 +171,25 @@ describe('homepage hero selection', () => {
       paidSlots: [
         { listingId: 'paid-a', start: '2026-01-01', end: '2026-12-31' },
         { listingId: 'paid-b', start: '2026-01-01', end: '2026-12-31' },
-        { listingId: 'paid-c', start: '2026-01-01', end: '2026-12-31', label: 'Find Coliving' },
+        { listingId: 'paid-c', start: '2026-01-01', end: '2026-12-31', label: 'Falmouth' },
       ],
       now: new Date('2026-06-15T00:00:00Z'),
       random: () => 0.2,
       visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
     })
     expect(paidIds.sort()).toEqual(['paid-a', 'paid-b', 'paid-c'])
-    expect(chips[2].paid).toBe(false) // sticker-3 hidden on desktop
+    expect(chips[2].paid).toBe(false)
     expect(chips.filter((chip) => chip.paid)).toHaveLength(3)
-    expect(chips.find((chip) => chip.id === 'paid-c')?.title).toBe('Find Coliving')
+    const falmouth = chips.find((chip) => chip.id === 'paid-c')
+    expect(falmouth?.title).toBe('Falmouth')
+    expect(falmouth?.darkLogo).toBe(true)
   })
 
-  test('oversized paid without label still lands in the widest visible slot', () => {
+  test('oversized paid without label is auto-shortened to fit the widest slot', () => {
     const entries = [
       entry({
         id: 'paid-long',
-        title: 'Find Your Coliving Spot Today',
+        title: 'START2BEE COWORKING SPACE NETWORK',
         image: '/images/madeira-remote-logo.webp',
       }),
       ...manyEntries(20),
@@ -181,15 +201,31 @@ describe('homepage hero selection', () => {
       random: () => 0,
       visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
     })
-    expect(chips[HOMEPAGE_HERO_WIDEST_SLOT_INDEX].id).toBe('paid-long')
-    expect(chips[HOMEPAGE_HERO_WIDEST_SLOT_INDEX].paid).toBe(true)
+    const paid = chips.find((chip) => chip.id === 'paid-long')
+    expect(paid?.paid).toBe(true)
+    expect(homepageHeroTitleFitsWidestSlot(paid.title)).toBe(true)
+    expect(paid.title).not.toBe('START2BEE COWORKING SPACE NETWORK')
     expect(chips[2].paid).toBe(false)
   })
 
   test('assignHomepageHeroSlots never puts paid into hidden indexes', () => {
     const paid = [
-      { id: 'p1', title: 'P1', image: '/x.webp', href: '/n/#listing-p1', paid: true, darkLogo: false },
-      { id: 'p2', title: 'P2', image: '/x.webp', href: '/n/#listing-p2', paid: true, darkLogo: false },
+      {
+        id: 'p1',
+        title: 'P1',
+        image: '/x.webp',
+        href: '/n/#listing-p1',
+        paid: true,
+        darkLogo: false,
+      },
+      {
+        id: 'p2',
+        title: 'P2',
+        image: '/x.webp',
+        href: '/n/#listing-p2',
+        paid: true,
+        darkLogo: false,
+      },
     ]
     const organic = manyEntries(12).map((row) => ({
       id: row.id,
@@ -280,7 +316,7 @@ describe('homepage hero swap picks', () => {
     expect(selected.chips.some((chip) => chip.id === swap.next.id)).toBe(false)
     expect(swap.next.paid).toBe(false)
     expect(swap.slotIndex).not.toBe(2)
-    expect(swap.next.title.length).toBeLessThanOrEqual(homepageHeroSlotMaxTitleLength(swap.slotIndex))
+    expect(homepageHeroTitleFitsSlot(swap.next.title, swap.slotIndex)).toBe(true)
   })
 
   test('visibleIndexes never picks a hidden slot', () => {
@@ -340,6 +376,45 @@ describe('homepage hero reconcile paid window', () => {
     expect(reconciled).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
   })
 
+  test('keeps Falmouth University dark tile when display label is Falmouth after reconcile', () => {
+    const entries = [
+      entry({
+        id: 'falmouth',
+        title: 'Falmouth University',
+        image: '/images/madeira-remote-logo.webp',
+      }),
+      ...manyEntries(20),
+    ]
+    const selected = selectHomepageHeroChips({
+      entries,
+      paidSlots: [
+        { listingId: 'falmouth', start: '2026-01-01', end: '2026-12-31', label: 'Falmouth' },
+      ],
+      now: new Date('2026-06-15T00:00:00Z'),
+      random: () => 0.2,
+    })
+    expect(selected.chips.find((chip) => chip.id === 'falmouth')?.darkLogo).toBe(true)
+
+    // Simulate client DOM chips that only know the display label on the title node.
+    const domLike = selected.chips.map((chip) =>
+      chip.id === 'falmouth' ? { ...chip, title: 'Falmouth', darkLogo: false } : chip,
+    )
+    const listings = buildHomepageHeroClientListings(entries)
+    const reconciled = reconcileHomepageHeroChips({
+      chips: domLike,
+      entries: listings,
+      paidSlots: [
+        { listingId: 'falmouth', start: '2026-01-01', end: '2026-12-31', label: 'Falmouth' },
+      ],
+      now: new Date('2026-06-15T00:00:00Z'),
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+      random: () => 0.2,
+    })
+    const falmouth = reconciled.find((chip) => chip.id === 'falmouth')
+    expect(falmouth?.title).toBe('Falmouth')
+    expect(falmouth?.darkLogo).toBe(true)
+  })
+
   test('moves paid chips out of hidden sticker slots', () => {
     const entries = manyEntries(20)
     entries[0] = entry({ id: 'paid-a', title: 'Paid A', image: '/images/madeira-remote-logo.webp' })
@@ -370,10 +445,11 @@ describe('homepage hero reconcile paid window', () => {
 })
 
 describe('homepage hero client payload', () => {
-  test('client listings are slim and JSON escapes script breakers', () => {
+  test('client listings are slim, include darkLogo, and JSON escapes script breakers', () => {
     const listings = buildHomepageHeroClientListings([
       entry({ id: 'a', title: 'Safe', image: '/images/madeira-remote-logo.webp' }),
       entry({ id: 'b', title: 'Nope', image: '' }),
+      entry({ id: 'c', title: 'Falmouth University', image: '/images/madeira-remote-logo.webp' }),
     ])
     expect(listings).toEqual([
       {
@@ -381,10 +457,26 @@ describe('homepage hero client payload', () => {
         title: 'Safe',
         image: '/images/madeira-remote-logo.webp',
         href: '/nomad_directory/#listing-a',
+        darkLogo: false,
+      },
+      {
+        id: 'c',
+        title: 'Falmouth University',
+        image: '/images/madeira-remote-logo.webp',
+        href: '/nomad_directory/#listing-c',
+        darkLogo: true,
       },
     ])
     const json = serializeHomepageHeroClientData({
-      listings: [{ id: 'x', title: '</script>Hi', image: '/x.webp', href: '/nomad_directory/#listing-x' }],
+      listings: [
+        {
+          id: 'x',
+          title: '</script>Hi',
+          image: '/x.webp',
+          href: '/nomad_directory/#listing-x',
+          darkLogo: false,
+        },
+      ],
     })
     expect(json.includes('<')).toBe(false)
     expect(json.includes('\\u003c/script>')).toBe(true)
