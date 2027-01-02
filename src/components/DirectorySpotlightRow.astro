@@ -189,9 +189,9 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       <!-- round-capped arm; start inside the body so the join stays soft -->
       <path d="M74 82c16-20 24-32 30-42" fill="none" stroke="#171817" stroke-width="16" stroke-linecap="round"/>
       <!-- mitten fully below the sign, gripping the stick -->
-      <ellipse cx="116" cy="44" rx="14" ry="11" fill="#171817"/>
-      <ellipse cx="128" cy="40" rx="6.5" ry="8" fill="#171817"/>
-      <rect x="113" y="24" width="5" height="18" rx="2" fill="#171817"/>
+      <ellipse cx="116" cy="48" rx="14" ry="11" fill="#171817"/>
+      <ellipse cx="128" cy="44" rx="6.5" ry="8" fill="#171817"/>
+      <rect x="113" y="28" width="5" height="18" rx="2" fill="#171817"/>
       <circle cx="42" cy="86" r="5.5" fill="#FACC15"/>
       <circle cx="66" cy="86" r="5.5" fill="#FACC15"/>
       <circle cx="43.5" cy="87" r="2.2" fill="#171817"/>
@@ -199,8 +199,9 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       <ellipse cx="34" cy="98" rx="6" ry="4" fill="#F59E0B"/>
       <ellipse cx="74" cy="98" rx="6" ry="4" fill="#F59E0B"/>
       <path d="M46 106c5 6 14 6 20 0" fill="none" stroke="#FACC15" stroke-width="3.5" stroke-linecap="round"/>
-      <rect x="96" y="1" width="56" height="24" rx="8" fill="#fff" stroke="#171817" stroke-width="3"/>
-      <text x="124" y="18" text-anchor="middle" fill="#171817" font-size="11" font-family="system-ui,sans-serif" font-weight="800">Pick me!</text>
+      <!-- y>=4 so the 3px stroke stays inside the viewBox -->
+      <rect x="96" y="4" width="56" height="24" rx="8" fill="#fff" stroke="#171817" stroke-width="3"/>
+      <text x="124" y="21" text-anchor="middle" fill="#171817" font-size="11" font-family="system-ui,sans-serif" font-weight="800">Pick me!</text>
       <!-- sparkles on the left / above head only -->
       <path d="M28 40l1.8 4L34 46l-4.2 1.8L28 52l-1.8-4.2L22 46l4.2-1.8z" fill="#171817"/>
       <path d="M62 26l1.5 3.2L67 31l-3.5 1.5L62 36l-1.5-3.5L57 31l3.5-1.5z" fill="#171817"/>
@@ -218,9 +219,9 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
             ${doodle}
           </div>
           <div class="flex min-h-[6.25rem] flex-1 flex-col gap-2 p-3 pt-1">
-            <h3 class="line-clamp-2 text-sm font-bold text-[#171817]">🙋 I want to be here!</h3>
-            <p class="line-clamp-3 text-xs leading-relaxed text-[#171817]/80">This seat has a great view. Nomads scroll past it every day. Save it for your project.</p>
-            <span class="mt-auto inline-flex items-center gap-1 text-xs font-bold text-[#171817] underline decoration-[#171817]/35 underline-offset-2 group-hover:decoration-[#171817]">
+            <h3 class="line-clamp-2 text-sm font-bold text-[#171817]">I want to be here!</h3>
+            <p class="line-clamp-3 text-xs leading-relaxed text-[#171817]/80">This seat has a great view. Nomads scroll past it every day. Claim it for your project.</p>
+            <span class="mt-auto inline-flex w-fit items-center justify-center rounded-lg bg-[#171817] px-3 py-1.5 text-xs font-bold text-[#FACC15] transition-colors group-hover:bg-black">
               Show me how →
             </span>
           </div>

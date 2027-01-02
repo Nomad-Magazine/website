@@ -24,11 +24,16 @@ describe('directory spotlight “I want to be here” CTA card', () => {
   test('renders playful end-of-carousel CTA with tracking and a11y', () => {
     expect(spotlight).toContain('renderWantToBeHereCard')
     expect(spotlight).toContain('data-spotlight-cta="want-to-be-here"')
-    expect(spotlight).toContain('🙋 I want to be here!')
+    expect(spotlight).toContain('>I want to be here!</h3>')
+    expect(spotlight).not.toContain('🙋 I want to be here!')
     expect(spotlight).toContain(
-      'This seat has a great view. Nomads scroll past it every day. Save it for your project.',
+      'This seat has a great view. Nomads scroll past it every day. Claim it for your project.',
     )
+    expect(spotlight).not.toContain('Save it for your project.')
     expect(spotlight).toContain('Show me how →')
+    expect(spotlight).toContain('bg-[#171817]')
+    expect(spotlight).toContain('text-[#FACC15]')
+    expect(spotlight).toContain('rounded-lg bg-[#171817]')
     expect(spotlight).toContain('Pick me!')
     expect(spotlight).toContain('directory-spotlight-cta-doodle')
     expect(spotlight).toContain('href="/feature-your-business/"')
@@ -44,6 +49,7 @@ describe('directory spotlight “I want to be here” CTA card', () => {
     expect(spotlight).toContain('h-[9.5rem]')
     expect(spotlight).toContain('fill="#171817"')
     expect(spotlight).toContain('fill="#F59E0B"')
+    expect(spotlight).toContain('y="4"')
   })
 
   test('CTA hover/focus styles are :global so injected markup can match them', () => {
@@ -84,5 +90,6 @@ describe('directory spotlight “I want to be here” CTA card', () => {
     expect(ctaBlock.toLowerCase()).not.toContain('indexing')
     expect(ctaBlock.toLowerCase()).not.toContain('your screenshot here')
     expect(ctaBlock).toContain('Pick me!')
+    expect(ctaBlock).toContain('Claim it for your project.')
   })
 })
