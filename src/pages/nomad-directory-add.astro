@@ -426,6 +426,36 @@ const linkButton =
               <a href="mailto:hey@nomad-magazine.com" class="underline underline-offset-2 hover:text-gray-900">hey@nomad-magazine.com</a>.
             </p>
             <p id="logo-error" class:list={[errorClass, 'hidden']} role="alert"></p>
+
+            <div class="border-t border-gray-200 pt-5 space-y-3">
+              <div>
+                <h3 class="text-lg font-semibold text-gray-900">Website screenshot (optional)</h3>
+                <p class="text-gray-600 text-sm mt-1">Upload a screenshot of your homepage or app (16:10 works best). Skip it and we'll capture one automatically.</p>
+              </div>
+              <div class="flex flex-col sm:flex-row sm:items-start gap-4">
+                <div id="screenshot-preview-wrap" class="hidden shrink-0 overflow-hidden rounded-xl border border-gray-300 bg-gray-50">
+                  <img id="screenshot-image" alt="Your website screenshot preview" class="block h-auto w-40 object-cover" width="160" height="100" />
+                </div>
+                <div class="space-y-2">
+                  <label
+                    class={`relative ${secondaryButton} cursor-pointer focus-within:ring-2 focus-within:ring-yellow-400 focus-within:ring-offset-2 focus-within:ring-offset-white`}
+                  >
+                    Choose a screenshot
+                    <input
+                      id="screenshot"
+                      name="screenshot"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      aria-describedby="screenshot-hint screenshot-error"
+                    />
+                  </label>
+                  <button type="button" id="screenshot-remove" class="hidden block text-sm text-gray-600 underline hover:text-gray-900">Remove screenshot</button>
+                </div>
+              </div>
+              <p id="screenshot-hint" class={hintClass}>PNG, JPG or WebP under 10 MB — we convert to WebP (max 2 MB) and crop to the Spotlight card ratio.</p>
+              <p id="screenshot-error" class:list={[errorClass, 'hidden']} role="alert"></p>
+            </div>
           </section>
 
           {publishTiersEnabled && (
@@ -727,10 +757,12 @@ const linkButton =
   } from '~/utils/directory-publish-fee'
   import { DIRECTORY_EMAIL_OTP_FAILED_COPY } from '~/utils/directory-auth'
   import { convertListingLogoToWebpFile } from '~/utils/directory-listing-logo-convert'
+  import { convertListingScreenshotToWebpFile } from '~/utils/directory-listing-screenshot-convert'
   type Saved = {
     values: AddListingValues
     step: number
     logo: string
+    screenshot: string
     sentTo: string
     draftVersion?: number
   }
@@ -806,6 +838,7 @@ const linkButton =
           maxStep: ADD_LISTING_STEPS.length - 1,
         }),
         logo: typeof stored.saved.logo === 'string' ? stored.saved.logo : '',
+        screenshot: typeof stored.saved.screenshot === 'string' ? stored.saved.screenshot : '',
         sentTo: typeof stored.saved.sentTo === 'string' ? stored.saved.sentTo : '',
         draftVersion: ADD_LISTING_DRAFT_VERSION,
       }
@@ -814,6 +847,7 @@ const linkButton =
       values: mergeAddListingDraft(),
       step: 0,
       logo: '',
+      screenshot: '',
       sentTo: '',
       draftVersion: ADD_LISTING_DRAFT_VERSION,
     }
@@ -846,10 +880,10 @@ const linkButton =
       persistDraft(state)
       logoSaveFailed = false
     } catch {
-      // Storage full (large logo): keep everything except the logo.
+      // Storage full (large logo/screenshot): keep everything except media data URLs.
       try {
-        persistDraft({ ...state, logo: '' })
-        logoSaveFailed = Boolean(state.logo)
+        persistDraft({ ...state, logo: '', screenshot: '' })
+        logoSaveFailed = Boolean(state.logo || state.screenshot)
       } catch {
         /* Storage unavailable: progress lives only in this tab. */
       }
@@ -1005,6 +1039,19 @@ const linkButton =
     setPreviewLogo('card-logo', 'card-initial')
     setPreviewLogo('intro-card-logo', 'intro-card-initial')
     syncIntroListingPreview()
+    renderScreenshot()
+  }
+
+  function renderScreenshot() {
+    const wrap = byId('screenshot-preview-wrap')
+    const img = byId<HTMLImageElement>('screenshot-image')
+    const remove = byId('screenshot-remove')
+    if (img) {
+      if (state.screenshot) img.src = state.screenshot
+      else img.removeAttribute('src')
+    }
+    wrap.classList.toggle('hidden', !state.screenshot)
+    remove.classList.toggle('hidden', !state.screenshot)
   }
 
   function visitorHasListingPreview() {
@@ -1897,6 +1944,10 @@ const linkButton =
       const blob = await (await fetch(state.logo)).blob()
       body.set('logo', new File([blob], 'logo.webp', { type: 'image/webp' }))
     }
+    if (state.screenshot) {
+      const blob = await (await fetch(state.screenshot)).blob()
+      body.set('screenshot', new File([blob], 'screenshot.webp', { type: 'image/webp' }))
+    }
     try {
       const { response, data } = await postForm(body)
       if (response.status === 401) {
@@ -2101,6 +2152,47 @@ const linkButton =
     updateNextLabel()
   })
 
+  async function convertScreenshot(file: File): Promise<string> {
+    const webpFile = await convertListingScreenshotToWebpFile(file)
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        const value = String(reader.result || '')
+        if (!value.startsWith('data:image/webp')) {
+          reject(new Error("Your browser can't convert this image. Upload a WebP screenshot instead."))
+          return
+        }
+        resolve(value)
+      }
+      reader.onerror = () => reject(new Error('Could not read that image.'))
+      reader.readAsDataURL(webpFile)
+    })
+  }
+
+  byId<HTMLInputElement>('screenshot').addEventListener('change', async (event) => {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    const errorEl = byId('screenshot-error')
+    errorEl.classList.add('hidden')
+    if (!file) return
+    try {
+      state.screenshot = await convertScreenshot(file)
+      save()
+      renderScreenshot()
+    } catch (err) {
+      errorEl.textContent = err instanceof Error ? err.message : 'Could not read that image.'
+      errorEl.classList.remove('hidden')
+      renderScreenshot()
+    }
+    input.value = ''
+  })
+
+  byId('screenshot-remove').addEventListener('click', () => {
+    state.screenshot = ''
+    save()
+    renderScreenshot()
+  })
+
   form.addEventListener('input', (event) => {
     readForm()
     save()
@@ -2274,7 +2366,7 @@ const linkButton =
   })
   function startOverListing() {
     clearSaved()
-    Object.assign(state, { values: mergeAddListingDraft(), step: 0, logo: '', sentTo: '' })
+    Object.assign(state, { values: mergeAddListingDraft(), step: 0, logo: '', screenshot: '', sentTo: '' })
     history.replaceState(null, '', '/nomad-directory-add/')
     fillForm()
     showView('wizard')

@@ -5,7 +5,18 @@ import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
 import { LISTING_LOGO_ACCEPT, LISTING_LOGO_HINT } from '~/utils/directory-listing-logo'
-import { listingStatusChip, loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
+import { LISTING_SCREENSHOT_ACCEPT, LISTING_SCREENSHOT_HINT } from '~/utils/directory-listing-screenshot'
+import {
+  listingStatusChip,
+  loadWorkspace,
+  emptyListing,
+  textField,
+  uploadListingLogo,
+  uploadListingScreenshot,
+  workspaceError,
+  type ListingPayload,
+  type WorkspaceListing,
+} from '~/utils/directory-workspace'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
   data: { user },
@@ -25,7 +36,7 @@ try {
     Astro.response.status = 404
     error = 'Listing not found or not owned by this account.'
   }
-  if (listing) values = listing.draft
+  if (listing) values = { ...emptyListing, ...listing.draft }
 } catch (err) {
   error = workspaceError(err)
 }
@@ -35,6 +46,9 @@ if (Astro.request.method === 'POST' && !error) {
   try {
     const uploaded = await uploadListingLogo(client, user.id, form.get('logo'))
     values.image = uploaded || values.image
+    const uploadedScreenshot = await uploadListingScreenshot(client, user.id, form.get('screenshot_file'))
+    if (uploadedScreenshot) values.screenshot = uploadedScreenshot
+    else if (form.get('clear_screenshot') === '1') values.screenshot = ''
     const submitting = form.get('intent') === 'submit'
     // Never charge edits. Unpaid gated drafts must pay from console home before pending review.
     if (submitting && listing?.awaiting_publish_fee && !listing.published) {
@@ -97,6 +111,8 @@ if (Astro.request.method === 'POST' && !error) {
         <>
           <input type="hidden" name="version" value={listing?.version || 0} />
           <input type="hidden" name="image" value={values.image} />
+          <input type="hidden" name="screenshot" id="screenshot-value" value={values.screenshot} />
+          <input type="hidden" name="clear_screenshot" id="clear-screenshot" value="0" />
         </>
         <>
           <section class="panel">
@@ -166,6 +182,37 @@ if (Astro.request.method === 'POST' && !error) {
               <p id="logo-convert-error" class="notice error actions hidden" role="alert" hidden></p>
               {values.image && <img loading="lazy" decoding="async" src={directoryImageUrl(values.image)} alt="Current business logo" width="80" height="80" class="mt-4" />}
             </div>
+            <div class="field">
+              <label for="screenshot_file">Website screenshot (optional)</label>
+              <input
+                id="screenshot_file"
+                name="screenshot_file"
+                type="file"
+                accept={LISTING_SCREENSHOT_ACCEPT}
+                aria-describedby="screenshot-help screenshot-convert-status screenshot-convert-error"
+              />
+              <p class="muted" id="screenshot-help">{LISTING_SCREENSHOT_HINT}</p>
+              <p id="screenshot-convert-status" class="muted hidden" role="status" hidden></p>
+              <p id="screenshot-convert-error" class="notice error actions hidden" role="alert" hidden></p>
+              <div id="screenshot-preview-wrap" class:list={['mt-4', !values.screenshot && 'hidden']}>
+                {values.screenshot ? (
+                  <img
+                    id="screenshot-preview"
+                    loading="lazy"
+                    decoding="async"
+                    src={directoryImageUrl(values.screenshot)}
+                    alt="Current website screenshot"
+                    width="160"
+                    height="100"
+                  />
+                ) : (
+                  <img id="screenshot-preview" alt="Website screenshot preview" width="160" height="100" class="hidden" />
+                )}
+                <button type="button" id="screenshot-remove" class="link mt-2 block">
+                  Remove screenshot
+                </button>
+              </div>
+            </div>
           </section>
           <div class="actions">
             <>
@@ -189,32 +236,64 @@ if (Astro.request.method === 'POST' && !error) {
 <script>
   import { convertListingLogoToWebpFile } from '~/utils/directory-listing-logo-convert'
   import { isWebpLogoBytes } from '~/utils/directory-listing-logo'
+  import { convertListingScreenshotToWebpFile } from '~/utils/directory-listing-screenshot-convert'
+  import { isWebpScreenshotBytes } from '~/utils/directory-listing-screenshot'
 
   const formEl = document.querySelector('form[aria-label="Manage directory listing"]')
   const logoInputEl = document.getElementById('logo')
   const logoErrorEl = document.getElementById('logo-convert-error')
   const logoStatusEl = document.getElementById('logo-convert-status')
+  const shotInputEl = document.getElementById('screenshot_file')
+  const shotErrorEl = document.getElementById('screenshot-convert-error')
+  const shotStatusEl = document.getElementById('screenshot-convert-status')
+  const shotPreviewWrap = document.getElementById('screenshot-preview-wrap')
+  const shotPreview = document.getElementById('screenshot-preview')
+  const shotRemove = document.getElementById('screenshot-remove')
+  const shotValue = document.getElementById('screenshot-value')
+  const shotClear = document.getElementById('clear-screenshot')
+
   if (
     formEl instanceof HTMLFormElement &&
     logoInputEl instanceof HTMLInputElement &&
     logoErrorEl instanceof HTMLElement &&
-    logoStatusEl instanceof HTMLElement
+    logoStatusEl instanceof HTMLElement &&
+    shotInputEl instanceof HTMLInputElement &&
+    shotErrorEl instanceof HTMLElement &&
+    shotStatusEl instanceof HTMLElement &&
+    shotPreviewWrap instanceof HTMLElement &&
+    shotPreview instanceof HTMLImageElement &&
+    shotRemove instanceof HTMLButtonElement &&
+    shotValue instanceof HTMLInputElement &&
+    shotClear instanceof HTMLInputElement
   ) {
     const form = formEl
     const input = logoInputEl
     const errorEl = logoErrorEl
     const statusEl = logoStatusEl
+    const shotInput = shotInputEl
+    const shotErr = shotErrorEl
+    const shotStatus = shotStatusEl
+    const previewWrap = shotPreviewWrap
+    const previewImg = shotPreview
+    const clearShotField = shotClear
+    const shotPathField = shotValue
     const submitButtons = Array.from(document.querySelectorAll('[data-listing-submit]')).filter(
       (button): button is HTMLButtonElement => button instanceof HTMLButtonElement,
     )
 
     let converting = false
     let selectionToken = 0
+    let shotToken = 0
     /** When true, submit is blocked so an invalid pick cannot silently keep the old logo. */
     let logoBlocked = false
+    let shotBlocked = false
 
     function setSubmitEnabled(enabled: boolean) {
       for (const button of submitButtons) button.disabled = !enabled
+    }
+
+    function maybeEnableSubmit() {
+      if (!converting && !logoBlocked && !shotBlocked) setSubmitEnabled(true)
     }
 
     function showLogoError(message: string) {
@@ -235,10 +314,28 @@ if (Astro.request.method === 'POST' && !error) {
       logoBlocked = false
     }
 
-    function setPreparing(active: boolean) {
+    function showShotError(message: string) {
+      shotErr.textContent = message
+      shotErr.hidden = false
+      shotErr.classList.remove('hidden')
+      shotStatus.textContent = ''
+      shotStatus.hidden = true
+      shotStatus.classList.add('hidden')
+      shotBlocked = true
+      setSubmitEnabled(false)
+    }
+
+    function clearShotError() {
+      shotErr.textContent = ''
+      shotErr.hidden = true
+      shotErr.classList.add('hidden')
+      shotBlocked = false
+    }
+
+    function setPreparing(active: boolean, label = 'Preparing logo…') {
       converting = active
       if (active) {
-        statusEl.textContent = 'Preparing logo…'
+        statusEl.textContent = label
         statusEl.hidden = false
         statusEl.classList.remove('hidden')
         setSubmitEnabled(false)
@@ -246,8 +343,35 @@ if (Astro.request.method === 'POST' && !error) {
         statusEl.textContent = ''
         statusEl.hidden = true
         statusEl.classList.add('hidden')
-        if (!logoBlocked) setSubmitEnabled(true)
+        maybeEnableSubmit()
       }
+    }
+
+    function setShotPreparing(active: boolean) {
+      converting = active
+      if (active) {
+        shotStatus.textContent = 'Preparing screenshot…'
+        shotStatus.hidden = false
+        shotStatus.classList.remove('hidden')
+        setSubmitEnabled(false)
+      } else {
+        shotStatus.textContent = ''
+        shotStatus.hidden = true
+        shotStatus.classList.add('hidden')
+        maybeEnableSubmit()
+      }
+    }
+
+    function showShotPreview(src: string) {
+      previewImg.src = src
+      previewImg.classList.remove('hidden')
+      previewWrap.classList.remove('hidden')
+    }
+
+    function hideShotPreview() {
+      previewImg.removeAttribute('src')
+      previewImg.classList.add('hidden')
+      previewWrap.classList.add('hidden')
     }
 
     async function replaceInputWithWebp(file: File, token: number) {
@@ -262,13 +386,29 @@ if (Astro.request.method === 'POST' && !error) {
       return true
     }
 
+    async function replaceShotWithWebp(file: File, token: number) {
+      const webp = await convertListingScreenshotToWebpFile(file)
+      if (token !== shotToken) return false
+      const bytes = new Uint8Array(await webp.arrayBuffer())
+      if (!isWebpScreenshotBytes(bytes)) {
+        throw new Error("Your browser can't convert this image. Upload a WebP screenshot instead.")
+      }
+      if (token !== shotToken) return false
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([bytes], 'screenshot.webp', { type: 'image/webp' }))
+      shotInput.files = transfer.files
+      showShotPreview(URL.createObjectURL(webp))
+      clearShotField.value = '0'
+      return true
+    }
+
     input.addEventListener('change', async () => {
       const token = ++selectionToken
       clearLogoError()
       const file = input.files?.[0]
       if (!file) {
         setPreparing(false)
-        setSubmitEnabled(true)
+        maybeEnableSubmit()
         return
       }
       setPreparing(true)
@@ -285,25 +425,77 @@ if (Astro.request.method === 'POST' && !error) {
       }
     })
 
-    form.addEventListener('submit', async (event) => {
-      if (converting || logoBlocked) {
-        event.preventDefault()
-        if (logoBlocked && !errorEl.textContent) showLogoError('Fix the logo before saving.')
+    shotInput.addEventListener('change', async () => {
+      const token = ++shotToken
+      clearShotError()
+      const file = shotInput.files?.[0]
+      if (!file) {
+        setShotPreparing(false)
+        maybeEnableSubmit()
         return
       }
-      const file = input.files?.[0]
-      if (!file) return
-      const probe = new Uint8Array(await file.slice(0, 12).arrayBuffer())
-      if (isWebpLogoBytes(probe) && file.name.endsWith('.webp')) return
+      setShotPreparing(true)
+      try {
+        const ok = await replaceShotWithWebp(file, token)
+        if (!ok || token !== shotToken) return
+        clearShotError()
+      } catch (err) {
+        if (token !== shotToken) return
+        shotInput.value = ''
+        showShotError(err instanceof Error ? err.message : 'Could not read that image.')
+      } finally {
+        if (token === shotToken) setShotPreparing(false)
+      }
+    })
+
+    shotRemove.addEventListener('click', () => {
+      shotToken += 1
+      shotInput.value = ''
+      shotPathField.value = ''
+      clearShotField.value = '1'
+      hideShotPreview()
+      clearShotError()
+      maybeEnableSubmit()
+    })
+
+    form.addEventListener('submit', async (event) => {
+      if (converting || logoBlocked || shotBlocked) {
+        event.preventDefault()
+        if (logoBlocked && !errorEl.textContent) showLogoError('Fix the logo before saving.')
+        if (shotBlocked && !shotErr.textContent) showShotError('Fix the screenshot before saving.')
+        return
+      }
+
+      const logoFile = input.files?.[0]
+      const shotFile = shotInput.files?.[0]
+      const logoNeedsConvert =
+        Boolean(logoFile) &&
+        !(isWebpLogoBytes(new Uint8Array(await logoFile!.slice(0, 12).arrayBuffer())) && logoFile!.name.endsWith('.webp'))
+      const shotNeedsConvert =
+        Boolean(shotFile) &&
+        !(
+          isWebpScreenshotBytes(new Uint8Array(await shotFile!.slice(0, 12).arrayBuffer())) &&
+          shotFile!.name.endsWith('.webp')
+        )
+      if (!logoNeedsConvert && !shotNeedsConvert) return
 
       event.preventDefault()
-      const token = ++selectionToken
       const submitter = event.submitter
-      setPreparing(true)
+      const logoTok = ++selectionToken
+      const shotTok = ++shotToken
+      setPreparing(true, logoNeedsConvert ? 'Preparing logo…' : 'Preparing screenshot…')
       clearLogoError()
+      clearShotError()
       try {
-        const ok = await replaceInputWithWebp(file, token)
-        if (!ok || token !== selectionToken) return
+        if (logoNeedsConvert && logoFile) {
+          const ok = await replaceInputWithWebp(logoFile, logoTok)
+          if (!ok || logoTok !== selectionToken) return
+        }
+        if (shotNeedsConvert && shotFile) {
+          setShotPreparing(true)
+          const ok = await replaceShotWithWebp(shotFile, shotTok)
+          if (!ok || shotTok !== shotToken) return
+        }
         if (submitter instanceof HTMLButtonElement) {
           const hidden = document.createElement('input')
           hidden.type = 'hidden'
@@ -313,11 +505,16 @@ if (Astro.request.method === 'POST' && !error) {
         }
         form.requestSubmit()
       } catch (err) {
-        if (token !== selectionToken) return
-        input.value = ''
-        showLogoError(err instanceof Error ? err.message : 'Could not read that image.')
+        if (logoNeedsConvert) {
+          input.value = ''
+          showLogoError(err instanceof Error ? err.message : 'Could not read that image.')
+        } else {
+          shotInput.value = ''
+          showShotError(err instanceof Error ? err.message : 'Could not read that image.')
+        }
       } finally {
-        if (token === selectionToken) setPreparing(false)
+        setPreparing(false)
+        setShotPreparing(false)
       }
     })
   }

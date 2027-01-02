@@ -157,6 +157,7 @@ describe('add-listing wizard', () => {
       location: 'Lisbon',
       special_offer: '',
       image: 'storage://a/b.webp',
+      screenshot: '',
     })
   })
 

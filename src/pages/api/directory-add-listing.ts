@@ -4,7 +4,7 @@ import { DIRECTORY_EMAIL_OTP_FAILED_COPY, sendDirectoryLogin } from '~/utils/dir
 import { notifyAdminBoostWaitlist, notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
 import { upsertBoostWaitlistEntry } from '~/utils/directory-boost-waitlist-store'
 import { createListing, DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
-import { textField, uploadListingLogo, workspaceError } from '~/utils/directory-workspace'
+import { textField, uploadListingLogo, uploadListingScreenshot, workspaceError } from '~/utils/directory-workspace'
 import {
   ADD_LISTING_BOOST_PLANS,
   addListingBoostNote,
@@ -125,7 +125,9 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       const image = (await uploadListingLogo(supabase, user.id, logoFile)) || ''
       const logoError = requireSubmittedLogo(image)
       if (logoError) return json({ error: logoError, errors: { logo: logoError } }, 400)
-      const payload = addListingPayload(values, image)
+      const screenshotFile = logoFileFromForm(form.get('screenshot'))
+      const screenshot = (await uploadListingScreenshot(supabase, user.id, screenshotFile)) || ''
+      const payload = addListingPayload(values, image, screenshot)
       const contactFirstName = values.contact_first_name.trim()
       const contactLastName = values.contact_last_name.trim()
       // Test 4: gated creates stay draft until the €19 publish fee is paid.

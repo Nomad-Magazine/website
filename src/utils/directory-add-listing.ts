@@ -51,7 +51,13 @@ export type AddListingStepId =
   | (typeof ADD_LISTING_STEPS_NO_FEATURED)[number]['id']
   | (typeof ADD_LISTING_STEPS_SINGLE_PAGE_NO_FEATURED)[number]['id']
 export type AddListingBoost = 'free' | 'monthly' | 'yearly'
-export type AddListingValues = Omit<ListingPayload, 'image'> & { boost: AddListingBoost; email: string; contact_first_name: string; contact_last_name: string; newsletter_opt_in: boolean }
+export type AddListingValues = Omit<ListingPayload, 'image' | 'screenshot'> & {
+  boost: AddListingBoost
+  email: string
+  contact_first_name: string
+  contact_last_name: string
+  newsletter_opt_in: boolean
+}
 export type AddListingErrors = Partial<Record<keyof AddListingValues | 'logo', string>>
 
 export type AddListingBoostPlan = {
@@ -296,7 +302,7 @@ export function normalizeEmailOtp(raw: string): string | null {
 }
 
 /** The listing payload saved through directory_save_listing (same shape as the console form). */
-export function addListingPayload(values: AddListingValues, image = ''): ListingPayload {
+export function addListingPayload(values: AddListingValues, image = '', screenshot = ''): ListingPayload {
   return {
     title: values.title.trim(),
     description: values.description.trim(),
@@ -305,6 +311,7 @@ export function addListingPayload(values: AddListingValues, image = ''): Listing
     location: values.location.trim(),
     special_offer: values.special_offer.trim(),
     image,
+    screenshot,
   }
 }
 
