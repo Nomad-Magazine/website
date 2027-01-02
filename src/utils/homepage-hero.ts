@@ -91,8 +91,9 @@ export const HOMEPAGE_HERO_MAX_TITLE_LENGTH = Math.max(
 /** Paid display titles should use `label` when wider than the widest original chip. */
 export const HOMEPAGE_HERO_MAX_PAID_TITLE_LENGTH = HOMEPAGE_HERO_MAX_TITLE_LENGTH
 
-export const HOMEPAGE_HERO_SWAP_MS = 4200
-export const HOMEPAGE_HERO_SWAP_ANIM_MS = 550
+export const HOMEPAGE_HERO_SWAP_MS = 5500
+/** Crossfade duration for one desktop chip swap (keep within 400–600ms). */
+export const HOMEPAGE_HERO_SWAP_ANIM_MS = 500
 export const HOMEPAGE_HERO_PAID_CHECK_MS = 60_000
 
 /** sticker-3 is `display:none` on desktop (≥1200px). SSR assumes desktop. */
@@ -673,9 +674,10 @@ export function selectHomepageHeroChips(options: {
 }
 
 /**
- * Choose one chip to replace for the gentle in-page rotation.
- * Slot first (roughly uniform; avoid repeating `lastSlotIndex`), then a listing that
- * fits that slot, weighted by fitting-slot scarcity and how rarely it has appeared.
+ * Choose one organic chip to replace for the gentle in-page rotation.
+ * Active paid chips are pinned — never swapped out. Only organic seats rotate.
+ * Slot first (roughly uniform; avoid repeating `lastSlotIndex`), then the
+ * least-shown listing that fits that slot (mild bias to seats hosting neediest listings).
  */
 export function pickHomepageHeroSwap(options: {
   chips: HomepageHeroChip[]
@@ -700,10 +702,11 @@ export function pickHomepageHeroSwap(options: {
   const visible = new Set(normalizeVisibleIndexes(options.visibleIndexes, options.chips.length))
   const appearanceCounts = options.appearanceCounts || {}
 
+  // Paid seats stay put for the whole active window — rotation is organic-only.
   const swappableIndexes: number[] = []
   options.chips.forEach((chip, index) => {
     if (!visible.has(index)) return
-    if (chip.paid && activePaidIds.has(chip.id)) return
+    if (chip.paid || activePaidIds.has(chip.id)) return
     swappableIndexes.push(index)
   })
 
@@ -711,29 +714,7 @@ export function pickHomepageHeroSwap(options: {
     maxWidthEm: options.maxWidthEm,
   }).filter((chip) => !shownIds.has(chip.id) && !activePaidIds.has(chip.id))
 
-  if (swappableIndexes.length === 0) {
-    const visiblePaidIndexes = options.chips
-      .map((chip, index) => ({ chip, index }))
-      .filter(({ chip, index }) => visible.has(index) && chip.paid && activePaidIds.has(chip.id))
-      .map(({ index }) => index)
-    const unpaidFromView = activePaid.filter((chip) => !shownIds.has(chip.id))
-    if (unpaidFromView.length === 0 || visiblePaidIndexes.length === 0) return null
-    let slotPool = visiblePaidIndexes.filter((index) => index !== options.lastSlotIndex)
-    if (slotPool.length === 0) slotPool = visiblePaidIndexes
-    const slotIndex = slotPool[Math.floor(random() * slotPool.length)]
-    const fittingPaid = unpaidFromView.filter((chip) => homepageHeroTitleFitsSlot(chip.title, slotIndex))
-    const paidCandidates = fittingPaid.length > 0 ? fittingPaid : []
-    if (paidCandidates.length === 0) {
-      // Shorten a paid title to the chosen slot rather than forcing a too-wide title elsewhere.
-      for (const paid of shuffleInPlace([...unpaidFromView], random)) {
-        const fitted = fitPaidTitleToSlot(paid, slotIndex)
-        if (fitted) return { slotIndex, next: fitted }
-      }
-      return null
-    }
-    const next = paidCandidates[Math.floor(random() * paidCandidates.length)]
-    return { slotIndex, next: { ...next, paid: true } }
-  }
+  if (swappableIndexes.length === 0) return null
 
   let slotPool = swappableIndexes.filter((index) => index !== options.lastSlotIndex)
   if (slotPool.length === 0) slotPool = swappableIndexes

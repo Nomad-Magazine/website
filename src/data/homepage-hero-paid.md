@@ -19,7 +19,7 @@ Edit `homepage-hero-paid.json` and append to `slots`:
 - `start` / `end` — inclusive `YYYY-MM-DD` (UTC date)
 - `label` — **recommended** short display name on the chip when the listing title is wider than the original collage footprint (uppercase runs wider than the same character count). Prefer setting `label` rather than relying on auto-shorten
 - Active slots are placed into **visible** sticker slots that fit the display title (desktop hides sticker-3). On the flex collage (≤1199px, including mobile 390) all ten stickers are visible. Paid chips are **not** packed into a fixed “first N” array prefix
-- Paid chips render with `rel="sponsored"`
+- Paid chips render with `rel="sponsored"` and stay **pinned** while active: desktop rotation only swaps organic seats, and initial/mobile renders always include every active paid chip that fits a visible seat
 - Paid titles are placed into a seat that fits the **full** display title when possible. Only then may they be shortened at **word boundaries** to a meaningful leading name (never mid-word, never a generic singleton like “Nomad”). If nothing valid fits, the paid entry is **skipped** for that render and a warning is logged **once** per listing recommending a short `label`
 - After `end`, the listing drops out automatically (checked on each request and in the browser) — no manual deploy required to expire
 - The listing must be published and have a logo to appear

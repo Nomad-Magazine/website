@@ -168,7 +168,7 @@ function startHomepageHeroRotation() {
 
   const startSwapTimer = () => {
     if (swapTimer || document.hidden || reducedMotion.matches || !isAbsoluteDesktopLayout()) return
-    swapTimer = setInterval(swapOnce, data.swapMs || 4200)
+    swapTimer = setInterval(swapOnce, data.swapMs || 5500)
   }
 
   const stopSwapTimer = () => {

@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import {
   HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+  HOMEPAGE_HERO_MOBILE_VISIBLE_INDEXES,
   HOMEPAGE_HERO_ORIGINAL_SLOT_TITLES,
   HOMEPAGE_HERO_SLOT_COUNT,
   HOMEPAGE_HERO_SLOT_MAX_TITLE_WIDTH_EM,
+  HOMEPAGE_HERO_SWAP_ANIM_MS,
+  HOMEPAGE_HERO_SWAP_MS,
   HOMEPAGE_HERO_WIDEST_SLOT_INDEX,
   HOMEPAGE_HERO_WIDEST_SLOT_MAX_WIDTH_EM,
   assignHomepageHeroSlots,
@@ -442,6 +445,12 @@ describe('homepage hero selection', () => {
 })
 
 describe('homepage hero swap picks', () => {
+  test('swap timing constants are ~5.5s interval with 400–600ms crossfade', () => {
+    expect(HOMEPAGE_HERO_SWAP_MS).toBe(5500)
+    expect(HOMEPAGE_HERO_SWAP_ANIM_MS).toBeGreaterThanOrEqual(400)
+    expect(HOMEPAGE_HERO_SWAP_ANIM_MS).toBeLessThanOrEqual(600)
+  })
+
   test('swaps an organic chip for an unused pool listing and skips paid slots', () => {
     const entries = manyEntries(30)
     entries[0] = entry({
@@ -469,6 +478,122 @@ describe('homepage hero swap picks', () => {
     expect(swap.next.paid).toBe(false)
     expect(swap.slotIndex).not.toBe(2)
     expect(homepageHeroTitleFitsSlot(swap.next.title, swap.slotIndex)).toBe(true)
+  })
+
+  test('active paid chips stay pinned across many swap picks', () => {
+    const entries = manyEntries(40)
+    entries[0] = entry({ id: 'paid-a', title: 'Paid Alpha', image: '/images/madeira-remote-logo.webp' })
+    entries[1] = entry({ id: 'paid-b', title: 'Paid Beta', image: '/images/madeira-remote-logo.webp' })
+    const paidSlots = [
+      { listingId: 'paid-a', start: '2026-01-01', end: '2026-12-31' },
+      { listingId: 'paid-b', start: '2026-01-01', end: '2026-12-31' },
+    ]
+    const now = new Date('2026-06-15T00:00:00Z')
+    let selected = selectHomepageHeroChips({
+      entries,
+      paidSlots,
+      now,
+      random: () => 0.2,
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+    })
+    expect(selected.chips.filter((chip) => chip.paid).map((chip) => chip.id).sort()).toEqual([
+      'paid-a',
+      'paid-b',
+    ])
+    const paidSlotIndexes = selected.chips
+      .map((chip, index) => (chip.paid ? index : -1))
+      .filter((index) => index >= 0)
+    const appearanceCounts = {}
+    selected.chips.forEach((chip) => {
+      appearanceCounts[chip.id] = (appearanceCounts[chip.id] || 0) + 1
+    })
+    let lastSlotIndex
+    for (let i = 0; i < 80; i += 1) {
+      let seed = (i * 1664525 + 1013904223) >>> 0
+      const random = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0
+        return seed / 0x100000000
+      }
+      const swap = pickHomepageHeroSwap({
+        chips: selected.chips,
+        entries,
+        paidSlots,
+        now,
+        random,
+        visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+        lastSlotIndex,
+        appearanceCounts,
+      })
+      expect(swap).not.toBeNull()
+      expect(paidSlotIndexes.includes(swap.slotIndex)).toBe(false)
+      expect(selected.chips[swap.slotIndex].paid).toBe(false)
+      expect(swap.next.paid).toBe(false)
+      expect(['paid-a', 'paid-b'].includes(swap.next.id)).toBe(false)
+      selected.chips[swap.slotIndex] = swap.next
+      appearanceCounts[swap.next.id] = (appearanceCounts[swap.next.id] || 0) + 1
+      lastSlotIndex = swap.slotIndex
+    }
+    expect(selected.chips.filter((chip) => chip.paid).map((chip) => chip.id).sort()).toEqual([
+      'paid-a',
+      'paid-b',
+    ])
+  })
+
+  test('returns null when every visible seat is an active paid chip', () => {
+    const entries = manyEntries(20)
+    const paidSlots = HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES.map((index) => ({
+      listingId: `id-${index}`,
+      start: '2026-01-01',
+      end: '2026-12-31',
+    }))
+    // Ensure each paid id exists in the entry pool.
+    paidSlots.forEach((slot, i) => {
+      entries[i] = entry({
+        id: slot.listingId,
+        title: `Paid${i}`,
+        image: '/images/madeira-remote-logo.webp',
+      })
+    })
+    const selected = selectHomepageHeroChips({
+      entries,
+      paidSlots,
+      now: new Date('2026-06-15T00:00:00Z'),
+      random: () => 0.1,
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+    })
+    expect(
+      HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES.every((index) => selected.chips[index].paid),
+    ).toBe(true)
+    const swap = pickHomepageHeroSwap({
+      chips: selected.chips,
+      entries,
+      paidSlots,
+      now: new Date('2026-06-15T00:00:00Z'),
+      random: () => 0.4,
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+    })
+    expect(swap).toBeNull()
+  })
+
+  test('mobile visible indexes always include active paid chips that fit', () => {
+    const entries = manyEntries(30)
+    entries[0] = entry({
+      id: 'paid-mobile',
+      title: 'Paid Mobile',
+      image: '/images/madeira-remote-logo.webp',
+    })
+    const { chips, paidIds } = selectHomepageHeroChips({
+      entries,
+      paidSlots: [{ listingId: 'paid-mobile', start: '2026-01-01', end: '2026-12-31' }],
+      now: new Date('2026-06-15T00:00:00Z'),
+      random: () => 0.25,
+      visibleIndexes: HOMEPAGE_HERO_MOBILE_VISIBLE_INDEXES,
+    })
+    expect(paidIds).toEqual(['paid-mobile'])
+    expect(chips.some((chip) => chip.id === 'paid-mobile' && chip.paid)).toBe(true)
+    chips.forEach((chip, index) => {
+      expect(homepageHeroTitleFitsSlot(chip.title, index)).toBe(true)
+    })
   })
 
   test('visibleIndexes never picks a hidden slot', () => {

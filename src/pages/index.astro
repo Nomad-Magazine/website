@@ -1078,14 +1078,14 @@ const seo: SEOProps = {
   }
   
   .sticker-inner.is-swapping {
-    animation: homepage-hero-chip-swap 0.55s ease;
+    animation: homepage-hero-chip-swap 0.5s ease;
   }
   
   @keyframes homepage-hero-chip-swap {
-    0% { opacity: 1; transform: rotateY(0deg); }
-    45% { opacity: 0; transform: rotateY(78deg); }
-    55% { opacity: 0; transform: rotateY(-78deg); }
-    100% { opacity: 1; transform: rotateY(0deg); }
+    0% { opacity: 1; }
+    45% { opacity: 0; }
+    55% { opacity: 0; }
+    100% { opacity: 1; }
   }
   
   @media (prefers-reduced-motion: reduce) {
