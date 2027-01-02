@@ -1,8 +1,8 @@
 /**
  * PGlite coverage for listing logo validation:
- * - slug-named storage://…/*.webp paths pass
- * - legacy /images and https PNG/JPG allowed
- * - unchanged existing logos skip format re-validation in directory_save_listing
+ * - new logos must be WebP on https / /images / storage:// paths
+ * - unchanged existing non-WebP logos bypass format re-validation
+ * - changed non-WebP external URLs are rejected
  */
 import { describe, expect, test, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -122,18 +122,12 @@ const basePayload = {
 }
 
 describe('directory_clean_payload listing logos', () => {
-  test('accepts slug storage webp and legacy raster URLs', async () => {
-    const slug = `storage://${OWNER}/nomad-cruise.webp`
-    const cleaned = await db.query(`select public.directory_clean_payload('listing', $1::jsonb) as payload`, [
-      JSON.stringify({ ...basePayload, image: slug }),
-    ])
-    expect(cleaned.rows[0].payload.image).toBe(slug)
-
+  test('accepts WebP storage /images / https paths including slug filenames', async () => {
     for (const image of [
-      '/images/directory-logos/abc123.webp',
-      '/images/directory-logos/legacy.png',
-      'https://cdn.example.com/a/logo.jpg',
+      `storage://${OWNER}/nomad-cruise.webp`,
       `storage://${OWNER}/d0d1a392-93b6-4574-86fb-5f3a4da9ec19.webp`,
+      '/images/directory-logos/abc123.webp',
+      'https://cdn.example.com/a/logo.webp',
     ]) {
       const row = await db.query(`select public.directory_clean_payload('listing', $1::jsonb)->>'image' as image`, [
         JSON.stringify({ ...basePayload, image }),
@@ -142,25 +136,96 @@ describe('directory_clean_payload listing logos', () => {
     }
   })
 
-  test('rejects non-image schemes and non-webp storage uploads', async () => {
-    await expect(
-      db.query(`select public.directory_clean_payload('listing', $1::jsonb)`, [
-        JSON.stringify({ ...basePayload, image: `storage://${OWNER}/logo.png` }),
-      ]),
-    ).rejects.toThrow(/PNG, JPG or WebP/i)
-
-    await expect(
-      db.query(`select public.directory_clean_payload('listing', $1::jsonb)`, [
-        JSON.stringify({ ...basePayload, image: 'ftp://example.com/x.webp' }),
-      ]),
-    ).rejects.toThrow(/PNG, JPG or WebP/i)
+  test('rejects new non-WebP logos including external SVG/PNG and non-webp storage', async () => {
+    for (const image of [
+      `storage://${OWNER}/logo.png`,
+      'https://cdn.example.com/a/logo.png',
+      'https://cdn.example.com/a/logo.svg',
+      '/images/directory-logos/legacy.png',
+      'ftp://example.com/x.webp',
+    ]) {
+      await expect(
+        db.query(`select public.directory_clean_payload('listing', $1::jsonb)`, [
+          JSON.stringify({ ...basePayload, image }),
+        ]),
+      ).rejects.toThrow(/PNG, JPG or WebP/i)
+    }
   })
 })
 
 describe('directory_save_listing unchanged logos', () => {
-  test('saves when an existing non-hex storage logo is left unchanged', async () => {
-    const listingId = '103d909a-82d7-4a07-8c03-a38164ce9cea'
-    const legacyImage = `storage://${OWNER}/nomad-cruise.webp`
+  test('saves when an unchanged non-WebP PNG URL or query-string legacy URL is kept', async () => {
+    const cases = [
+      {
+        id: '103d909a-82d7-4a07-8c03-a38164ce9cea',
+        image: 'https://cdn.files.smartsuite.com/security=p:abc/logo.png',
+        title: 'Nomad Magazine PNG',
+      },
+      {
+        id: '203d909a-82d7-4a07-8c03-a38164ce9ceb',
+        image: 'https://cdn.example.com/assets/brand.jpg?v=12&x=1',
+        title: 'Nomad Magazine Query',
+      },
+    ]
+
+    for (const item of cases) {
+      await db.exec(`
+        insert into public.directory_managed_listings(
+          id, owner_id, draft, published, status, version
+        ) values (
+          '${item.id}',
+          '${OWNER}',
+          '${JSON.stringify({ ...basePayload, title: item.title, image: item.image }).replace(/'/g, "''")}'::jsonb,
+          '${JSON.stringify({ ...basePayload, title: item.title, image: item.image }).replace(/'/g, "''")}'::jsonb,
+          'approved',
+          3
+        );
+      `)
+
+      const saved = await db.query(
+        `select public.directory_save_listing($1::uuid, $2::jsonb, false, 3) as id`,
+        [item.id, JSON.stringify({ ...basePayload, title: `${item.title} Updated`, image: item.image })],
+      )
+      expect(saved.rows[0].id).toBe(item.id)
+
+      const row = await db.query(
+        `select draft->>'title' as title, draft->>'image' as image, version from public.directory_managed_listings where id = $1`,
+        [item.id],
+      )
+      expect(row.rows[0].title).toBe(`${item.title} Updated`)
+      expect(row.rows[0].image).toBe(item.image)
+      expect(Number(row.rows[0].version)).toBe(4)
+    }
+  })
+
+  test('rejects a changed non-WebP external URL even when the listing previously had a logo', async () => {
+    const listingId = '303d909a-82d7-4a07-8c03-a38164ce9cec'
+    const previous = 'https://cdn.example.com/old-logo.png'
+    const changed = 'https://cdn.example.com/new-logo.png'
+    await db.exec(`
+      insert into public.directory_managed_listings(
+        id, owner_id, draft, published, status, version
+      ) values (
+        '${listingId}',
+        '${OWNER}',
+        '${JSON.stringify({ ...basePayload, image: previous }).replace(/'/g, "''")}'::jsonb,
+        '${JSON.stringify({ ...basePayload, image: previous }).replace(/'/g, "''")}'::jsonb,
+        'approved',
+        1
+      );
+    `)
+
+    await expect(
+      db.query(`select public.directory_save_listing($1::uuid, $2::jsonb, false, 1)`, [
+        listingId,
+        JSON.stringify({ ...basePayload, image: changed }),
+      ]),
+    ).rejects.toThrow(/PNG, JPG or WebP/i)
+  })
+
+  test('saves slug-named storage WebP paths that the old hex-only regex rejected', async () => {
+    const listingId = '403d909a-82d7-4a07-8c03-a38164ce9ced'
+    const image = `storage://${OWNER}/nomad-cruise.webp`
     await db.exec(`
       insert into storage.objects(bucket_id, name) values
         ('directory-owner-logos', '${OWNER}/nomad-cruise.webp');
@@ -169,25 +234,17 @@ describe('directory_save_listing unchanged logos', () => {
       ) values (
         '${listingId}',
         '${OWNER}',
-        '${JSON.stringify({ ...basePayload, image: legacyImage }).replace(/'/g, "''")}'::jsonb,
-        '${JSON.stringify({ ...basePayload, image: legacyImage }).replace(/'/g, "''")}'::jsonb,
+        '${JSON.stringify({ ...basePayload, image }).replace(/'/g, "''")}'::jsonb,
+        '${JSON.stringify({ ...basePayload, image }).replace(/'/g, "''")}'::jsonb,
         'approved',
-        3
+        2
       );
     `)
 
     const saved = await db.query(
-      `select public.directory_save_listing($1::uuid, $2::jsonb, false, 3) as id`,
-      [listingId, JSON.stringify({ ...basePayload, title: 'Nomad Cruise Updated', image: legacyImage })],
+      `select public.directory_save_listing($1::uuid, $2::jsonb, false, 2) as id`,
+      [listingId, JSON.stringify({ ...basePayload, title: 'Nomad Cruise Updated', image })],
     )
     expect(saved.rows[0].id).toBe(listingId)
-
-    const row = await db.query(
-      `select draft->>'title' as title, draft->>'image' as image, version from public.directory_managed_listings where id = $1`,
-      [listingId],
-    )
-    expect(row.rows[0].title).toBe('Nomad Cruise Updated')
-    expect(row.rows[0].image).toBe(legacyImage)
-    expect(Number(row.rows[0].version)).toBe(4)
   })
 })

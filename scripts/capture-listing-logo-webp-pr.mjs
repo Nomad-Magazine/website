@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 /**
- * Capture before/after screenshots for the owner listing logo WebP fix.
- * Renders console-edit fixtures (error before / success after) at 1280 and 390.
+ * Capture real /console/directory-submission/ before/after screenshots
+ * against bun run dev + a local mock Supabase (no production calls).
+ *
+ * Usage:
+ *   bun scripts/capture-listing-logo-webp-pr.mjs --phase=before
+ *   bun scripts/capture-listing-logo-webp-pr.mjs --phase=after
  */
 import { createRequire } from 'node:module'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { spawn, execFileSync } from 'node:child_process'
+import { readFile, writeFile, unlink, mkdir, copyFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -12,123 +18,299 @@ const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const phase = process.argv.includes('--phase=before') ? 'before' : 'after'
 const outDir =
   process.argv.find((a) => a.startsWith('--out='))?.slice(6) ||
   path.join(root, 'pr-assets/listing-logo-webp')
 const artifactDir =
   process.argv.find((a) => a.startsWith('--artifacts='))?.slice(12) ||
   path.join('/opt/cursor/artifacts', 'listing-logo-webp')
+const base = 'http://127.0.0.1:3000'
+const OWNER = '00000000-0000-4000-8000-000000000001'
+const ANON = 'local-test-public-key'
+const LISTING_ID = '103d909a-82d7-4a07-8c03-a38164ce9cea'
+const pagePath = path.join(root, 'src/pages/console/directory-submission.astro')
+const pageBackup = `${pagePath}.capture-bak`
 
-function pageHtml({ mode }) {
-  const error =
-    mode === 'before'
-      ? `<p class="notice error actions" role="alert">Logo must be a WebP image</p>`
-      : `<p class="notice actions" role="status">Draft saved. You can continue editing or submit it for review.</p>`
-  const help =
-    mode === 'before'
-      ? 'WebP, up to 2 MB. Your existing logo stays in place unless you upload a replacement.'
-      : 'PNG, JPG or WebP, up to 2 MB after conversion. Your existing logo stays unless you upload a replacement. Logos appear on a black square — if yours is dark on a transparent background, use a version with a white or coloured background.'
-  const accept = mode === 'before' ? 'image/webp' : 'image/png,image/jpeg,image/webp,image/svg+xml'
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>Edit listing</title>
-  <style>
-    :root { color-scheme: light; --ink:#142033; --muted:#5b6575; --line:#d7dde7; --bg:#f6f3ee; --panel:#fff; --accent:#0f6a5c; --error:#9b1c1c; --ok:#0f6a5c; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 16px/1.5 "Iowan Old Style", "Palatino Linotype", Palatino, serif; color: var(--ink); background:
-      radial-gradient(1200px 500px at 10% -10%, #dceee8 0%, transparent 55%),
-      linear-gradient(180deg, #eef2f6 0%, var(--bg) 40%, #ebe4da 100%); min-height: 100vh; }
-    main { max-width: 920px; margin: 0 auto; padding: 48px 20px 72px; }
-    .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; color: var(--muted); margin: 0 0 8px; font-family: ui-sans-serif, system-ui, sans-serif; }
-    h2 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.1; margin: 0 0 12px; }
-    .muted { color: var(--muted); }
-    .notice { border: 1px solid var(--line); background: #fff; padding: 12px 14px; border-radius: 8px; margin: 20px 0; }
-    .notice.error { border-color: #f0b4b4; background: #fff5f5; color: var(--error); }
-    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin: 24px 0; box-shadow: 0 10px 30px rgba(20,32,51,0.04); }
-    .field { margin-top: 18px; }
-    label { display: block; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-    input[type="text"], input[type="url"], textarea, select, input[type="file"] {
-      width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; background: #fff;
-    }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
-    .button { appearance: none; border: 0; border-radius: 999px; padding: 12px 18px; background: var(--accent); color: #fff; font: 600 14px ui-sans-serif, system-ui, sans-serif; }
-    .button.secondary { background: #e8edf3; color: var(--ink); }
-    .logo { width: 80px; height: 80px; object-fit: contain; margin-top: 12px; background: #111; border-radius: 8px; padding: 8px; }
-    .row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
-    .tag { font: 600 12px ui-sans-serif, system-ui, sans-serif; padding: 4px 8px; border-radius: 999px; background: #e7f6f1; color: var(--ok); }
-  </style>
-</head>
-<body>
-  <main id="main-content">
-    <p class="eyebrow">Your business, your story</p>
-    <h2>Keep your listing up to date.</h2>
-    <p class="muted">Save a draft or send it for review. Your current published listing stays visible while changes are reviewed.</p>
-    ${error}
-    <form aria-label="Manage directory listing">
-      <section class="panel">
-        <div class="row">
-          <h3 style="margin:0;font-size:1.25rem">Listing details</h3>
-          <span class="tag">Live</span>
-        </div>
-        <div class="field">
-          <label for="title">Business name</label>
-          <input id="title" name="title" value="Nomad Magazine" />
-        </div>
-        <div class="field">
-          <label for="website">Website (HTTPS)</label>
-          <input id="website" name="website" type="url" value="https://nomad-magazine.com/" />
-        </div>
-        <div class="field">
-          <label for="description">Description</label>
-          <textarea id="description" rows="4">The print and digital magazine for digital nomads — destinations, remote work, and community stories.</textarea>
-        </div>
-        <div class="field">
-          <label for="logo">Business logo (optional)</label>
-          <input id="logo" name="logo" type="file" accept="${accept}" aria-describedby="logo-help" />
-          <p class="muted" id="logo-help">${help}</p>
-          <img class="logo" alt="Current business logo" width="80" height="80" src="data:image/svg+xml,${encodeURIComponent('<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 80 80\"><rect width=\"80\" height=\"80\" fill=\"#111\"/><text x=\"40\" y=\"46\" text-anchor=\"middle\" fill=\"#fff\" font-size=\"12\" font-family=\"sans-serif\">NM</text></svg>')}" />
-        </div>
-      </section>
-      <div class="actions">
-        <button class="button" type="submit">Submit for review</button>
-        <button class="button secondary" type="submit">Save draft</button>
-      </div>
-    </form>
-  </main>
-</body>
-</html>`
+const fixtureUser = {
+  id: OWNER,
+  email: 'owner@example.com',
+  aud: 'authenticated',
+  role: 'authenticated',
+  email_confirmed_at: new Date().toISOString(),
+  app_metadata: {},
+  user_metadata: {},
+  created_at: new Date().toISOString(),
 }
 
-async function main() {
+const listing = {
+  id: LISTING_ID,
+  owner_id: OWNER,
+  legacy_id: '6b1fe4637a949be792e3c186',
+  draft: {
+    title: 'Nomad Magazine',
+    description: 'The print and digital magazine for digital nomads — destinations, remote work, and community stories.',
+    website: 'https://nomad-magazine.com/',
+    category: 'Media',
+    location: '',
+    special_offer: '',
+    // Non-WebP legacy URL: unchanged on save; before-phase mock still returns the old WebP error.
+    image: 'https://cdn.example.com/logos/nomad-magazine.png?v=1',
+  },
+  published: {
+    title: 'Nomad Magazine',
+    description: 'The print and digital magazine for digital nomads — destinations, remote work, and community stories.',
+    website: 'https://nomad-magazine.com/',
+    category: 'Media',
+    location: '',
+    special_offer: '',
+    image: 'https://cdn.example.com/logos/nomad-magazine.png?v=1',
+  },
+  status: 'approved',
+  review_notes: '',
+  version: 3,
+  updated_at: '2026-12-10T10:00:00Z',
+  created_at: '2026-10-01T10:00:00Z',
+}
+
+function sessionToken() {
+  const t = Math.floor(Date.now() / 1000)
+  return [
+    Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url'),
+    Buffer.from(JSON.stringify({ sub: OWNER, aud: 'authenticated', role: 'authenticated', iat: t, exp: t + 7200 })).toString(
+      'base64url',
+    ),
+    Buffer.from('local-fixture-signature').toString('base64url'),
+  ].join('.')
+}
+
+function filterRows(rows, search) {
+  let out = rows
+  for (const [key, op] of search) {
+    if (key === 'order' || key === 'select' || key === 'limit') continue
+    const eq = op.match(/^eq\.(.+)$/)
+    if (eq) out = out.filter((row) => String(row[key]) === eq[1])
+  }
+  return out
+}
+
+async function bodyJson(req) {
+  let body = ''
+  for await (const chunk of req) body += chunk
+  return body ? JSON.parse(body) : {}
+}
+
+function createMock() {
+  return createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1')
+    res.setHeader('Access-Control-Allow-Origin', '*')
+    res.setHeader('Access-Control-Allow-Headers', '*')
+    res.setHeader('Content-Type', 'application/json')
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204
+      res.end()
+      return
+    }
+    try {
+      if (url.pathname === '/auth/v1/otp') {
+        res.end('{}')
+        return
+      }
+      if (url.pathname === '/auth/v1/token') {
+        const token = sessionToken()
+        res.end(
+          JSON.stringify({
+            access_token: token,
+            refresh_token: 'local-refresh',
+            expires_in: 7200,
+            token_type: 'bearer',
+            user: fixtureUser,
+          }),
+        )
+        return
+      }
+      if (url.pathname === '/auth/v1/user') {
+        res.end(JSON.stringify(fixtureUser))
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_is_admin') {
+        res.end('false')
+        return
+      }
+      if (url.pathname === '/rest/v1/directory_managed_listings') {
+        res.end(JSON.stringify(filterRows([listing], url.searchParams)))
+        return
+      }
+      if (url.pathname === '/rest/v1/directory_owner_posts') {
+        res.end('[]')
+        return
+      }
+      if (url.pathname === '/rest/v1/directory_sponsorships') {
+        res.end('[]')
+        return
+      }
+      if (url.pathname === '/rest/v1/directory_owner_notifications') {
+        res.end('[]')
+        return
+      }
+      if (url.pathname === '/rest/v1/rpc/directory_save_listing') {
+        await bodyJson(req)
+        if (phase === 'before') {
+          res.statusCode = 400
+          res.end(JSON.stringify({ message: 'Logo must be a WebP image', code: 'P0001' }))
+          return
+        }
+        listing.version += 1
+        listing.status = 'draft'
+        res.end(JSON.stringify(LISTING_ID))
+        return
+      }
+      if (url.pathname.startsWith('/rest/v1/rpc/')) {
+        res.end('[]')
+        return
+      }
+      if (url.pathname.startsWith('/storage/v1/')) {
+        res.statusCode = 200
+        res.end('{}')
+        return
+      }
+      res.statusCode = 404
+      res.end(JSON.stringify({ message: `Unhandled mock route ${req.method} ${url.pathname}` }))
+    } catch (error) {
+      res.statusCode = 500
+      res.end(JSON.stringify({ message: String(error) }))
+    }
+  })
+}
+
+async function waitForServer(url, attempts = 120) {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const response = await fetch(url)
+      if (response.status < 500) return
+    } catch {}
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  throw new Error(`Dev server did not start: ${url}`)
+}
+
+async function login(context) {
+  const loginUrl = `${base}/nomad-directory-edit/?next=%2Fconsole%2F`
+  const response = await context.request.post(loginUrl, {
+    headers: { Origin: base },
+    form: { email: 'owner@example.com' },
+    maxRedirects: 0,
+  })
+  if (response.status() >= 400) throw new Error(`Login failed: ${response.status()} ${await response.text()}`)
+  const callback = await context.request.get(`${base}/auth/callback/?code=fixture-console-capture`, { maxRedirects: 0 })
+  if (callback.status() !== 302) throw new Error(`Callback failed: ${callback.status()}`)
+}
+
+let savedDevVars = false
+let restoredPage = false
+let dev
+let mock
+const files = []
+
+try {
   await mkdir(outDir, { recursive: true })
   await mkdir(artifactDir, { recursive: true })
+
+  if (phase === 'before') {
+    await copyFile(pagePath, pageBackup)
+    restoredPage = true
+    const mainSource = execFileSync('git', ['show', 'origin/main:src/pages/console/directory-submission.astro'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    await writeFile(pagePath, mainSource)
+  }
+
+  mock = createMock()
+  await new Promise((resolve) => mock.listen(0, '127.0.0.1', resolve))
+  const mockPort = mock.address().port
+
+  const devVars = path.join(root, '.dev.vars')
+  try {
+    await readFile(devVars)
+    savedDevVars = true
+    await copyFile(devVars, `${devVars}.capture-bak`)
+  } catch {}
+  await writeFile(devVars, `SUPABASE_URL=http://127.0.0.1:${mockPort}\nSUPABASE_ANON_KEY=${ANON}\n`)
+
+  dev = spawn('bun', ['run', 'dev', '--port', '3000', '--host', '127.0.0.1'], {
+    cwd: root,
+    env: { ...process.env, PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH}` },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let log = ''
+  dev.stdout?.on('data', (d) => (log += d))
+  dev.stderr?.on('data', (d) => (log += d))
+
+  await waitForServer(`${base}/nomad-directory-edit/`)
+
   const browser = await chromium.launch({
+    headless: true,
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
   })
+  const context = await browser.newContext()
+  await login(context)
 
-  for (const mode of ['before', 'after']) {
-    const htmlPath = path.join(outDir, `${mode}.html`)
-    await writeFile(htmlPath, pageHtml({ mode }))
-    for (const width of [1280, 390]) {
-      const page = await browser.newPage({ viewport: { width, height: 900 } })
-      await page.goto('file://' + htmlPath, { waitUntil: 'load' })
-      const file = `${mode}-edit-${width}.png`
-      const dest = path.join(outDir, file)
-      const artifact = path.join(artifactDir, file)
-      await page.locator('main').screenshot({ path: dest })
-      await page.locator('main').screenshot({ path: artifact })
-      console.log('wrote', dest)
-      await page.close()
+  for (const width of [1280, 390]) {
+    const page = await context.newPage()
+    await page.setViewportSize({ width, height: width === 1280 ? 1100 : 1600 })
+    const editUrl = `${base}/console/directory-submission/?id=${LISTING_ID}`
+    const response = await page.goto(editUrl, { waitUntil: 'networkidle' })
+    if (!response || response.status() >= 400) {
+      throw new Error(`edit page returned ${response?.status()}\n${log.slice(-2000)}`)
     }
+    await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.getByRole('heading', { name: 'Keep your listing up to date.' }).waitFor()
+
+    if (phase === 'before') {
+      await Promise.all([
+        page.waitForSelector('text=Logo must be a WebP image', { timeout: 15000 }),
+        page.getByRole('button', { name: 'Save draft', exact: true }).click(),
+      ])
+    } else {
+      await Promise.all([
+        page.waitForURL(/saved=1/, { timeout: 15000 }),
+        page.getByRole('button', { name: 'Save draft', exact: true }).click(),
+      ])
+      await page.getByRole('status').waitFor()
+      await page.getByText(/PNG, JPG, WebP or SVG/i).waitFor()
+    }
+
+    const file = `${phase}-edit-${width}.png`
+    const dest = path.join(outDir, file)
+    const artifact = path.join(artifactDir, file)
+    await page.locator('main, body').first().screenshot({ path: dest })
+    await copyFile(dest, artifact)
+    files.push(dest)
+    console.log('wrote', dest)
+    await page.close()
   }
 
   await browser.close()
-  console.log('PASS: listing logo edit before/after screenshots captured')
+} finally {
+  if (dev && !dev.killed) {
+    dev.kill('SIGTERM')
+    await new Promise((r) => setTimeout(r, 500))
+    if (!dev.killed) dev.kill('SIGKILL')
+  }
+  if (mock) await new Promise((r) => mock.close(r))
+  const devVars = path.join(root, '.dev.vars')
+  if (savedDevVars) await copyFile(`${devVars}.capture-bak`, devVars).then(() => unlink(`${devVars}.capture-bak`))
+  else {
+    try {
+      await unlink(devVars)
+    } catch {}
+  }
+  if (restoredPage) {
+    await copyFile(pageBackup, pagePath)
+    await unlink(pageBackup)
+  }
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+console.log(JSON.stringify({ phase, outDir, files }, null, 2))

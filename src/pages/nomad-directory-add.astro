@@ -394,7 +394,7 @@ const linkButton =
                     id="logo"
                     name="logo"
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
                     class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                     aria-describedby="logo-hint logo-error logo-fallback"
                     required
@@ -420,7 +420,7 @@ const linkButton =
                 <button type="button" id="logo-url-apply" class={`${secondaryButton} shrink-0`}>Use link</button>
               </div>
             </div>
-            <p id="logo-hint" class={hintClass}>Required. A square logo looks best. PNG, JPG or WebP; we convert it for you. Logos appear on a black square. If yours is dark on a transparent background, upload a version with a white or coloured background.</p>
+            <p id="logo-hint" class={hintClass}>Required. A square logo looks best. PNG, JPG, WebP or SVG under 10 MB — we convert to WebP (max 2 MB). Logos appear on a black square. If yours is dark on a transparent background, upload a version with a white or coloured background.</p>
             <p id="logo-fallback" class={hintClass}>
               Trouble uploading? Email your logo to{' '}
               <a href="mailto:hey@nomad-magazine.com" class="underline underline-offset-2 hover:text-gray-900">hey@nomad-magazine.com</a>.
@@ -726,6 +726,7 @@ const linkButton =
     type PublishTierId,
   } from '~/utils/directory-publish-fee'
   import { DIRECTORY_EMAIL_OTP_FAILED_COPY } from '~/utils/directory-auth'
+  import { convertListingLogoToWebpFile } from '~/utils/directory-listing-logo-convert'
   type Saved = {
     values: AddListingValues
     step: number
@@ -1987,36 +1988,20 @@ const linkButton =
   }
 
   async function convertLogo(file: File): Promise<string> {
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Use a PNG, JPG or WebP image.')
-    if (file.size > 10 * 1024 * 1024) throw new Error('That image is too large. Use one under 10 MB.')
-    const url = URL.createObjectURL(file)
-    try {
-      const img = new Image()
-      img.src = url
-      await img.decode()
-      const scale = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
-      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
-      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
-      const webp = canvas.toDataURL('image/webp', 0.9)
-      if (webp.startsWith('data:image/webp')) return webp
-      // Browsers without WebP encoding (older Safari) can still use a WebP original.
-      if (file.type === 'image/webp' && file.size <= 2 * 1024 * 1024) {
-        return await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(String(reader.result))
-          reader.onerror = () => reject(new Error('Could not read that image.'))
-          reader.readAsDataURL(file)
-        })
+    const webpFile = await convertListingLogoToWebpFile(file)
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        const value = String(reader.result || '')
+        if (!value.startsWith('data:image/webp')) {
+          reject(new Error("Your browser can't convert this image. Upload a WebP logo instead."))
+          return
+        }
+        resolve(value)
       }
-      throw new Error("Your browser can't convert this image. Upload a WebP logo instead.")
-    } catch (err) {
-      if (err instanceof Error && /WebP|PNG|large/.test(err.message)) throw err
-      throw new Error('Could not read that image. Try a PNG, JPG or WebP file.')
-    } finally {
-      URL.revokeObjectURL(url)
-    }
+      reader.onerror = () => reject(new Error('Could not read that image.'))
+      reader.readAsDataURL(webpFile)
+    })
   }
 
   async function applyLogoFile(file: File) {

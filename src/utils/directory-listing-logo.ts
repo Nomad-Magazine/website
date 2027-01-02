@@ -2,25 +2,43 @@
 
 export const LISTING_LOGO_ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml'
 export const LISTING_LOGO_HINT =
-  'PNG, JPG or WebP, up to 2 MB after conversion. Your existing logo stays unless you upload a replacement. Logos appear on a black square — if yours is dark on a transparent background, use a version with a white or coloured background.'
+  'PNG, JPG, WebP or SVG under 10 MB — we convert to WebP (max 2 MB). Your existing logo stays unless you upload a replacement. Logos appear on a black square; if yours is dark on a transparent background, use a version with a white or coloured background.'
 export const LISTING_LOGO_INPUT_MAX_BYTES = 10 * 1024 * 1024
 export const LISTING_LOGO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
 export const LISTING_LOGO_MAX_EDGE = 512
 
-const ACCEPTED_MIME = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'])
-
-/** Mirror of public.directory_clean_payload listing image rule (new uploads / changed logos). */
+/** New / changed logos accepted by public.directory_clean_payload (WebP only). */
 export const LISTING_LOGO_URL_RE =
-  /^(https:\/\/[a-zA-Z0-9][^\s]+\.(?:webp|png|jpe?g|svg)|\/images\/[a-zA-Z0-9/_-]+\.(?:webp|png|jpe?g|svg)|storage:\/\/[a-zA-Z0-9/_-]+\.webp)$/
+  /^(https:\/\/[a-zA-Z0-9][^\s]+\.webp|\/images\/[a-zA-Z0-9/_-]+\.webp|storage:\/\/[a-zA-Z0-9/_-]+\.webp)$/
 
-export function isAcceptedListingLogoMime(type: string): boolean {
-  return ACCEPTED_MIME.has(String(type || '').toLowerCase())
+export type ListingLogoKind = 'png' | 'jpeg' | 'webp' | 'svg'
+
+/** Detect real image bytes — never trust declared MIME alone. */
+export function sniffListingLogoKind(bytes: Uint8Array): ListingLogoKind | null {
+  if (bytes.byteLength >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return 'png'
+  }
+  if (bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'jpeg'
+  }
+  if (isWebpLogoBytes(bytes)) return 'webp'
+  const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.slice(0, Math.min(bytes.byteLength, 256))).trimStart()
+  if (/^(<\?xml\b[\s\S]*?)?<svg[\s>]/i.test(head)) return 'svg'
+  return null
 }
 
 export function isWebpLogoBytes(bytes: Uint8Array): boolean {
   if (bytes.byteLength < 12) return false
-  const header = new TextDecoder('ascii').decode(bytes.slice(0, 12))
-  return header.startsWith('RIFF') && header.slice(8) === 'WEBP'
+  return (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  )
 }
 
 export function isAcceptedListingLogoUrl(image: string): boolean {
@@ -42,22 +60,4 @@ export function isUnchangedListingLogo(
   const draft = String(previous.draft || '').trim()
   const published = String(previous.published || '').trim()
   return value === draft || value === published
-}
-
-export function shouldAcceptListingLogoUrl(
-  image: string,
-  previous?: { draft?: string | null; published?: string | null } | string | null,
-): boolean {
-  const value = String(image || '').trim()
-  if (!value) return true
-  if (previous !== undefined && isUnchangedListingLogo(value, previous)) return true
-  return isAcceptedListingLogoUrl(value)
-}
-
-export function listingLogoValidationError(
-  image: string,
-  previous?: { draft?: string | null; published?: string | null } | string | null,
-): string | null {
-  if (shouldAcceptListingLogoUrl(image, previous)) return null
-  return 'Enter a valid logo image (PNG, JPG or WebP).'
 }

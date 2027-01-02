@@ -27,8 +27,9 @@ begin
   if p_kind = 'listing' then
     if length(result->>'category') < 2 then raise exception 'Choose a category'; end if;
     if result->>'website' !~ '^https://[a-zA-Z0-9][^[:space:]]+$' then raise exception 'Enter a valid HTTPS website URL'; end if;
-    -- storage:// must be WebP (upload pipeline converts). Legacy https + /images may be PNG/JPG/SVG.
-    if result->>'image' <> '' and result->>'image' !~ '^(https://[a-zA-Z0-9][^[:space:]]+\.(webp|png|jpe?g|svg)|/images/[a-zA-Z0-9/_-]+\.(webp|png|jpe?g|svg)|storage://[a-zA-Z0-9/_-]+\.webp)$' then
+    -- New/changed logos must already be WebP (client converts) on https, /images, or storage:// paths we write.
+    -- Legacy non-WebP URLs are only kept via directory_save_listing's unchanged-image bypass.
+    if result->>'image' <> '' and result->>'image' !~ '^(https://[a-zA-Z0-9][^[:space:]]+\.webp|/images/[a-zA-Z0-9/_-]+\.webp|storage://[a-zA-Z0-9/_-]+\.webp)$' then
       raise exception 'Enter a valid logo image (PNG, JPG or WebP).';
     end if;
   elsif p_kind = 'update' then

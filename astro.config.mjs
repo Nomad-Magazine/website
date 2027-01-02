@@ -107,6 +107,11 @@ export default defineConfig({
       cssTarget: 'chrome107',
       rollupOptions: { output: { assetFileNames } },
     },
+    // @jsquash/webp ships WASM; keep it out of Vite pre-bundling so Safari fallback works.
+    optimizeDeps: {
+      exclude: ['@jsquash/webp'],
+    },
+    assetsInclude: ['**/*.wasm'],
     environments: {
       client: { build: { rollupOptions: { output: { assetFileNames } } } },
     },
