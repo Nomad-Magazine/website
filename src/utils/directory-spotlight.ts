@@ -2,7 +2,7 @@ import { COUNTRY_TO_CONTINENT } from './directory-routes.mjs'
 import { directoryLogoBoxClassFor, directoryLogoImageClassFor } from '../const/nomadDirectoryWhiteLogos'
 import type { DirectoryEntry } from './directory'
 import { directoryOutboundRel } from './directory-outbound-rel'
-import { getListingScreenshot } from './directory-screenshots'
+import { resolveListingCardScreenshot } from './directory-screenshots'
 
 export const SPOTLIGHT_NEW_DAYS = 30
 
@@ -117,10 +117,10 @@ export function buildSpotlightListings(
   const result: SpotlightListing[] = []
   for (const entry of entries) {
     const isSponsored = sponsoredIds.has(entry.id)
-    const screenshot = getListingScreenshot(entry.id)
+    const screenshot = resolveListingCardScreenshot(entry.id, entry.screenshot)
     const image = String(entry.image || '').trim()
-    // Organic cards still require a static shot + logo. Sponsored/manual-featured
-    // listings must never be silently dropped when the shot is missing.
+    // Organic cards still require a website shot (owner upload or auto capture) + logo.
+    // Sponsored/manual-featured listings must never be silently dropped when the shot is missing.
     if (!isSponsored && (!screenshot || !image)) continue
     const description =
       oneLineDescription(entry.description) ||

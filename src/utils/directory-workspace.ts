@@ -1,7 +1,23 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isWebpLogoBytes, LISTING_LOGO_INPUT_MAX_BYTES, LISTING_LOGO_UPLOAD_MAX_BYTES, sniffListingLogoKind } from './directory-listing-logo'
+import {
+  isWebpScreenshotBytes,
+  LISTING_SCREENSHOT_INPUT_MAX_BYTES,
+  LISTING_SCREENSHOT_UPLOAD_MAX_BYTES,
+  sniffListingScreenshotKind,
+} from './directory-listing-screenshot'
 
-export type ListingPayload = { title: string; description: string; website: string; category: string; location: string; special_offer: string; image: string }
+export type ListingPayload = {
+  title: string
+  description: string
+  website: string
+  category: string
+  location: string
+  special_offer: string
+  image: string
+  /** Optional owner-uploaded website screenshot (`storage://…/*.webp`); empty = use auto capture. */
+  screenshot: string
+}
 export type WorkspaceListing = {
   id: string
   owner_id: string
@@ -55,7 +71,16 @@ export function listingStatusChip(
   if (listing.published) return { label: 'Live · Unsubmitted changes', tone: 'draft' }
   return { label: 'Draft', tone: 'draft' }
 }
-export const emptyListing: ListingPayload = { title: '', description: '', website: '', category: '', location: '', special_offer: '', image: '' }
+export const emptyListing: ListingPayload = {
+  title: '',
+  description: '',
+  website: '',
+  category: '',
+  location: '',
+  special_offer: '',
+  image: '',
+  screenshot: '',
+}
 export const textField = (form: FormData, key: string) => String(form.get(key) || '').trim()
 export function workspaceError(error: unknown): string {
   if (error && typeof error === 'object' && 'message' in error) return String(error.message)
@@ -89,5 +114,24 @@ export async function uploadListingLogo(client: SupabaseClient, ownerId: string,
   const path = `${ownerId}/${crypto.randomUUID()}.webp`
   const { error } = await client.storage.from('directory-owner-logos').upload(path, bytes, { contentType: 'image/webp', upsert: false })
   if (error) throw new Error('Logo upload failed. Please try again.')
+  return `storage://${path}`
+}
+
+/** Same bucket/path rules as logos; client converts PNG/JPG/WebP → card-aspect WebP first. */
+export async function uploadListingScreenshot(
+  client: SupabaseClient,
+  ownerId: string,
+  value: FormDataEntryValue | null,
+): Promise<string | null> {
+  if (!(value instanceof File) || !value.size) return null
+  if (value.size > LISTING_SCREENSHOT_INPUT_MAX_BYTES) throw new Error('That image is too large. Use one under 10 MB.')
+  const bytes = new Uint8Array(await value.arrayBuffer())
+  if (sniffListingScreenshotKind(bytes) !== 'webp' || !isWebpScreenshotBytes(bytes)) {
+    throw new Error('Use a PNG, JPG or WebP image.')
+  }
+  if (bytes.byteLength > LISTING_SCREENSHOT_UPLOAD_MAX_BYTES) throw new Error('Screenshot must be under 2 MB.')
+  const path = `${ownerId}/${crypto.randomUUID()}.webp`
+  const { error } = await client.storage.from('directory-owner-logos').upload(path, bytes, { contentType: 'image/webp', upsert: false })
+  if (error) throw new Error('Screenshot upload failed. Please try again.')
   return `storage://${path}`
 }

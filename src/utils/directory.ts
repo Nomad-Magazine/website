@@ -31,6 +31,8 @@ export interface DirectoryEntry {
   offer: string
   website: string
   image: string
+  /** Owner-uploaded website screenshot URL when present (resolved public URL). */
+  screenshot?: string
   location: string
   country: string
   /** First-added / first-published ISO time for default sort (not edit-approval time). */
@@ -81,6 +83,10 @@ export async function getPublishedDirectoryRecords() {
         directoryImageUrl(payload.image || '') ||
         directoryLogoUrlOverrides[payload.title] ||
         (localLogos.has(`${id}.webp`) ? `/images/directory-logos/${id}.webp` : ''),
+      // Only owner uploads in our own storage are shown; anything else falls back to auto capture / logo.
+      screenshot: String(payload.screenshot || '').trim().startsWith('storage://')
+        ? directoryImageUrl(String(payload.screenshot).trim())
+        : '',
       managedImage: true,
       // Keep published_at on the record for other uses, but sort uses first_published_at / first_created / created_at.
       published_at: row.published_at ?? null,
@@ -108,6 +114,7 @@ export function getDirectoryEntriesFromRecords(records: any[]): DirectoryEntry[]
     .map((record) => {
       const localLogo = `/images/directory-logos/${record.id}.webp`
       const location = String(record.sed1a49986 || '')
+      const ownerScreenshot = String(record.screenshot || '').trim()
       return {
         id: String(record.id),
         title: String(record.title),
@@ -116,6 +123,7 @@ export function getDirectoryEntriesFromRecords(records: any[]): DirectoryEntry[]
         offer: String(record.s5576966ee || ''),
         website: websiteUrl(record.link || record.sb788c266b?.[0] || ''),
         image: record.managedImage ? record.image : directoryLogoUrlOverrides[record.title] || (localLogos.has(`${record.id}.webp`) ? localLogo : ''),
+        ...(ownerScreenshot ? { screenshot: ownerScreenshot } : {}),
         location,
         country: extractCountry(location),
         publishedAt: directoryEntryPublishAt(record),

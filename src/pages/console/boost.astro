@@ -12,7 +12,8 @@ import {
 import { isOverCapCanceledStatus } from '~/utils/directory-boost-cap'
 import { sponsoredSalesCapReached } from '~/utils/directory-boost-checkout'
 import { serviceClient } from '~/utils/directory-vote-cast'
-import { getListingScreenshot } from '~/utils/directory-screenshots'
+import { directoryImageUrl } from '~/utils/directory-public'
+import { resolveListingCardScreenshot } from '~/utils/directory-screenshots'
 import {
   ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE,
   CONSOLE_BOOST_ADD_LISTING_HREF,
@@ -144,8 +145,12 @@ const defaultPlan =
       const title = listing.published?.title || listing.draft.title
       const showCheckout = !active && !sponsoredSoldOut
       const screenshotKey = listing.legacy_id || listing.id
-      const missingScreenshot =
-        listing.status === 'approved' && Boolean(listing.published) && !getListingScreenshot(screenshotKey)
+      const ownerScreenshotRaw = listing.published?.screenshot || listing.draft.screenshot || ''
+      const ownerScreenshot = ownerScreenshotRaw.startsWith('storage://') ? directoryImageUrl(ownerScreenshotRaw) : ''
+      const resolvedScreenshot = resolveListingCardScreenshot(screenshotKey, ownerScreenshot)
+      const showScreenshotTip =
+        listing.status === 'approved' && Boolean(listing.published) && !resolvedScreenshot
+      const editHref = `/console/directory-submission/?id=${listing.id}`
       const ended =
         Boolean(sponsorship) &&
         (sponsorship!.status === 'canceled' || isOverCapCanceledStatus(sponsorship!.status))
@@ -165,9 +170,9 @@ const defaultPlan =
               {listing.status === 'pending' && active && (
                 <p class="muted" data-boost-pending-note="1">{ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE}</p>
               )}
-              {missingScreenshot && (
+              {showScreenshotTip && (
                 <p class="muted" data-boost-screenshot-warning="1">
-                  A website screenshot is still needed before this listing can appear in Spotlight.
+                  Tip: <a href={editHref} class="link">add a website screenshot</a> so your Spotlight card shows your site (otherwise we show your logo).
                 </p>
               )}
               {ended && !active && <p class="muted">Previous sponsorship ended. You can start a new one below.</p>}

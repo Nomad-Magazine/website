@@ -521,6 +521,7 @@ const fieldOrder = [
   'description',
   'special_offer',
   'image',
+  'screenshot',
   'body',
   'url',
   'program_url',
@@ -538,6 +539,7 @@ const fieldLabels: Record<string, string> = {
   description: 'Description',
   special_offer: 'Member offer',
   image: 'Logo',
+  screenshot: 'Website screenshot',
   body: 'Update',
   url: 'Link',
   program_url: 'Affiliate programme URL',
@@ -550,7 +552,10 @@ const fieldLabels: Record<string, string> = {
 const fieldLabel = (key: string) => fieldLabels[key] ?? key.replaceAll('_', ' ')
 const fieldValue = (key: string, value: unknown) => {
   const text = String(value ?? '').trim()
-  return key === 'image' && text ? { image: directoryImageUrl(text), text } : { image: '', text }
+  if ((key === 'image' || key === 'screenshot') && text) {
+    return { image: directoryImageUrl(text), text }
+  }
+  return { image: '', text }
 }
 const fieldHref = (key: string, text: string) => (isReviewQueueLinkField(key) ? safeHttpUrl(text) : null)
 function reviewQueueTitle(
@@ -756,7 +761,7 @@ function reviewSummary(item: { kind: string; draft: Record<string, unknown>; pub
               return (
                 <div class="field">
                   <dt class="muted">{fieldLabel(key)}</dt>
-                  <dd class="break-words whitespace-pre-wrap">{value.image ? <img loading="lazy" decoding="async" src={value.image} alt="Submitted logo" width="64" height="64" class="review-logo" /> : href ? (
+                  <dd class="break-words whitespace-pre-wrap">{value.image ? <img loading="lazy" decoding="async" src={value.image} alt={key === 'screenshot' ? 'Submitted website screenshot' : 'Submitted logo'} width={key === 'screenshot' ? 128 : 64} height={key === 'screenshot' ? 80 : 64} class="review-logo" /> : href ? (
                     <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${fieldLabel(key).toLowerCase()} (opens in new tab)`}>{value.text}</a>
                   ) : value.text}</dd>
                 </div>
