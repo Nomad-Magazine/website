@@ -135,7 +135,7 @@ export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPla
     price: '€9 / month',
     priceMain: '€9',
     period: '/ month',
-    blurb: 'Optional: homepage & directory Featured spot · Cancel anytime',
+    blurb: 'Ideal for a launch, a new cohort or peak season. Cancel anytime.',
   },
   yearly: {
     label: 'Annual Spotlight',
@@ -144,49 +144,49 @@ export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPla
     period: '/ month',
     billedAs: '€90 billed yearly',
     savingsBadge: 'Save 2 months',
-    blurb: 'Optional: lock in your Featured spot for a year and get 2 months free',
+    blurb: 'Keep your spot all year and save €18.',
   },
   free: {
     label: 'Standard listing',
     price: '€0',
     priceMain: '€0',
     period: '',
-    blurb: 'Directory card, no Featured spot',
+    blurb: 'Directory card, no Spotlight spot',
     recommended: true,
   },
 }
 
-export const ADD_LISTING_BOOST_HEADING = 'Get discovered first by nomads planning their next move'
+/** Compact checkout heading (add-listing Promote + console). */
+export const ADD_LISTING_BOOST_HEADING = 'Skip the scroll: take one of 4 Spotlight spots'
 
 /**
- * Promote scarcity subline with a live listing count (rounded down to nearest 10).
- * Public card still shows the SPONSORED disclosure label; marketing uses “Featured”.
+ * Promote subline. Listing count kept for analytics contexts; copy stays outcome-focused.
+ * Public card still shows the SPONSORED disclosure label.
  */
-export function addListingBoostSubline(listingCount: number): string {
-  const n =
-    Number.isFinite(listingCount) && listingCount > 0 ? Math.floor(listingCount / 10) * 10 : 260
-  return `Stand out from ${n}+ listings. Only 4 Featured spots available.`
+export function addListingBoostSubline(_listingCount?: number): string {
+  return 'Paid Spotlight cards come first on the homepage directory, main directory, and your category pages.'
 }
 
-/** Fallback when a live count is unavailable (same rounding rule as {@link addListingBoostSubline}). */
+/** Fallback when a live count is unavailable. */
 export const ADD_LISTING_BOOST_SUBLINE = addListingBoostSubline(260)
 
-/** Benefit bullets for the Promote / Featured upsell step (shared with the page for a single source of copy). */
+/** Compact benefit bullets for the Promote / console checkout selector. */
 export const ADD_LISTING_BOOST_BENEFITS = [
-  'Prime homepage & directory placement: appear first on the Nomad Magazine homepage and at the top of the directory, above the regular listings.',
-  'Targeted category & country visibility: reach readers browsing your category or country.',
-  'A highlighted card that draws the eye and signals an active, trusted brand.',
+  'At the front, not in the list — paid Spotlight cards show before every other card in the Spotlight strip on the homepage and directory',
+  'Where your customers look — also first on your category, country and continent pages',
+  'A direct route to your site — logo, website preview and short description, one click to your website',
+  'First in the directory — Spotlight projects appear first in regular listings under the default sort',
 ] as const
 
 /** Honest scarcity line — matches SPOTLIGHT_MAX_SPONSORED in directory-spotlight. */
-export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Featured spots'
+export const ADD_LISTING_BOOST_SCARCITY = 'Only 4 Spotlight spots'
 
 export const ADD_LISTING_BOOST_PAY_COPY =
-  "You'll pay securely with Stripe after confirming your email. If your listing isn't approved, you get a full refund."
+  "You'll pay securely with Stripe after confirming your email. Spotlight starts on approval. Full refund if we don't approve a new listing. Cancel anytime via Manage billing in the console."
 
-/** Short transparency note for console / surfaces that are not mid email-verify. */
+/** Short transparency note / fine print for sales + console surfaces. */
 export const ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE =
-  'Sponsored cards are clearly labelled SPONSORED. Secure checkout via Stripe — cancel anytime.'
+  "Spotlight cards are labelled Sponsored. We can't promise a specific number of visits or sales. Cancel anytime via Manage billing in the console."
 
 /** Pending listing paid from console or add-flow: Spotlight is gated on approval. */
 export const ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE =
@@ -194,28 +194,80 @@ export const ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE =
 
 /** Owner console eligibility one-liner (approved live or any pending review). */
 export const CONSOLE_BOOST_ELIGIBILITY_NOTE =
-  'Sponsorship is for approved listings, or listings pending review.'
+  'Spotlight is for approved listings, or listings pending review.'
 
 export const ADD_LISTING_BOOST_SOLD_OUT_COPY =
-  'All 4 Featured spots are taken. Continue with a standard listing.'
+  'All 4 Spotlight spots are taken. Continue with a standard listing.'
 
 /** Console Promote sold-out banner — waitlist join + spot-open email are real. */
 export const CONSOLE_BOOST_SOLD_OUT_COPY =
-  "All 4 Featured spots are taken. Join the waitlist below and we'll email you when one opens."
+  "All 4 Spotlight spots are taken. Join the waitlist below and we'll email you when one opens."
 
 /** Public /feature-your-business/ sold-out banner (no add-form “Submit free now”). */
 export const FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY =
-  'All 4 Featured spots are taken. A waitlist is open.'
+  'All 4 Spotlight spots are taken. A waitlist is open.'
 
-export const ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL = 'Email me when a Featured spot opens'
+export const ADD_LISTING_BOOST_WAITLIST_OPT_IN_LABEL = 'Email me when a Spotlight spot opens'
+
+/** Sales page (/feature-your-business/) value-first copy. */
+export const FEATURE_SPOTLIGHT_HEADLINE = 'Skip the scroll. Take one of 4 spots at the front.'
+export const FEATURE_SPOTLIGHT_INTRO =
+  'Spotlight puts your project in one of 4 reserved spots at the front of the Nomad Magazine homepage directory section, the main Nomad Directory, and your category and country pages.'
+export const FEATURE_SPOTLIGHT_BENEFITS = [
+  {
+    title: 'At the front, not in the list',
+    body: 'Paid Spotlight cards show before every other card in the Spotlight strip on the homepage and directory.',
+  },
+  {
+    title: 'Where your customers look',
+    body: 'Also first on your category, country and continent pages.',
+  },
+  {
+    title: 'A direct route to your site',
+    body: 'Logo, website preview and short description, one click to your website.',
+  },
+  {
+    title: 'First in the directory',
+    body: 'Spotlight projects appear first in regular listings under the default sort.',
+  },
+  {
+    title: 'Only 4 spots total',
+    body: "You won't be buried in an endless ad feed. When all 4 are taken, new spots wait for the next opening.",
+  },
+] as const
+export const FEATURE_SPOTLIGHT_OBJECTION_Q = 'My listing is already in the directory. Why pay for Spotlight?'
+export const FEATURE_SPOTLIGHT_OBJECTION_A =
+  "A regular listing helps nomads who search for your category or already know your name. Spotlight puts your logo, preview and link in front of readers who aren't searching yet, right on the homepage and before they scroll past the first row."
+export const FEATURE_SPOTLIGHT_WHO_FOR =
+  'Built for indie makers, coliving and coworking hosts, and tools and services for digital nomads.'
+export const FEATURE_SPOTLIGHT_CTA_PRIMARY = 'Claim a Spotlight spot →'
+export const FEATURE_SPOTLIGHT_CTA_SECONDARY = 'Already listed? Upgrade to Spotlight →'
+export const FEATURE_SPOTLIGHT_FAQ = [
+  {
+    q: 'Is Spotlight the same as the €19 publish fee?',
+    a: 'No. The €19 publish fee is a one-time Listing fee. Spotlight is a separate, optional upgrade (€9/month or €90/year) labelled Sponsored.',
+  },
+  {
+    q: "Monthly or Annual — what's different?",
+    a: 'Placements are identical. Monthly is ideal for a launch, new cohort or peak season. Annual is €7.50/mo (€90 billed yearly) and saves €18 — keep your spot all year.',
+  },
+  {
+    q: 'When does Spotlight start, and can I cancel?',
+    a: "It starts on approval. Full refund if a new listing isn't approved. Cancel anytime via Manage billing in the console.",
+  },
+] as const
+
+/** End-of-carousel CTA card body on DirectorySpotlightRow. */
+export const SPOTLIGHT_WANT_TO_BE_HERE_BODY =
+  'Put your logo and project at the front of the Spotlight on our homepage and directory.'
 
 /** Console CTA when the owner has no listing yet. */
 export const CONSOLE_BOOST_ADD_LISTING_HREF = '/nomad-directory-add/?plan=monthly'
 
-/** Admin / review note when a free submit happens while Featured spots are full. */
+/** Admin / review note when a free submit happens while Spotlight spots are full. */
 export function addListingBoostWaitlistNote(preferredPlan: 'monthly' | 'yearly'): string {
   const plan = ADD_LISTING_BOOST_PLANS[preferredPlan]
-  return `Featured waitlist: owner wants ${plan.label} (${plan.price}) when a Featured spot opens.`
+  return `Spotlight waitlist: owner wants ${plan.label} (${plan.price}) when a Spotlight spot opens.`
 }
 
 const httpsUrl = /^https:\/\/[a-zA-Z0-9][^\s]+$/

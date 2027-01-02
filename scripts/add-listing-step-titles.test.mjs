@@ -28,10 +28,10 @@ describe('add-listing personalised step titles', () => {
     expect(page).not.toContain("Last step. We'll email a 6-digit code")
   })
 
-  test('boost pricing/heading copy stays unchanged', () => {
-    expect(ADD_LISTING_BOOST_HEADING).toBe('Get discovered first by nomads planning their next move')
+  test('Spotlight promote heading is value-first and avoids promise language', () => {
+    expect(ADD_LISTING_BOOST_HEADING).toBe('Skip the scroll: take one of 4 Spotlight spots')
     expect(page).toContain('DirectoryBoostOffer')
-    // Publish-fee notice may say "no guaranteed … ranking" (honest disclaimer). Boost offer must not promise those.
+    // Publish-fee notice may say "no guaranteed … ranking" (honest disclaimer). Spotlight offer must not promise those.
     const withoutFeeNotice = page
       .replace(/<aside[\s\S]*?data-publish-fee-notice[\s\S]*?<\/aside>/g, '')
       .replace(/PUBLISH_FEE_COPY[\s\S]*?heroGated[^}]*}[^}]*}[^}]*}/g, '')

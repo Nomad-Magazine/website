@@ -3,18 +3,32 @@ export const prerender = true
 
 import Layout, { type SEOProps } from '~/layouts/Layout.astro'
 import DirectoryBoostOffer from '~/components/DirectoryBoostOffer.astro'
+import MaterialSymbolsCheck from '~icons/material-symbols/check'
 import {
+  ADD_LISTING_BOOST_PLANS,
   ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE,
+  FEATURE_SPOTLIGHT_BENEFITS,
+  FEATURE_SPOTLIGHT_CTA_PRIMARY,
+  FEATURE_SPOTLIGHT_CTA_SECONDARY,
+  FEATURE_SPOTLIGHT_FAQ,
+  FEATURE_SPOTLIGHT_HEADLINE,
+  FEATURE_SPOTLIGHT_INTRO,
+  FEATURE_SPOTLIGHT_OBJECTION_A,
+  FEATURE_SPOTLIGHT_OBJECTION_Q,
+  FEATURE_SPOTLIGHT_WHO_FOR,
   FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY,
 } from '~/utils/directory-add-listing'
 import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
 import { featuredSpotsLeftLabel } from '~/utils/directory-boost-availability'
-const maxSpots = SPOTLIGHT_MAX_SPONSORED
-const defaultSubline = `Only ${maxSpots} Featured spots available. Starting at €9/month.`
 
-const title = 'Feature Your Business in Nomad Directory Spotlight'
+const maxSpots = SPOTLIGHT_MAX_SPONSORED
+const monthly = ADD_LISTING_BOOST_PLANS.monthly
+const yearly = ADD_LISTING_BOOST_PLANS.yearly
+const defaultSubline = FEATURE_SPOTLIGHT_INTRO
+
+const title = FEATURE_SPOTLIGHT_HEADLINE
 const description =
-  'Get featured at the top of the Nomad Directory. Only 4 Featured spots, starting at €9/month. Homepage and directory Spotlight — clearly labelled SPONSORED.'
+  'Spotlight: one of 4 front spots on the Nomad Magazine homepage directory, main Nomad Directory, and category pages. Logo, preview, link. From €9/month.'
 
 const seo: SEOProps = {
   title,
@@ -22,7 +36,7 @@ const seo: SEOProps = {
   image: 'https://nomad-magazine.com/images/Nomad-directory.webp',
   canonical: 'https://nomad-magazine.com/feature-your-business/',
   keywords:
-    'feature business nomad directory, sponsored spotlight, nomad directory featured listing, digital nomad advertising',
+    'nomad directory spotlight, sponsored directory listing, feature business nomad magazine, digital nomad advertising',
   ogType: 'website',
   ldJSON: {
     '@context': 'https://schema.org',
@@ -57,55 +71,121 @@ const secondaryButton =
       <div class="mx-auto max-w-3xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
         <p class="text-xs font-semibold uppercase tracking-[0.14em] text-amber-700">Nomad Directory</p>
 
-        <div class="mt-4">
-          <DirectoryBoostOffer
-            includeFree={false}
-            payNote="none"
-            selected="monthly"
-            planName="feature-boost-plan"
-            idPrefix="feature-boost"
-            soldOut={false}
-            soldOutHiddenUntilClient={true}
-            soldOutCopy={FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY}
-            showWaitlistOptIn={false}
-            showPlacementPreviews={true}
-            headingLevel="h1"
-            heading="Get featured at the top of the Nomad Directory"
-            subline={defaultSubline}
-            headingClass="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl"
-          />
-        </div>
+        <div class="mt-4 space-y-8">
+          <div>
+            <h1 class="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl">{FEATURE_SPOTLIGHT_HEADLINE}</h1>
+            <p class="mt-3 text-base text-gray-700" data-boost-offer-subline data-feature-intro>
+              {defaultSubline}
+            </p>
+          </div>
 
-        <p
-          id="feature-spots-left"
-          class="mt-3 text-sm font-semibold text-amber-900 tabular-nums"
-          data-feature-spots-left
-          aria-live="polite"
-        >
-          {featuredSpotsLeftLabel(maxSpots, maxSpots)}
-        </p>
+          <ul class="space-y-3">
+            {
+              FEATURE_SPOTLIGHT_BENEFITS.map((item) => (
+                <li class="flex items-start gap-2.5">
+                  <MaterialSymbolsCheck
+                    width="20"
+                    height="20"
+                    class="text-yellow-600 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span class="text-sm text-gray-800">
+                    <strong class="font-semibold text-gray-900">{item.title}</strong>
+                    {' — '}
+                    {item.body}
+                  </span>
+                </li>
+              ))
+            }
+          </ul>
 
-        <p class="mt-4 text-sm text-gray-600">{ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE}</p>
-
-        <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <a
-            id="feature-cta-primary"
-            href="/nomad-directory-add/?plan=monthly"
-            class={primaryButton}
-            data-feature-cta="primary_add"
-            data-track-label="Add your business and get featured"
+          <aside
+            class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+            aria-label="Why pay for Spotlight"
           >
-            Add your business &amp; get featured →
-          </a>
-          <a
-            id="feature-cta-secondary"
-            href="/nomad-directory-edit/?next=%2Fconsole%2Fboost%2F"
-            class={secondaryButton}
-            data-feature-cta="secondary_boost"
-            data-track-label="Already listed? Get Featured"
+            <h2 class="text-sm font-semibold text-amber-950">{FEATURE_SPOTLIGHT_OBJECTION_Q}</h2>
+            <p class="mt-1.5 text-sm text-amber-950/90">{FEATURE_SPOTLIGHT_OBJECTION_A}</p>
+          </aside>
+
+          <p class="text-sm text-gray-700">{FEATURE_SPOTLIGHT_WHO_FOR}</p>
+
+          <div>
+            <h2 class="text-xl font-bold text-gray-900 md:text-2xl">Choose Monthly or Annual</h2>
+            <p class="mt-1 text-sm text-gray-600">
+              Same placements either way. {monthly.priceMain}
+              {monthly.period} or {yearly.priceMain}
+              {yearly.period} ({yearly.billedAs}) — cancel anytime.
+            </p>
+            <div class="mt-4">
+              <DirectoryBoostOffer
+                includeFree={false}
+                payNote="none"
+                selected="monthly"
+                planName="feature-boost-plan"
+                idPrefix="feature-boost"
+                soldOut={false}
+                soldOutHiddenUntilClient={true}
+                soldOutCopy={FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY}
+                showWaitlistOptIn={false}
+                showPlacementPreviews={true}
+                showBenefits={false}
+                headingLevel="h3"
+                heading="Spotlight plans"
+                subline=""
+                headingClass="sr-only"
+              />
+            </div>
+          </div>
+
+          <p
+            id="feature-spots-left"
+            class="text-sm font-semibold text-amber-900 tabular-nums"
+            data-feature-spots-left
+            aria-live="polite"
           >
-            Already listed? Get Featured →
-          </a>
+            {featuredSpotsLeftLabel(maxSpots, maxSpots)}
+          </p>
+
+          <p class="text-sm text-gray-600">{ADD_LISTING_BOOST_SPONSORED_LABEL_NOTE}</p>
+
+          <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <a
+              id="feature-cta-primary"
+              href="/nomad-directory-add/?plan=monthly"
+              class={primaryButton}
+              data-feature-cta="primary_add"
+              data-track-label="Claim a Spotlight spot"
+            >
+              {FEATURE_SPOTLIGHT_CTA_PRIMARY}
+            </a>
+            <a
+              id="feature-cta-secondary"
+              href="/nomad-directory-edit/?next=%2Fconsole%2Fboost%2F"
+              class={secondaryButton}
+              data-feature-cta="secondary_boost"
+              data-track-label="Already listed? Upgrade to Spotlight"
+            >
+              {FEATURE_SPOTLIGHT_CTA_SECONDARY}
+            </a>
+          </div>
+
+          <section class="border-t border-neutral-200 pt-8" aria-labelledby="spotlight-faq-heading">
+            <h2 id="spotlight-faq-heading" class="text-xl font-bold text-gray-900">Spotlight FAQ</h2>
+            <div class="mt-4 space-y-4">
+              {
+                FEATURE_SPOTLIGHT_FAQ.map((item) => (
+                  <div>
+                    <h3 class="text-sm font-semibold text-gray-900">{item.q}</h3>
+                    <p class="mt-1 text-sm text-gray-700">{item.a}</p>
+                  </div>
+                ))
+              }
+              <div>
+                <h3 class="text-sm font-semibold text-gray-900">{FEATURE_SPOTLIGHT_OBJECTION_Q}</h3>
+                <p class="mt-1 text-sm text-gray-700">{FEATURE_SPOTLIGHT_OBJECTION_A}</p>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </section>
@@ -121,6 +201,11 @@ const secondaryButton =
   import { trackFeatureYourBusinessCta } from '~/utils/feature-your-business-analytics'
   import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
   import { DIRECTORY_PUBLISH_FEE_CONFIG, publishFeeMarketingCopy } from '~/utils/directory-publish-fee'
+  import {
+    FEATURE_SPOTLIGHT_CTA_PRIMARY,
+    FEATURE_SPOTLIGHT_CTA_SECONDARY,
+    FEATURE_SPOTLIGHT_INTRO,
+  } from '~/utils/directory-add-listing'
 
   const directoryFeeSoldOutCta = publishFeeMarketingCopy({
     allCategories: DIRECTORY_PUBLISH_FEE_CONFIG.allCategories,
@@ -146,10 +231,10 @@ const secondaryButton =
       secondary.setAttribute('data-track-label', 'Already listed? Join the waitlist')
     } else {
       primary.href = `/nomad-directory-add/?plan=${selectedPlan()}`
-      primary.textContent = 'Add your business & get featured →'
-      primary.setAttribute('data-track-label', 'Add your business and get featured')
-      secondary.textContent = 'Already listed? Get Featured →'
-      secondary.setAttribute('data-track-label', 'Already listed? Get Featured')
+      primary.textContent = FEATURE_SPOTLIGHT_CTA_PRIMARY
+      primary.setAttribute('data-track-label', 'Claim a Spotlight spot')
+      secondary.textContent = FEATURE_SPOTLIGHT_CTA_SECONDARY
+      secondary.setAttribute('data-track-label', 'Already listed? Upgrade to Spotlight')
     }
   }
 
@@ -158,7 +243,7 @@ const secondaryButton =
     const banner = document.getElementById('feature-boost-sold-out')
     const plans = document.getElementById('feature-boost-plans')
     const spots = document.getElementById('feature-spots-left')
-    const subline = document.querySelector<HTMLElement>('[data-boost-offer-subline]')
+    const subline = document.querySelector<HTMLElement>('[data-feature-intro]')
 
     if (banner) {
       banner.classList.toggle('hidden', !soldOut)
@@ -173,8 +258,8 @@ const secondaryButton =
     }
     if (subline) {
       subline.textContent = soldOut
-        ? `All ${data.max} Featured spots are taken. Starting at €9/month when a spot opens.`
-        : `Only ${data.max} Featured spots available. Starting at €9/month.`
+        ? `All ${data.max} Spotlight spots are taken. ${FEATURE_SPOTLIGHT_INTRO}`
+        : FEATURE_SPOTLIGHT_INTRO
     }
     syncCtas()
   }
@@ -194,7 +279,7 @@ const secondaryButton =
       const max = typeof raw.max === 'number' ? raw.max : SPOTLIGHT_MAX_SPONSORED
       applyAvailability(boostAvailabilityFromOccupied(occupied, max))
     } catch {
-      /* Keep static subline if availability is unreachable. */
+      /* Keep static intro if availability is unreachable. */
     }
   }
 
