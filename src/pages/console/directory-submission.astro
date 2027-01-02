@@ -4,6 +4,7 @@ import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
+import { LISTING_LOGO_ACCEPT, LISTING_LOGO_HINT, LISTING_LOGO_INPUT_MAX_BYTES, LISTING_LOGO_MAX_EDGE } from '~/utils/directory-listing-logo'
 import { listingStatusChip, loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
@@ -159,10 +160,9 @@ if (Astro.request.method === 'POST' && !error) {
             </div>
             <div class="field">
               <label for="logo">Business logo (optional)</label>
-              <input id="logo" name="logo" type="file" accept="image/webp" aria-describedby="logo-help" />
-              <p class="muted" id="logo-help">
-                WebP, up to 2 MB. Your existing logo stays in place unless you upload a replacement.
-              </p>
+              <input id="logo" name="logo" type="file" accept={LISTING_LOGO_ACCEPT} aria-describedby="logo-help logo-convert-error" />
+              <p class="muted" id="logo-help">{LISTING_LOGO_HINT}</p>
+              <p id="logo-convert-error" class="notice error actions hidden" role="alert" hidden></p>
               {values.image && <img loading="lazy" decoding="async" src={directoryImageUrl(values.image)} alt="Current business logo" width="80" height="80" class="mt-4" />}
             </div>
           </section>
@@ -184,3 +184,108 @@ if (Astro.request.method === 'POST' && !error) {
     )
   }
 </ConsoleLayout>
+
+<script define:vars={{ LISTING_LOGO_INPUT_MAX_BYTES, LISTING_LOGO_MAX_EDGE }}>
+  const form = document.querySelector('form[aria-label="Manage directory listing"]')
+  const input = document.getElementById('logo')
+  const errorEl = document.getElementById('logo-convert-error')
+  if (!(form instanceof HTMLFormElement) || !(input instanceof HTMLInputElement) || !(errorEl instanceof HTMLElement)) {
+    // no-op when the edit form is not on the page
+  } else {
+    let converting = false
+
+    function showLogoError(message) {
+      errorEl.textContent = message
+      errorEl.hidden = false
+      errorEl.classList.remove('hidden')
+    }
+
+    function clearLogoError() {
+      errorEl.textContent = ''
+      errorEl.hidden = true
+      errorEl.classList.add('hidden')
+    }
+
+    async function fileToWebp(file) {
+      if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) throw new Error('Use a PNG, JPG or WebP image.')
+      if (file.size > LISTING_LOGO_INPUT_MAX_BYTES) throw new Error('That image is too large. Use one under 10 MB.')
+      if (file.type === 'image/webp' && file.size <= 2 * 1024 * 1024) {
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        const header = new TextDecoder('ascii').decode(bytes.slice(0, 12))
+        if (header.startsWith('RIFF') && header.slice(8) === 'WEBP') return file
+      }
+      const url = URL.createObjectURL(file)
+      try {
+        const img = new Image()
+        img.src = url
+        await img.decode()
+        const scale = Math.min(1, LISTING_LOGO_MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+        canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob((value) => (value ? resolve(value) : reject(new Error("Your browser can't convert this image. Upload a WebP logo instead."))), 'image/webp', 0.9)
+        })
+        if (blob.size > 2 * 1024 * 1024) throw new Error('Logo must be under 2 MB after conversion.')
+        return new File([blob], 'logo.webp', { type: 'image/webp' })
+      } catch (err) {
+        if (err instanceof Error && /PNG|JPG|WebP|large|convert|2 MB/.test(err.message)) throw err
+        throw new Error('Could not read that image. Try a PNG, JPG or WebP file.')
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    }
+
+    async function replaceInputWithWebp(file) {
+      const webp = await fileToWebp(file)
+      const transfer = new DataTransfer()
+      transfer.items.add(webp)
+      input.files = transfer.files
+    }
+
+    input.addEventListener('change', async () => {
+      clearLogoError()
+      const file = input.files?.[0]
+      if (!file) return
+      converting = true
+      try {
+        await replaceInputWithWebp(file)
+      } catch (err) {
+        input.value = ''
+        showLogoError(err instanceof Error ? err.message : 'Could not read that image.')
+      } finally {
+        converting = false
+      }
+    })
+
+    form.addEventListener('submit', async (event) => {
+      if (converting) {
+        event.preventDefault()
+        return
+      }
+      const file = input.files?.[0]
+      if (!file) return
+      if (file.type === 'image/webp' && file.name.endsWith('.webp')) return
+      event.preventDefault()
+      converting = true
+      clearLogoError()
+      const submitter = event.submitter
+      try {
+        await replaceInputWithWebp(file)
+        if (submitter instanceof HTMLButtonElement) {
+          const hidden = document.createElement('input')
+          hidden.type = 'hidden'
+          hidden.name = submitter.name
+          hidden.value = submitter.value
+          form.appendChild(hidden)
+        }
+        form.requestSubmit()
+      } catch (err) {
+        showLogoError(err instanceof Error ? err.message : 'Could not read that image.')
+      } finally {
+        converting = false
+      }
+    })
+  }
+</script>

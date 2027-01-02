@@ -1,4 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  isAcceptedListingLogoMime,
+  isWebpLogoBytes,
+  LISTING_LOGO_INPUT_MAX_BYTES,
+  LISTING_LOGO_UPLOAD_MAX_BYTES,
+} from './directory-listing-logo'
 
 export type ListingPayload = { title: string; description: string; website: string; category: string; location: string; special_offer: string; image: string }
 export type WorkspaceListing = {
@@ -78,10 +84,14 @@ export async function loadWorkspace(client: SupabaseClient, review = false) {
 }
 export async function uploadListingLogo(client: SupabaseClient, ownerId: string, value: FormDataEntryValue | null): Promise<string | null> {
   if (!(value instanceof File) || !value.size) return null
-  if (value.size > 2 * 1024 * 1024) throw new Error('Logo must be under 2 MB.')
+  if (value.size > LISTING_LOGO_INPUT_MAX_BYTES) throw new Error('That image is too large. Use one under 10 MB.')
+  if (value.type && !isAcceptedListingLogoMime(value.type) && value.type !== 'application/octet-stream') {
+    throw new Error('Use a PNG, JPG or WebP image.')
+  }
   const bytes = new Uint8Array(await value.arrayBuffer())
-  const header = new TextDecoder('ascii').decode(bytes.slice(0, 12))
-  if (value.type !== 'image/webp' || !header.startsWith('RIFF') || header.slice(8) !== 'WEBP') throw new Error('Upload a WebP logo.')
+  // Client converts PNG/JPG/SVG → WebP before submit (Workers cannot run sharp).
+  if (!isWebpLogoBytes(bytes)) throw new Error('Use a PNG, JPG or WebP image.')
+  if (bytes.byteLength > LISTING_LOGO_UPLOAD_MAX_BYTES) throw new Error('Logo must be under 2 MB.')
   const path = `${ownerId}/${crypto.randomUUID()}.webp`
   const { error } = await client.storage.from('directory-owner-logos').upload(path, bytes, { contentType: 'image/webp', upsert: false })
   if (error) throw new Error('Logo upload failed. Please try again.')
