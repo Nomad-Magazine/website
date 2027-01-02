@@ -38,8 +38,8 @@ export async function upsertDirectorySponsorship(options: {
 
 export function planFromSubscription(
   subscription: Stripe.Subscription,
-  monthlyPriceId: string | undefined,
-  yearlyPriceId: string | undefined,
+  monthlyPriceId?: string | undefined,
+  yearlyPriceId?: string | undefined,
 ): SponsorshipPlan | null {
   const priceId = subscription.items.data[0]?.price?.id
   if (!priceId) return null
