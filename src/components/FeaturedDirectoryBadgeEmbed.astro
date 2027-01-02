@@ -8,6 +8,7 @@ import {
   FEATURED_BADGE_TILE_LABEL,
   featuredBadgeAssetPath,
   featuredBadgeEmbed,
+  featuredBadgeListingUrl,
   resolveFeaturedBadgeCategory,
 } from '~/utils/directory-featured-badge'
 
@@ -20,10 +21,13 @@ interface Props {
 const { listingPublicId, listingTitle, listingCategory } = Astro.props
 const category = resolveFeaturedBadgeCategory(listingCategory)
 const fieldId = `featured-embed-${listingPublicId}`
+const listingUrlFieldId = `${fieldId}-listing-url`
 const tileEmbed = featuredBadgeEmbed(listingPublicId, category, 'tile')
 const barEmbed = featuredBadgeEmbed(listingPublicId, category, 'bar')
 const tilePngEmbed = featuredBadgeEmbed(listingPublicId, category, 'tile', 'png')
 const barPngEmbed = featuredBadgeEmbed(listingPublicId, category, 'bar', 'png')
+const tileListingUrl = featuredBadgeListingUrl(listingPublicId, 'tile')
+const barListingUrl = featuredBadgeListingUrl(listingPublicId, 'bar')
 const heading = listingTitle.trim() || 'Your listing'
 const tileSize = FEATURED_BADGE_SIZE.tile
 const barSize = FEATURED_BADGE_SIZE.bar
@@ -70,6 +74,23 @@ const barSize = FEATURED_BADGE_SIZE.bar
       {FEATURED_BADGE_BAR_LABEL}
     </button>
   </div>
+
+  <label for={listingUrlFieldId}>Plain listing URL (for site builders)</label>
+  <input
+    id={listingUrlFieldId}
+    type="url"
+    readonly
+    class="badge-code featured-badge-listing-url"
+    data-featured-listing-url
+    data-listing-url-tile={tileListingUrl}
+    data-listing-url-bar={barListingUrl}
+    value={tileListingUrl}
+    aria-describedby={`${listingUrlFieldId}-hint`}
+  />
+  <p id={`${listingUrlFieldId}-hint`} class="muted featured-badge-listing-url-hint">
+    Use this unescaped URL when a builder asks you to paste a web address. The HTML snippet below escapes
+    <code>&amp;</code> for markup — do not copy the href from there into Wix/Webflow link fields.
+  </p>
 
   <label for={fieldId}>Copy-paste HTML for your website</label>
   <textarea
@@ -208,6 +229,19 @@ const barSize = FEATURED_BADGE_SIZE.bar
   .featured-badge-platforms li {
     margin-bottom: 8px;
   }
+  .featured-badge-listing-url {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 4px;
+  }
+  .featured-badge-listing-url-hint {
+    margin: 0 0 12px;
+    font-size: 13px;
+  }
+  .featured-badge-listing-url-hint code {
+    font-size: 0.95em;
+  }
 </style>
 
 <script>
@@ -247,9 +281,15 @@ const barSize = FEATURED_BADGE_SIZE.bar
     let format: FeaturedBadgeFormat = 'tile'
     type FeaturedBadgeFormat = 'tile' | 'bar'
 
+    const listingUrlField = section.querySelector<HTMLInputElement>('[data-featured-listing-url]')
+
     const setFormat = (next: FeaturedBadgeFormat) => {
       format = next
       field.value = next === 'bar' ? field.dataset.embedBar || '' : field.dataset.embedTile || ''
+      if (listingUrlField) {
+        listingUrlField.value =
+          next === 'bar' ? listingUrlField.dataset.listingUrlBar || '' : listingUrlField.dataset.listingUrlTile || ''
+      }
       section.querySelectorAll<HTMLElement>('[data-featured-preview]').forEach((preview) => {
         preview.hidden = preview.dataset.featuredPreview !== next
       })

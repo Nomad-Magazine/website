@@ -5,8 +5,9 @@
  * Prebuild: `package.json` runs this via `generate:featured-badges` (and the
  * `build` script) so the badge year stays current without manual regeneration.
  *
- * Font: Inter Display Medium (public/fonts/inter-display/ttf/InterDisplay-Medium.ttf)
- * via opentype.js — drawn with charToGlyph + glyph.getPath (avoids GSUB errors).
+ * Fonts (opentype.js charToGlyph + getPath, avoids GSUB errors):
+ *   Categories — Inter Display Medium
+ *   Year digits — Inter Display Bold (all digits, same tracking as reference 2027)
  *
  * Templates:
  *   scripts/featured-badge-templates/tile-template.svg  (<!--CATEGORY-->, <!--YEAR-->)
@@ -33,6 +34,7 @@ const ROOT = path.resolve(__dirname, '..')
 const OUT_DIR = path.join(ROOT, 'public/images/directory-featured-badge')
 const TEMPLATE_DIR = path.join(__dirname, 'featured-badge-templates')
 const FONT_PATH = path.join(ROOT, 'public/fonts/inter-display/ttf/InterDisplay-Medium.ttf')
+const YEAR_FONT_PATH = path.join(ROOT, 'public/fonts/inter-display/ttf/InterDisplay-Bold.ttf')
 
 /** Labels from DIRECTORY_CATEGORIES in src/utils/smartsuite-directory.ts */
 const CATEGORIES = [
@@ -82,19 +84,26 @@ const TILE = {
   h: 124,
   pngW: 360,
   pngH: 248,
+  /** Starts right after the N:.M mark (reference Coworking). */
   catX: 66.98,
   catY: 111.0,
-  catLine1Y: 105.5,
-  catLine2Y: 114.5,
+  /** Two-line baselines — slightly more open than a tight 9px stack. */
+  catLine1Y: 104.6,
+  catLine2Y: 115.4,
   catFill: '#29251B',
-  /** Calibrated so "Coworking" advance ≈ 45.74 */
-  catNatural: 9.3,
+  /**
+   * Reference Coworking is 10.5px Inter Display Medium, horizontally condensed
+   * so advance ≈ 45.74. Every single-line category uses this size + sx first.
+   */
+  catNatural: 10.5,
   catMin: 9.0,
   catTracking: 0.1,
-  catMaxW: 53,
+  catRefAdvance: 45.74,
+  /** Room up to the year tab (yearX − catX − small gap). */
+  catMaxW: 65,
   yearX: 134.24,
   yearY: 113.09,
-  /** Calibrated so "2027" advance ≈ 33.56 and digit height ≈ reference */
+  /** Bold digits sized so "2027" advance ≈ 33.56 with reference tracking. */
   yearSize: 14.0,
   yearTracking: 0.4542447916666674,
   yearFill: '#F1D992',
@@ -135,7 +144,9 @@ const OLD_FILES = [
 ]
 
 const font = opentype.parse(readFileSync(FONT_PATH).buffer)
+const yearFont = opentype.parse(readFileSync(YEAR_FONT_PATH).buffer)
 const UPM = font.unitsPerEm
+const YEAR_UPM = yearFont.unitsPerEm
 
 /** @type {Record<'tile' | 'bar', Record<string, { d: string, advance: number, source: string }>>} */
 const YEAR_DIGIT_ATLAS = {
@@ -355,6 +366,11 @@ function glyphAdvance(ch, size) {
   return ((g.advanceWidth || 0) * size) / UPM
 }
 
+function yearGlyphAdvance(ch, size) {
+  const g = yearFont.charToGlyph(ch)
+  return ((g.advanceWidth || 0) * size) / YEAR_UPM
+}
+
 function measureText(text, size, tracking) {
   const chars = [...text]
   if (!chars.length) return 0
@@ -366,38 +382,41 @@ function measureText(text, size, tracking) {
   return w
 }
 
+function measureYearText(text, size, tracking) {
+  const chars = [...text]
+  if (!chars.length) return 0
+  let w = 0
+  for (let i = 0; i < chars.length; i++) {
+    w += yearGlyphAdvance(chars[i], size)
+    if (i < chars.length - 1) w += tracking
+  }
+  return w
+}
+
 function glyphPathToSvg(ch, size) {
   const g = font.charToGlyph(ch)
   const p = g.getPath(0, 0, size)
-  // opentype Path: y-up style converted already for getPath(x,y,fontSize)
   // getPath uses y-down SVG coords with baseline at y.
   return p.toPathData(3)
 }
 
-function glyphBBox(ch, size) {
-  const g = font.charToGlyph(ch)
-  const p = g.getPath(0, 0, size)
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  for (const cmd of p.commands) {
-    for (const x of [cmd.x, cmd.x1, cmd.x2]) {
-      if (x != null) {
-        minX = Math.min(minX, x)
-        maxX = Math.max(maxX, x)
-      }
-    }
-    for (const y of [cmd.y, cmd.y1, cmd.y2]) {
-      if (y != null) {
-        minY = Math.min(minY, y)
-        maxY = Math.max(maxY, y)
-      }
-    }
-  }
-  return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY }
+function yearGlyphPathToSvg(ch, size) {
+  const g = yearFont.charToGlyph(ch)
+  return g.getPath(0, 0, size).toPathData(3)
 }
 
+function glyphBBoxFromPath(d) {
+  return pathBBox(d)
+}
+
+function yearGlyphBBox(ch, size) {
+  return glyphBBoxFromPath(yearGlyphPathToSvg(ch, size))
+}
+
+/**
+ * Build a full 0–9 atlas from Inter Display Bold, sized/tracked to the
+ * reference 2027 (same tracking; size scaled so digit "2" matches ref height).
+ */
 function buildYearDigitAtlas(format) {
   const cfg = format === 'tile' ? TILE : BAR
   const yearPath = format === 'tile' ? TILE_YEAR_2027_PATH : BAR_YEAR_2027_PATH
@@ -405,39 +424,29 @@ function buildYearDigitAtlas(format) {
   const ref2 = pathBBox(abs['2'])
   const refHeight = ref2.h
   const tracking = cfg.yearTracking
-  const size = cfg.yearSize
+
+  const bold2 = yearGlyphBBox('2', cfg.yearSize)
+  const heightScale = bold2.h > 0 ? refHeight / bold2.h : 1
+  const size = cfg.yearSize * heightScale
 
   /** @type {Record<string, { d: string, advance: number, source: string }>} */
   const atlas = {}
 
-  for (const ch of ['0', '2', '7']) {
-    const bbox = pathBBox(abs[ch])
-    atlas[ch] = {
-      d: translatePath(abs[ch], -bbox.minX, -cfg.yearY),
-      advance: glyphAdvance(ch, size) + tracking,
-      source: 'reference',
-    }
-  }
-
-  // Generate remaining digits from Inter Display Medium, scaled to ref digit height.
-  const font2 = glyphBBox('2', size)
-  const heightScale = font2.h > 0 ? refHeight / font2.h : 1
-
-  for (const ch of ['1', '3', '4', '5', '6', '8', '9']) {
-    // Font getPath is relative to (0, baseline=0). Scale size to match ref digit height/weight.
-    const scaledSize = size * heightScale
-    const scaled = glyphPathToSvg(ch, scaledSize)
+  for (const ch of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+    const scaled = yearGlyphPathToSvg(ch, size)
     const bbox = pathBBox(scaled)
-    // Left-align like reference digits (minX → 0), baseline already at 0.
     atlas[ch] = {
       d: translatePath(scaled, -bbox.minX, 0),
-      advance: glyphAdvance(ch, scaledSize) + tracking,
-      source: 'font',
+      advance: yearGlyphAdvance(ch, size) + tracking,
+      source: 'inter-display-bold',
     }
   }
 
   return atlas
 }
+
+/** Horizontal condensation matching reference Coworking at 10.5px. */
+const CAT_REF_SX = TILE.catRefAdvance / measureText('Coworking', TILE.catNatural, TILE.catTracking)
 
 function ensureYearAtlases() {
   if (!YEAR_DIGIT_ATLAS.tile) YEAR_DIGIT_ATLAS.tile = buildYearDigitAtlas('tile')
@@ -484,69 +493,86 @@ function preferCategorySplit(label) {
   return null
 }
 
-function fitCategory(label) {
-  const natural = measureText(label, TILE.catNatural, TILE.catTracking)
-  if (natural <= TILE.catMaxW) {
-    return {
-      lines: [{ text: label, size: TILE.catNatural, tracking: TILE.catTracking, sx: 1 }],
-      twoLine: false,
-      condensed: false,
-      shrunk: false,
-      exact: false,
-    }
-  }
+function lineWidth(text, size = TILE.catNatural, sx = CAT_REF_SX) {
+  return measureText(text, size, TILE.catTracking) * sx
+}
 
-  // Scale down but keep size ≥ 9.0
-  const scale = TILE.catMaxW / natural
-  const shrunkSize = TILE.catNatural * scale
-  if (shrunkSize >= TILE.catMin - 1e-9) {
-    const size = Math.max(TILE.catMin, shrunkSize)
+function fitLineToMax(text) {
+  // Prefer reference size + Coworking condensation.
+  if (lineWidth(text, TILE.catNatural, CAT_REF_SX) <= TILE.catMaxW + 1e-6) {
+    return { text, size: TILE.catNatural, tracking: TILE.catTracking, sx: CAT_REF_SX }
+  }
+  // Further horizontal condense at reference size.
+  const atRef = measureText(text, TILE.catNatural, TILE.catTracking)
+  const sxAtRef = Math.min(CAT_REF_SX, TILE.catMaxW / atRef)
+  if (sxAtRef * atRef <= TILE.catMaxW + 1e-6 && sxAtRef >= 0.72) {
+    return { text, size: TILE.catNatural, tracking: TILE.catTracking, sx: sxAtRef }
+  }
+  // Shrink toward ≥9px, keeping as much of the Coworking condensation as possible.
+  const need = measureText(text, TILE.catNatural, TILE.catTracking)
+  const size = Math.max(TILE.catMin, (TILE.catMaxW / (need * CAT_REF_SX)) * TILE.catNatural)
+  if (size >= TILE.catMin - 1e-9 && lineWidth(text, size, CAT_REF_SX) <= TILE.catMaxW + 1e-6) {
+    return { text, size, tracking: TILE.catTracking, sx: CAT_REF_SX }
+  }
+  // Last resort: min size + whatever horizontal scale fits (never abbreviate).
+  const wMin = measureText(text, TILE.catMin, TILE.catTracking)
+  const sx = Math.min(CAT_REF_SX, TILE.catMaxW / wMin)
+  return { text, size: TILE.catMin, tracking: TILE.catTracking, sx }
+}
+
+function fitCategory(label) {
+  const single = fitLineToMax(label)
+  const singleFitsAtRef =
+    single.size >= TILE.catNatural - 1e-6 && Math.abs(single.sx - CAT_REF_SX) < 1e-4
+
+  if (singleFitsAtRef || lineWidth(label, single.size, single.sx) <= TILE.catMaxW + 1e-6) {
+    // Prefer wrapping long multi-word names over heavy further condensing/shrinking.
+    const needsExtra =
+      !singleFitsAtRef &&
+      (single.sx < CAT_REF_SX - 1e-3 || single.size < TILE.catNatural - 1e-3)
+    const split = preferCategorySplit(label)
+    if (needsExtra && split) {
+      const lines = split.map((text) => fitLineToMax(text))
+      const wrapIsBetter =
+        lines.every((l) => l.size >= single.size - 1e-6) &&
+        Math.min(...lines.map((l) => l.sx)) >= single.sx - 1e-6
+      if (wrapIsBetter || single.sx < 0.8 || single.size < TILE.catNatural - 0.2) {
+        return {
+          lines,
+          twoLine: true,
+          condensed: lines.some((l) => l.sx < CAT_REF_SX - 1e-3),
+          shrunk: lines.some((l) => l.size < TILE.catNatural - 1e-3),
+          exact: false,
+        }
+      }
+    }
+
     return {
-      lines: [{ text: label, size, tracking: TILE.catTracking, sx: 1 }],
+      lines: [single],
       twoLine: false,
-      condensed: false,
-      shrunk: size < TILE.catNatural - 1e-6,
+      condensed: single.sx < CAT_REF_SX - 1e-3,
+      shrunk: single.size < TILE.catNatural - 1e-3,
       exact: false,
     }
   }
 
   const split = preferCategorySplit(label)
   if (split) {
-    const lineFits = (text, size = TILE.catNatural, sx = 1) =>
-      measureText(text, size, TILE.catTracking) * sx <= TILE.catMaxW + 1e-6
-
-    const lines = split.map((text) => {
-      if (lineFits(text, TILE.catNatural)) {
-        return { text, size: TILE.catNatural, tracking: TILE.catTracking, sx: 1 }
-      }
-      if (lineFits(text, TILE.catMin)) {
-        const need = measureText(text, TILE.catNatural, TILE.catTracking)
-        const size = Math.max(TILE.catMin, (TILE.catMaxW / need) * TILE.catNatural)
-        return { text, size, tracking: TILE.catTracking, sx: 1 }
-      }
-      // Single word (or line) still too wide at 9.0 → condense horizontally.
-      const w = measureText(text, TILE.catMin, TILE.catTracking)
-      const sx = Math.min(1, TILE.catMaxW / w)
-      return { text, size: TILE.catMin, tracking: TILE.catTracking, sx }
-    })
-
+    const lines = split.map((text) => fitLineToMax(text))
     return {
       lines,
       twoLine: true,
-      condensed: lines.some((l) => l.sx < 1 - 1e-6),
-      shrunk: lines.some((l) => l.size < TILE.catNatural - 1e-6),
+      condensed: lines.some((l) => l.sx < CAT_REF_SX - 1e-3),
+      shrunk: lines.some((l) => l.size < TILE.catNatural - 1e-3),
       exact: false,
     }
   }
 
-  // Single word: condense at min size (never abbreviate).
-  const w = measureText(label, TILE.catMin, TILE.catTracking)
-  const sx = Math.min(1, TILE.catMaxW / w)
   return {
-    lines: [{ text: label, size: TILE.catMin, tracking: TILE.catTracking, sx }],
+    lines: [single],
     twoLine: false,
-    condensed: sx < 1 - 1e-6,
-    shrunk: true,
+    condensed: single.sx < CAT_REF_SX - 1e-3,
+    shrunk: single.size < TILE.catNatural - 1e-3,
     exact: false,
   }
 }
@@ -559,8 +585,10 @@ function categoryMarkup(label) {
         text: label,
         lines: [label],
         size: TILE.catNatural,
+        sizes: [TILE.catNatural],
+        sx: [Number(CAT_REF_SX.toFixed(4))],
         tracking: TILE.catTracking,
-        width: Number(measureText(label, TILE.catNatural, TILE.catTracking).toFixed(3)),
+        width: Number(TILE.catRefAdvance.toFixed(3)),
         twoLine: false,
         condensed: false,
         shrunk: false,
@@ -675,33 +703,49 @@ async function main() {
     }
   }
 
-  const coworkingW = measureText('Coworking', TILE.catNatural, TILE.catTracking)
-  const yearTileW = measureText('2027', TILE.yearSize, TILE.yearTracking)
-  const yearBarW = measureText('2027', BAR.yearSize, BAR.yearTracking)
+  const coworkingNaturalW = measureText('Coworking', TILE.catNatural, TILE.catTracking)
+  const coworkingW = coworkingNaturalW * CAT_REF_SX
+  const yearTileW = measureYearText('2027', TILE.yearSize, TILE.yearTracking)
+  const yearBarW = measureYearText('2027', BAR.yearSize, BAR.yearTracking)
+  ensureYearAtlases()
+  const tileAtlasSize =
+    YEAR_DIGIT_ATLAS.tile['2'].advance - TILE.yearTracking > 0
+      ? (() => {
+          const bold2 = yearGlyphBBox('2', TILE.yearSize)
+          const ref2 = pathBBox(extractReferenceDigits(TILE_YEAR_2027_PATH)['2'])
+          return TILE.yearSize * (bold2.h > 0 ? ref2.h / bold2.h : 1)
+        })()
+      : TILE.yearSize
 
   const manifest = {
     year,
     generatedAt: new Date().toISOString(),
     font: 'Inter Display Medium',
+    yearFont: 'Inter Display Bold',
     calibration: {
       category: {
         size: TILE.catNatural,
         tracking: TILE.catTracking,
+        sx: Number(CAT_REF_SX.toFixed(6)),
         coworkingAdvance: Number(coworkingW.toFixed(4)),
-        targetAdvance: 45.74,
+        targetAdvance: TILE.catRefAdvance,
+        maxWidth: TILE.catMaxW,
       },
       yearTile: {
-        size: TILE.yearSize,
+        size: Number(tileAtlasSize.toFixed(4)),
+        baseSize: TILE.yearSize,
         tracking: TILE.yearTracking,
-        advance2027: Number(yearTileW.toFixed(4)),
+        advance2027Bold: Number(yearTileW.toFixed(4)),
         targetAdvance: 33.56,
+        digitSource: 'Inter Display Bold (all digits)',
         exactPathWhen2027: true,
       },
       yearBar: {
         size: BAR.yearSize,
         tracking: BAR.yearTracking,
-        advance2027: Number(yearBarW.toFixed(4)),
+        advance2027Bold: Number(yearBarW.toFixed(4)),
         targetAdvance: 25.17,
+        digitSource: 'Inter Display Bold (all digits)',
         exactPathWhen2027: true,
       },
     },
@@ -794,15 +838,15 @@ async function main() {
 
   console.log('\n--- Calibration ---')
   console.log(
-    `Category: size=${TILE.catNatural} tracking=${TILE.catTracking} Coworking advance=${coworkingW.toFixed(4)} (target 45.74)`,
+    `Category: size=${TILE.catNatural} sx=${CAT_REF_SX.toFixed(4)} tracking=${TILE.catTracking} Coworking advance=${coworkingW.toFixed(4)} (target ${TILE.catRefAdvance}) maxW=${TILE.catMaxW}`,
   )
   console.log(
-    `Year tile: size=${TILE.yearSize} tracking=${TILE.yearTracking.toFixed(4)} "2027" advance=${yearTileW.toFixed(4)} (target 33.56)`,
+    `Year tile: Bold ~${tileAtlasSize.toFixed(3)}px tracking=${TILE.yearTracking.toFixed(4)} "2027" Bold advance=${yearTileW.toFixed(4)} (target 33.56)`,
   )
   console.log(
-    `Year bar: size=${BAR.yearSize} tracking=${BAR.yearTracking.toFixed(4)} "2027" advance=${yearBarW.toFixed(4)} (target 25.17)`,
+    `Year bar: Bold base=${BAR.yearSize} tracking=${BAR.yearTracking.toFixed(4)} "2027" Bold advance=${yearBarW.toFixed(4)} (target 25.17)`,
   )
-  console.log(`Year ${year} uses exact reference paths: ${year === 2027}`)
+  console.log(`Year ${year} uses exact reference paths: ${year === 2027}; other years: Inter Display Bold digits`)
 
   console.log('\n--- Fit summary ---')
   console.log('Two-line categories:', twoLineCategories.length ? twoLineCategories.join(', ') : '(none)')

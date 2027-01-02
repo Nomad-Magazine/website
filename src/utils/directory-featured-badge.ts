@@ -182,23 +182,23 @@ export type FeaturedBadgePlatformTip = { platform: string; tip: string }
 export const FEATURED_BADGE_PLATFORM_TIPS: FeaturedBadgePlatformTip[] = [
   {
     platform: 'WordPress',
-    tip: 'In the block editor, add a Custom HTML block and paste the snippet. Or use an Image block, upload the PNG, then link it to the URL in the snippet.',
+    tip: 'In the block editor, add a Custom HTML block and paste the HTML snippet. Or use an Image block, upload the PNG, then link it to the plain listing URL shown above (not the escaped href inside the snippet).',
   },
   {
     platform: 'Webflow',
-    tip: 'Add an Embed element and paste the snippet, or drop an Image, set the PNG, and wrap it with a Link using the href from the snippet.',
+    tip: 'Add an Embed element and paste the HTML snippet, or drop an Image, set the PNG, and wrap it with a Link using the plain listing URL shown above.',
   },
   {
     platform: 'Wix',
-    tip: 'In the editor, add an Image in your footer, upload the PNG badge, then link it (Link → Web address) to the listing URL from the snippet. Embed HTML also works if you paste the snippet, but Wix shows that code inside a sandboxed iframe.',
+    tip: 'In the editor, add an Image in your footer, upload the PNG badge, then link it (Link → Web address) to the plain listing URL shown above — copy that URL as-is, not the escaped href from the HTML snippet. Embed HTML also works if you paste the snippet, but Wix shows that code inside a sandboxed iframe.',
   },
   {
     platform: 'Squarespace',
-    tip: 'Add a Code block and paste the snippet. If SVG is blocked, upload the PNG as an Image block and link it to the listing URL.',
+    tip: 'Add a Code block and paste the HTML snippet. If SVG is blocked, upload the PNG as an Image block and set its link to the plain listing URL shown above.',
   },
   {
     platform: 'Framer',
-    tip: 'Add an Embed component and paste the snippet, or place an Image with the PNG and set its link to the listing URL.',
+    tip: 'Add an Embed component and paste the HTML snippet, or place an Image with the PNG and set its link to the plain listing URL shown above.',
   },
 ]
 

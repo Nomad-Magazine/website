@@ -106,10 +106,14 @@ describe('directory featured badge', () => {
     expect(wix?.tip.toLowerCase()).toContain('image')
     expect(wix?.tip.toLowerCase()).toContain('footer')
     expect(wix?.tip.toLowerCase()).toContain('web address')
-    expect(wix?.tip.toLowerCase()).toContain('listing url')
+    expect(wix?.tip.toLowerCase()).toContain('plain listing url')
+    expect(wix?.tip.toLowerCase()).toContain('not the escaped href')
     expect(wix?.tip.toLowerCase()).not.toContain('badge url')
     expect(wix?.tip.toLowerCase()).toContain('sandboxed iframe')
     expect(wix?.tip.toLowerCase().indexOf('image')).toBeLessThan(wix?.tip.toLowerCase().indexOf('embed html') ?? -1)
+    for (const tip of FEATURED_BADGE_PLATFORM_TIPS) {
+      expect(tip.tip.toLowerCase()).toContain('plain listing url')
+    }
     expect(FEATURED_BADGE_PLACEMENT_HINT.toLowerCase()).toContain('footer')
     expect(FEATURED_BADGE_PLACEMENT_HINT.toLowerCase()).toContain('award tile')
     expect(FEATURED_BADGE_PLACEMENT_HINT.toLowerCase()).toContain('compact bar')
