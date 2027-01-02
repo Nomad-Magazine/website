@@ -79,13 +79,22 @@ const CATEGORIES = [
   'TravelTech',
 ]
 
+/** Year-tab cutout starts here (tile-template.svg). Category ink must stay left of tabStart − gap. */
+const YEAR_TAB_START_X = 122
+const CATEGORY_TAB_GAP = 3
+/** Hard limit: no category glyph bbox may cross this x (tabStart − gap). */
+const CATEGORY_MAX_X = YEAR_TAB_START_X - CATEGORY_TAB_GAP // 119
+
 const TILE = {
   w: 180,
   h: 124,
   pngW: 360,
   pngH: 248,
-  /** Starts right after the N:.M mark (reference Coworking). */
-  catX: 66.98,
+  /**
+   * Same start x as reference Coworking ink (left edge of “C” at 63.42).
+   * Previously 66.98 (C centerline) shoved other labels ~3.5px into the year tab.
+   */
+  catX: 63.42,
   catY: 111.0,
   /** Two-line baselines — slightly more open than a tight 9px stack. */
   catLine1Y: 104.6,
@@ -99,8 +108,11 @@ const TILE = {
   catMin: 9.0,
   catTracking: 0.1,
   catRefAdvance: 45.74,
-  /** Room up to the year tab (yearX − catX − small gap). */
-  catMaxW: 65,
+  /**
+   * Max advance width against the year tab cutout, not the year text:
+   * tabStart (122) − 3px gap − catX (63.42) = 55.58.
+   */
+  catMaxW: YEAR_TAB_START_X - CATEGORY_TAB_GAP - 63.42,
   yearX: 134.24,
   yearY: 113.09,
   /** Bold digits sized so "2027" advance ≈ 33.56 with reference tracking. */
@@ -577,10 +589,106 @@ function fitCategory(label) {
   }
 }
 
+/**
+ * Bounding box of category markup in tile coords.
+ * Handles exact `<path d="...">` and drawText `<g transform="translate(x,y)[ scale(sx,1)]">`.
+ */
+function categoryMarkupBBox(markup) {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  const merge = (b) => {
+    if (!b || !Number.isFinite(b.minX)) return
+    minX = Math.min(minX, b.minX)
+    minY = Math.min(minY, b.minY)
+    maxX = Math.max(maxX, b.maxX)
+    maxY = Math.max(maxY, b.maxY)
+  }
+
+  const pathRe = /<path\b[^>]*\bd="([^"]+)"[^>]*>/g
+  const groupRe =
+    /<g\b([^>]*)>([\s\S]*?)<\/g>/g
+
+  let gm
+  while ((gm = groupRe.exec(markup))) {
+    const attrs = gm[1]
+    const inner = gm[2]
+    const tr = /transform="([^"]+)"/.exec(attrs)
+    let tx = 0
+    let ty = 0
+    let sx = 1
+    if (tr) {
+      const t = /translate\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/.exec(tr[1])
+      if (t) {
+        tx = parseFloat(t[1])
+        ty = parseFloat(t[2])
+      }
+      const s = /scale\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/.exec(tr[1])
+      if (s) sx = parseFloat(s[1])
+    }
+    let pm
+    pathRe.lastIndex = 0
+    while ((pm = pathRe.exec(inner))) {
+      const local = pathBBox(pm[1])
+      // Nested per-glyph translate(pen,0) inside the group
+      const nested = /transform="translate\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)"/.exec(pm[0])
+      const nx = nested ? parseFloat(nested[1]) : 0
+      merge({
+        minX: tx + (local.minX + nx) * sx,
+        maxX: tx + (local.maxX + nx) * sx,
+        minY: ty + local.minY,
+        maxY: ty + local.maxY,
+      })
+    }
+  }
+
+  // Top-level paths (exact Coworking) not wrapped in a group we already scanned
+  const bare = markup.replace(/<g\b[\s\S]*?<\/g>/g, '')
+  pathRe.lastIndex = 0
+  let pm
+  while ((pm = pathRe.exec(bare))) {
+    merge(pathBBox(pm[1]))
+  }
+
+  return {
+    minX,
+    minY,
+    maxX,
+    maxY,
+    w: maxX - minX,
+    h: maxY - minY,
+  }
+}
+
+function assertCategoryClearOfYearTab(label, markup) {
+  const bbox = categoryMarkupBBox(markup)
+  if (!Number.isFinite(bbox.maxX)) {
+    throw new Error(`Category "${label}": could not compute glyph bbox`)
+  }
+  if (bbox.maxX > CATEGORY_MAX_X + 1e-6) {
+    throw new Error(
+      `Category "${label}" glyph bbox maxX=${bbox.maxX.toFixed(3)} crosses x=${CATEGORY_MAX_X} ` +
+        `(year tab starts at ${YEAR_TAB_START_X}; keep ≥${CATEGORY_TAB_GAP}px gap)`,
+    )
+  }
+  return bbox
+}
+
+function assertCoworkingUnchanged(markup) {
+  const expected = `<path d="${COWORKING_CATEGORY_PATH}" fill="${TILE.catFill}"/>`
+  if (markup !== expected) {
+    throw new Error('Coworking category path changed — exact reference path must be preserved')
+  }
+}
+
 function categoryMarkup(label) {
   if (label === 'Coworking') {
+    const markup = `<path d="${COWORKING_CATEGORY_PATH}" fill="${TILE.catFill}"/>`
+    assertCoworkingUnchanged(markup)
+    const bbox = assertCategoryClearOfYearTab(label, markup)
     return {
-      markup: `<path d="${COWORKING_CATEGORY_PATH}" fill="${TILE.catFill}"/>`,
+      markup,
       fit: {
         text: label,
         lines: [label],
@@ -589,6 +697,7 @@ function categoryMarkup(label) {
         sx: [Number(CAT_REF_SX.toFixed(4))],
         tracking: TILE.catTracking,
         width: Number(TILE.catRefAdvance.toFixed(3)),
+        maxX: Number(bbox.maxX.toFixed(3)),
         twoLine: false,
         condensed: false,
         shrunk: false,
@@ -597,17 +706,41 @@ function categoryMarkup(label) {
     }
   }
 
-  const fit = fitCategory(label)
+  let fit = fitCategory(label)
   let markup
-  if (fit.twoLine) {
-    const [a, b] = fit.lines
-    markup =
-      drawText(a.text, TILE.catX, TILE.catLine1Y, a.size, TILE.catFill, a.tracking, a.sx) +
-      drawText(b.text, TILE.catX, TILE.catLine2Y, b.size, TILE.catFill, b.tracking, b.sx)
-  } else {
-    const line = fit.lines[0]
-    markup = drawText(line.text, TILE.catX, TILE.catY, line.size, TILE.catFill, line.tracking, line.sx)
+  let bbox
+  // Advance-based fit can still overshoot via glyph overhang — tighten sx until clear.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (fit.twoLine) {
+      const [a, b] = fit.lines
+      markup =
+        drawText(a.text, TILE.catX, TILE.catLine1Y, a.size, TILE.catFill, a.tracking, a.sx) +
+        drawText(b.text, TILE.catX, TILE.catLine2Y, b.size, TILE.catFill, b.tracking, b.sx)
+    } else {
+      const line = fit.lines[0]
+      markup = drawText(line.text, TILE.catX, TILE.catY, line.size, TILE.catFill, line.tracking, line.sx)
+    }
+    bbox = categoryMarkupBBox(markup)
+    if (bbox.maxX <= CATEGORY_MAX_X + 1e-6) break
+    const overshoot = bbox.maxX - CATEGORY_MAX_X
+    const usable = Math.max(1, bbox.maxX - TILE.catX)
+    const scale = Math.max(0.82, (CATEGORY_MAX_X - TILE.catX) / usable)
+    fit = {
+      ...fit,
+      lines: fit.lines.map((line) => ({
+        ...line,
+        sx: Math.max(0.65, line.sx * scale * 0.995),
+      })),
+      condensed: true,
+    }
+    if (attempt === 7) {
+      throw new Error(
+        `Category "${label}" still overlaps year tab after tightening (maxX=${bbox.maxX.toFixed(3)}, overshoot=${overshoot.toFixed(3)})`,
+      )
+    }
   }
+
+  assertCategoryClearOfYearTab(label, markup)
 
   const primary = fit.lines[0]
   const width = fit.lines.reduce(
@@ -625,8 +758,9 @@ function categoryMarkup(label) {
       sx: fit.lines.map((l) => Number(l.sx.toFixed(4))),
       tracking: TILE.catTracking,
       width: Number(width.toFixed(3)),
+      maxX: Number(bbox.maxX.toFixed(3)),
       twoLine: fit.twoLine,
-      condensed: fit.condensed,
+      condensed: fit.condensed || fit.lines.some((l) => l.sx < CAT_REF_SX - 1e-3),
       shrunk: fit.shrunk,
       exact: false,
     },
@@ -691,6 +825,12 @@ async function main() {
   if (!barTemplate.includes('<!--YEAR-->')) {
     throw new Error('bar-template.svg missing <!--YEAR--> marker')
   }
+  // Year-tab left edge must stay at x=122 — catMaxW is derived from it.
+  if (!/H122\s+V100/.test(tileTemplate)) {
+    throw new Error(
+      `tile-template.svg year tab must start at x=${YEAR_TAB_START_X} (expected path corner H122); update YEAR_TAB_START_X if the art changes`,
+    )
+  }
 
   await mkdir(OUT_DIR, { recursive: true })
 
@@ -727,9 +867,13 @@ async function main() {
         size: TILE.catNatural,
         tracking: TILE.catTracking,
         sx: Number(CAT_REF_SX.toFixed(6)),
+        startX: TILE.catX,
         coworkingAdvance: Number(coworkingW.toFixed(4)),
         targetAdvance: TILE.catRefAdvance,
         maxWidth: TILE.catMaxW,
+        yearTabStartX: YEAR_TAB_START_X,
+        tabGap: CATEGORY_TAB_GAP,
+        maxGlyphX: CATEGORY_MAX_X,
       },
       yearTile: {
         size: Number(tileAtlasSize.toFixed(4)),
@@ -806,6 +950,7 @@ async function main() {
         sx: fit.sx || [1],
         tracking: fit.tracking,
         width: fit.width,
+        maxX: fit.maxX,
         twoLine: fit.twoLine,
         condensed: fit.condensed,
         shrunk: fit.shrunk,
@@ -820,6 +965,7 @@ async function main() {
     if (fit.twoLine) notes.push(`two-line: ${fit.lines.join(' / ')}`)
     if (fit.condensed) notes.push(`condensed sx=${(fit.sx || []).map((n) => n.toFixed(3)).join(',')}`)
     if (fit.shrunk && !fit.twoLine && !fit.condensed) notes.push(`shrunk @ ${fit.size}`)
+    if (fit.maxX != null) notes.push(`maxX=${fit.maxX}`)
     if (year === 2027) notes.push('year exact path')
 
     console.log(
@@ -838,7 +984,7 @@ async function main() {
 
   console.log('\n--- Calibration ---')
   console.log(
-    `Category: size=${TILE.catNatural} sx=${CAT_REF_SX.toFixed(4)} tracking=${TILE.catTracking} Coworking advance=${coworkingW.toFixed(4)} (target ${TILE.catRefAdvance}) maxW=${TILE.catMaxW}`,
+    `Category: size=${TILE.catNatural} sx=${CAT_REF_SX.toFixed(4)} startX=${TILE.catX} tracking=${TILE.catTracking} Coworking advance=${coworkingW.toFixed(4)} (target ${TILE.catRefAdvance}) maxW=${TILE.catMaxW.toFixed(2)} (tab@${YEAR_TAB_START_X}−${CATEGORY_TAB_GAP} → clear of x=${CATEGORY_MAX_X})`,
   )
   console.log(
     `Year tile: Bold ~${tileAtlasSize.toFixed(3)}px tracking=${TILE.yearTracking.toFixed(4)} "2027" Bold advance=${yearTileW.toFixed(4)} (target 33.56)`,
