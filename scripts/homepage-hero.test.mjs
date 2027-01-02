@@ -18,6 +18,7 @@ import {
   loadHomepageHeroPaidSlots,
   pickHomepageHeroSwap,
   reconcileHomepageHeroChips,
+  resetHomepageHeroPaidShortenWarnings,
   selectHomepageHeroChips,
   serializeHomepageHeroClientData,
   shortenHomepageHeroTitleToWidth,
@@ -186,6 +187,7 @@ describe('homepage hero selection', () => {
   })
 
   test('oversized paid without label is auto-shortened to fit the widest slot', () => {
+    resetHomepageHeroPaidShortenWarnings()
     const entries = [
       entry({
         id: 'paid-long',
@@ -206,6 +208,78 @@ describe('homepage hero selection', () => {
     expect(homepageHeroTitleFitsWidestSlot(paid.title)).toBe(true)
     expect(paid.title).not.toBe('START2BEE COWORKING SPACE NETWORK')
     expect(chips[2].paid).toBe(false)
+  })
+
+  test('competing long paid titles never land in a too-narrow slot (shorten or skip)', () => {
+    resetHomepageHeroPaidShortenWarnings()
+    const longTitles = [
+      'START2BEE COWORKING SPACE NETWORK',
+      'REMOTE FIRST JOBS BOARD PREMIUM',
+      'FIND YOUR COLIVING COMMUNITY TODAY',
+      'DIGITAL NOMAD INSURANCE WORLDWIDE',
+    ]
+    const paidChips = longTitles.map((title, i) => ({
+      id: `paid-long-${i}`,
+      title,
+      image: '/images/madeira-remote-logo.webp',
+      href: `/nomad_directory/#listing-paid-long-${i}`,
+      paid: true,
+      darkLogo: false,
+    }))
+    const organic = manyEntries(20).map((row) => ({
+      id: row.id,
+      title: row.title,
+      image: row.image,
+      href: `/nomad_directory/#listing-${row.id}`,
+      paid: false,
+      darkLogo: false,
+    }))
+    // Only three visible seats — four long paid must shorten or be skipped, never overflow.
+    const chips = assignHomepageHeroSlots({
+      paidChips,
+      organicChips: organic,
+      visibleIndexes: [0, 1, 3],
+      random: () => 0.35,
+    })
+    expect(chips[2].paid).toBe(false)
+    const paidPlaced = chips.filter((chip) => chip.paid)
+    expect(paidPlaced.length).toBeLessThanOrEqual(3)
+    paidPlaced.forEach((chip, _i, _arr) => {
+      const slotIndex = chips.findIndex((row) => row.id === chip.id)
+      expect(homepageHeroTitleFitsSlot(chip.title, slotIndex)).toBe(true)
+    })
+  })
+
+  test('auto-shorten warning logs once per listing id across repeated resolves', () => {
+    resetHomepageHeroPaidShortenWarnings()
+    const entries = [
+      entry({
+        id: 'paid-long',
+        title: 'START2BEE COWORKING SPACE NETWORK',
+        image: '/images/madeira-remote-logo.webp',
+      }),
+      ...manyEntries(10),
+    ]
+    const paidSlots = [{ listingId: 'paid-long', start: '2026-01-01', end: '2026-12-31' }]
+    const now = new Date('2026-06-15T00:00:00Z')
+    const warns = []
+    const originalWarn = console.warn
+    console.warn = (...args) => {
+      warns.push(args.join(' '))
+    }
+    try {
+      for (let i = 0; i < 5; i += 1) {
+        selectHomepageHeroChips({
+          entries,
+          paidSlots,
+          now,
+          random: () => 0.1 + i * 0.01,
+        })
+      }
+    } finally {
+      console.warn = originalWarn
+    }
+    expect(warns.filter((line) => line.includes('paid-long')).length).toBe(1)
   })
 
   test('assignHomepageHeroSlots never puts paid into hidden indexes', () => {
@@ -481,4 +555,137 @@ describe('homepage hero client payload', () => {
     expect(json.includes('<')).toBe(false)
     expect(json.includes('\\u003c/script>')).toBe(true)
   })
+})
+
+describe('homepage hero distribution balance', () => {
+  /** Short titles fit every slot; long titles only fit the widest 1–2 desktop seats. */
+  function balancedWidthPool() {
+    const short = Array.from({ length: 36 }, (_, i) => {
+      const a = String.fromCharCode(97 + (i % 26))
+      const b = String.fromCharCode(97 + ((i * 3) % 26))
+      return entry({
+        id: `short-${i}`,
+        title: `${a}${b}${i % 10}`,
+        image: '/images/madeira-remote-logo.webp',
+      })
+    })
+    // Near the widest original footprint without exceeding it.
+    const longSeeds = [
+      'Remote First Jobs',
+      'Remote First Jobz',
+      'Remote First Jobx',
+      'Remote First Joby',
+      'Mubboo Flights X',
+      'Mubboo Flights Y',
+      'Mubboo Flights Z',
+      'Nomad Love Labs',
+      'SWAP Coworkings',
+      'Find Colivings',
+      'Remote Tribe Lab',
+      'Nomad Desk Labs',
+    ]
+    const long = longSeeds
+      .filter((title) => homepageHeroTitleFitsWidestSlot(title))
+      .map((title, i) =>
+        entry({
+          id: `long-${i}`,
+          title,
+          image: '/images/madeira-remote-logo.webp',
+        }),
+      )
+    return [...short, ...long]
+  }
+
+  test(
+    'initial loads: longest-title group exposure within ~3x of shortest group',
+    () => {
+      const entries = balancedWidthPool()
+      const poolIds = new Set(buildHomepageHeroPool(entries).map((chip) => chip.id))
+      const shortIds = entries.filter((row) => row.id.startsWith('short-') && poolIds.has(row.id))
+      const longIds = entries.filter((row) => row.id.startsWith('long-') && poolIds.has(row.id))
+      expect(shortIds.length).toBeGreaterThan(20)
+      expect(longIds.length).toBeGreaterThan(6)
+
+      const counts = new Map()
+      const loads = 2000
+      for (let i = 0; i < loads; i += 1) {
+        let seed = (i * 1103515245 + 12345) >>> 0
+        const random = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0
+          return seed / 0x100000000
+        }
+        const { chips } = selectHomepageHeroChips({
+          entries,
+          paidSlots: [],
+          random,
+          visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+        })
+        chips.forEach((chip) => {
+          if (!poolIds.has(chip.id)) return
+          counts.set(chip.id, (counts.get(chip.id) || 0) + 1)
+        })
+      }
+
+      const shortAvg =
+        shortIds.reduce((sum, row) => sum + (counts.get(row.id) || 0), 0) / shortIds.length
+      const longAvg = longIds.reduce((sum, row) => sum + (counts.get(row.id) || 0), 0) / longIds.length
+      const ratio = shortAvg / Math.max(longAvg, 0.0001)
+      expect(shortAvg).toBeGreaterThan(0)
+      expect(longAvg).toBeGreaterThan(0)
+      // Target: longest within ~2-3x of shortest (ratio short/long ≤ 3), not ~20x.
+      expect(ratio).toBeLessThanOrEqual(3.2)
+    },
+    { timeout: 60000 },
+  )
+
+  test(
+    'swaps: no single desktop slot exceeds ~22% over 20k picks; avoids back-to-back repeats',
+    () => {
+      const entries = balancedWidthPool()
+      let seed = 42
+      const random = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0
+        return seed / 0x100000000
+      }
+      let selected = selectHomepageHeroChips({
+        entries,
+        paidSlots: [],
+        random,
+        visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+      })
+      const slotHits = Object.fromEntries(HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES.map((i) => [i, 0]))
+      let lastSlotIndex
+      let backToBack = 0
+      const appearanceCounts = {}
+      selected.chips.forEach((chip) => {
+        appearanceCounts[chip.id] = (appearanceCounts[chip.id] || 0) + 1
+      })
+      const swaps = 20000
+      for (let i = 0; i < swaps; i += 1) {
+        const pick = pickHomepageHeroSwap({
+          chips: selected.chips,
+          entries,
+          paidSlots: [],
+          random,
+          visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+          lastSlotIndex,
+          appearanceCounts,
+        })
+        expect(pick).not.toBeNull()
+        if (lastSlotIndex !== undefined && pick.slotIndex === lastSlotIndex) backToBack += 1
+        slotHits[pick.slotIndex] += 1
+        selected.chips[pick.slotIndex] = pick.next
+        appearanceCounts[pick.next.id] = (appearanceCounts[pick.next.id] || 0) + 1
+        lastSlotIndex = pick.slotIndex
+      }
+      const shares = HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES.map((i) => slotHits[i] / swaps)
+      const maxShare = Math.max(...shares)
+      const minShare = Math.min(...shares)
+      expect(maxShare).toBeLessThanOrEqual(0.22)
+      expect(minShare).toBeGreaterThanOrEqual(0.04)
+      expect(maxShare / minShare).toBeLessThanOrEqual(4)
+      expect(backToBack / swaps).toBeLessThanOrEqual(0.05)
+    },
+    { timeout: 60000 },
+  )
 })

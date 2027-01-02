@@ -18,8 +18,9 @@ Edit `homepage-hero-paid.json` and append to `slots`:
 - `listingId` — directory listing id (SmartSuite / managed id), same as `#listing-<id>`
 - `start` / `end` — inclusive `YYYY-MM-DD` (UTC date)
 - `label` — **recommended** short display name on the chip when the listing title is wider than the original collage footprint (uppercase runs wider than the same character count). Prefer setting `label` rather than relying on auto-shorten
-- Active slots are placed into **visible** sticker slots that fit the display title (desktop hides sticker-3; small mobile hides sticker-9/10). They are **not** packed into a fixed “first N” array prefix
-- If a paid display title (label or listing title) is still wider than every visible slot, it is **auto-shortened** to the leading words that fit the widest slot (no ellipsis) and a build/runtime warning is logged. A short `label` is the supported way to control the copy
+- Active slots are placed into **visible** sticker slots that fit the display title (desktop hides sticker-3). On the flex collage (≤1199px, including mobile 390) all ten stickers are visible. Paid chips are **not** packed into a fixed “first N” array prefix
+- Paid chips render with `rel="sponsored"`
+- If a paid display title (label or listing title) is still wider than every visible slot, it is **auto-shortened** to the leading words that fit a concrete seat (no ellipsis) and a warning is logged **once** per listing. A short `label` is the supported way to control the copy
 - After `end`, the listing drops out automatically (checked on each request and in the browser) — no manual deploy required to expire
 - The listing must be published and have a logo to appear
 - Dark logo tiles follow the **listing/brand title** (and listing id), never the paid `label` — e.g. Falmouth University stays dark even when labeled `Falmouth`

@@ -42,6 +42,8 @@ function applyChip(node: HTMLAnchorElement, chip: HomepageHeroChip) {
   node.href = chip.href
   node.dataset.listingId = chip.id
   node.dataset.paid = chip.paid ? 'true' : 'false'
+  if (chip.paid) node.setAttribute('rel', 'sponsored')
+  else node.removeAttribute('rel')
   node.dataset.trackLabel = chip.title
   node.setAttribute('aria-label', `${chip.title} in the Nomad Directory`)
   const logo = node.querySelector<HTMLElement>('.sticker-logo')
@@ -98,6 +100,11 @@ function startHomepageHeroRotation() {
   }
 
   let chips = runReconcile()
+  const appearanceCounts: Record<string, number> = {}
+  chips.forEach((chip) => {
+    appearanceCounts[chip.id] = (appearanceCounts[chip.id] || 0) + 1
+  })
+  let lastSlotIndex: number | undefined
 
   let swapTimer: ReturnType<typeof setInterval> | null = null
   let paidTimer: ReturnType<typeof setInterval> | null = null
@@ -113,6 +120,8 @@ function startHomepageHeroRotation() {
       paidSlots: data.paidSlots,
       now: new Date(),
       visibleIndexes: visibleChipIndexes(chipNodes),
+      lastSlotIndex,
+      appearanceCounts,
     })
     if (!pick) return
     const node = chipNodes[pick.slotIndex]
@@ -126,6 +135,8 @@ function startHomepageHeroRotation() {
     const commit = () => {
       applyChip(node, pick.next)
       chips[pick.slotIndex] = pick.next
+      lastSlotIndex = pick.slotIndex
+      appearanceCounts[pick.next.id] = (appearanceCounts[pick.next.id] || 0) + 1
     }
 
     if (!inner) {

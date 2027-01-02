@@ -4,7 +4,9 @@
  * Paid slots live in `src/data/homepage-hero-paid.json` (see `src/data/homepage-hero-paid.md`).
  * Active paid listings fill visible sticker slots that can fit their display title;
  * titles wider than every slot are auto-shortened to the widest footprint (prefer a `label`).
- * Organic placement picks a listing uniformly from the pool, then seats it in a fitting slot.
+ * Organic fill seats the most constrained (wide) slots first so long names are not starved.
+ * Live swaps pick a slot roughly uniformly (no back-to-back repeat), then a fitting listing
+ * weighted by scarcity / how rarely it has been shown.
  */
 
 import { needsDarkLogoBackground } from '../const/nomadDirectoryWhiteLogos'
@@ -95,8 +97,14 @@ export const HOMEPAGE_HERO_PAID_CHECK_MS = 60_000
 
 /** sticker-3 is `display:none` on desktop (≥1200px). SSR assumes desktop. */
 export const HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES = [0, 1, 3, 4, 5, 6, 7, 8, 9]
-/** sticker-9/10 are hidden on small mobile. */
-export const HOMEPAGE_HERO_MOBILE_VISIBLE_INDEXES = [0, 1, 2, 3, 4, 5, 6, 7]
+/**
+ * Flex collage (≤1199px, including 390): all ten stickers are shown.
+ * (`.collage-items .sticker { display:inline-flex !important }` overrides the old sticker-9/10 rule.)
+ */
+export const HOMEPAGE_HERO_MOBILE_VISIBLE_INDEXES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+/** Module-level: auto-shorten warnings fire once per listing id per process. */
+const warnedPaidTitleShortenIds = new Set<string>()
 
 /** Extra marks that vanish on white chips but are not in nomadDirectoryWhiteLogos yet. */
 const HOMEPAGE_HERO_EXTRA_DARK_LOGO_TITLES = new Set(['Planit', "LET'S GO eSIM"])
@@ -338,9 +346,44 @@ function darkLogoForId(
 }
 
 function warnPaidTitleShortened(listingId: string, original: string, shortened: string) {
+  if (warnedPaidTitleShortenIds.has(listingId)) return
+  warnedPaidTitleShortenIds.add(listingId)
   console.warn(
     `[homepage-hero] Paid listing ${listingId} title "${original}" exceeds the widest hero chip; using "${shortened}". Prefer a short \`label\` in homepage-hero-paid.json.`,
   )
+}
+
+/** Test helper — clears the once-per-id auto-shorten warning set. */
+export function resetHomepageHeroPaidShortenWarnings() {
+  warnedPaidTitleShortenIds.clear()
+}
+
+function fittingSlotCount(title: string, slots: number[]): number {
+  return slots.reduce((count, slot) => count + (homepageHeroTitleFitsSlot(title, slot) ? 1 : 0), 0)
+}
+
+function pickWeightedIndex(weights: number[], random: () => number): number {
+  const total = weights.reduce((sum, w) => sum + w, 0)
+  if (total <= 0 || weights.length === 0) return Math.floor(random() * Math.max(weights.length, 1))
+  let cursor = random() * total
+  for (let i = 0; i < weights.length; i += 1) {
+    cursor -= weights[i]
+    if (cursor <= 0) return i
+  }
+  return weights.length - 1
+}
+
+/** Ensure a display title fits a concrete slot — shorten (with one-shot warn) or return null. */
+function fitPaidTitleToSlot(
+  chip: HomepageHeroChip,
+  slotIndex: number,
+): HomepageHeroChip | null {
+  if (homepageHeroTitleFitsSlot(chip.title, slotIndex)) return { ...chip, paid: true }
+  const maxEm = homepageHeroSlotMaxTitleWidthEm(slotIndex)
+  const shortened = shortenHomepageHeroTitleToWidth(chip.title, maxEm)
+  if (!shortened || !homepageHeroTitleFitsSlot(shortened, slotIndex)) return null
+  if (shortened !== chip.title) warnPaidTitleShortened(chip.id, chip.title, shortened)
+  return { ...chip, title: shortened, paid: true }
 }
 
 function resolvePaidChips(
@@ -375,8 +418,8 @@ function resolvePaidChips(
 
 /**
  * Place paid chips into visible sticker indexes that fit their display title.
- * Organic: pick a listing uniformly from the pool, then seat it in a random fitting empty slot
- * (so long names are not starved by slot-first filtering).
+ * Organic: fill scarcest/widest empty slots first with listings that need them
+ * (so short names do not randomly consume wide footprints).
  */
 export function assignHomepageHeroSlots(options: {
   paidChips: HomepageHeroChip[]
@@ -389,7 +432,12 @@ export function assignHomepageHeroSlots(options: {
   const random = options.random ?? Math.random
   const visible = normalizeVisibleIndexes(options.visibleIndexes, slotCount)
   const paidIdSet = new Set(options.paidChips.map((chip) => chip.id))
-  const paidQueue = shuffleInPlace([...options.paidChips], random)
+  // Longest paid first so they claim the scarce wide seats before shorter paid.
+  const paidQueue = [...options.paidChips].sort((a, b) => {
+    const dw = estimateHomepageHeroTitleWidthEm(b.title) - estimateHomepageHeroTitleWidthEm(a.title)
+    if (dw !== 0) return dw
+    return random() - 0.5
+  })
   const organicRemaining = options.organicChips.filter((chip) => !paidIdSet.has(chip.id))
 
   const result: Array<HomepageHeroChip | null> = Array.from({ length: slotCount }, () => null)
@@ -400,27 +448,48 @@ export function assignHomepageHeroSlots(options: {
       (index) => !result[index] && homepageHeroTitleFitsSlot(paid.title, index),
     )
     let slotIndex: number | null = null
+    let placed: HomepageHeroChip | null = null
     if (emptyFitting.length > 0) {
-      slotIndex = emptyFitting[Math.floor(random() * emptyFitting.length)]
+      // Bias toward wider seats so long paid titles keep scarce footprints.
+      const weights = emptyFitting.map(
+        (slot) => homepageHeroSlotMaxTitleWidthEm(slot) * homepageHeroSlotMaxTitleWidthEm(slot),
+      )
+      slotIndex = emptyFitting[pickWeightedIndex(weights, random)]
+      placed = { ...paid, paid: true }
     } else {
-      const widest = widestVisibleIndex(visible)
-      if (!result[widest] || !result[widest]?.paid) {
-        slotIndex = widest
-      } else {
-        const emptyVisible = visible.filter((index) => !result[index])
-        if (emptyVisible.length === 0) continue
-        emptyVisible.sort(
-          (a, b) => homepageHeroSlotMaxTitleWidthEm(b) - homepageHeroSlotMaxTitleWidthEm(a),
-        )
-        slotIndex = emptyVisible[0]
+      const emptyVisible = visible
+        .filter((index) => !result[index])
+        .sort((a, b) => homepageHeroSlotMaxTitleWidthEm(b) - homepageHeroSlotMaxTitleWidthEm(a))
+      for (const candidateSlot of emptyVisible) {
+        const fitted = fitPaidTitleToSlot(paid, candidateSlot)
+        if (fitted) {
+          slotIndex = candidateSlot
+          placed = fitted
+          break
+        }
+      }
+      if (slotIndex === null) {
+        // Evict an organic from the widest visible seat if shortening fits there.
+        const widest = widestVisibleIndex(visible)
+        if (result[widest] && !result[widest]?.paid) {
+          const fitted = fitPaidTitleToSlot(paid, widest)
+          if (fitted) {
+            slotIndex = widest
+            placed = fitted
+          }
+        }
       }
     }
-    if (slotIndex === null) continue
-    result[slotIndex] = { ...paid, paid: true }
+    if (slotIndex === null || !placed) continue
+    result[slotIndex] = placed
     usedIds.add(paid.id)
   }
 
-  // Listing-first organic fill: uniform over pool members that fit at least one empty slot.
+  // Organic fill: widest empty seats first, reserved for listings that need them.
+  // Absolute slot-fit scarcity (across all seats) so short titles cannot steal the
+  // last wide seat when long titles still remain — remaining-empty counts alone
+  // falsely tie shorts and longs once only the wide seat is left.
+  const allSlotIndexes = Array.from({ length: slotCount }, (_, index) => index)
   while (true) {
     const emptySlots: number[] = []
     for (let index = 0; index < slotCount; index += 1) {
@@ -428,17 +497,32 @@ export function assignHomepageHeroSlots(options: {
     }
     if (emptySlots.length === 0) break
 
-    const candidates = organicRemaining.filter(
-      (chip) =>
-        !usedIds.has(chip.id) && emptySlots.some((slot) => homepageHeroTitleFitsSlot(chip.title, slot)),
-    )
-    if (candidates.length === 0) break
+    const unused = organicRemaining.filter((chip) => !usedIds.has(chip.id))
+    if (unused.length === 0) break
 
-    const pick = candidates[Math.floor(random() * candidates.length)]
-    const fittingSlots = emptySlots.filter((slot) => homepageHeroTitleFitsSlot(pick.title, slot))
-    const slotIndex = fittingSlots[Math.floor(random() * fittingSlots.length)]
-    result[slotIndex] = { ...pick, paid: false }
-    usedIds.add(pick.id)
+    emptySlots.sort((a, b) => {
+      const widthA = homepageHeroSlotMaxTitleWidthEm(a)
+      const widthB = homepageHeroSlotMaxTitleWidthEm(b)
+      if (widthA !== widthB) return widthB - widthA // widest first
+      const fitA = unused.filter((chip) => homepageHeroTitleFitsSlot(chip.title, a)).length
+      const fitB = unused.filter((chip) => homepageHeroTitleFitsSlot(chip.title, b)).length
+      return fitA - fitB
+    })
+
+    let placedAny = false
+    for (const slotIndex of emptySlots) {
+      const candidates = unused.filter((chip) => homepageHeroTitleFitsSlot(chip.title, slotIndex))
+      if (candidates.length === 0) continue
+      const fitCounts = candidates.map((chip) => fittingSlotCount(chip.title, allSlotIndexes))
+      const minFits = Math.min(...fitCounts)
+      const needy = candidates.filter((_, i) => fitCounts[i] === minFits)
+      const pick = needy[Math.floor(random() * needy.length)]
+      result[slotIndex] = { ...pick, paid: false }
+      usedIds.add(pick.id)
+      placedAny = true
+      break
+    }
+    if (!placedAny) break
   }
 
   return result.map((chip, index) => {
@@ -502,7 +586,8 @@ export function selectHomepageHeroChips(options: {
 
 /**
  * Choose one chip to replace for the gentle in-page rotation.
- * Picks a listing uniformly from the unused pool, then a fitting swappable slot.
+ * Slot first (roughly uniform; avoid repeating `lastSlotIndex`), then a listing that
+ * fits that slot, weighted by fitting-slot scarcity and how rarely it has appeared.
  */
 export function pickHomepageHeroSwap(options: {
   chips: HomepageHeroChip[]
@@ -512,6 +597,10 @@ export function pickHomepageHeroSwap(options: {
   random?: () => number
   maxWidthEm?: number
   visibleIndexes?: number[]
+  /** Avoid swapping the same sticker twice in a row when alternatives exist. */
+  lastSlotIndex?: number
+  /** Lifetime (or session) appearance counts — rarer listings get higher weight. */
+  appearanceCounts?: Record<string, number>
 }): { slotIndex: number; next: HomepageHeroChip } | null {
   const random = options.random ?? Math.random
   const now = options.now ?? new Date()
@@ -521,6 +610,7 @@ export function pickHomepageHeroSwap(options: {
   const activePaidIds = new Set(activePaid.map((chip) => chip.id))
   const shownIds = new Set(options.chips.map((chip) => chip.id))
   const visible = new Set(normalizeVisibleIndexes(options.visibleIndexes, options.chips.length))
+  const appearanceCounts = options.appearanceCounts || {}
 
   const swappableIndexes: number[] = []
   options.chips.forEach((chip, index) => {
@@ -540,22 +630,41 @@ export function pickHomepageHeroSwap(options: {
       .map(({ index }) => index)
     const unpaidFromView = activePaid.filter((chip) => !shownIds.has(chip.id))
     if (unpaidFromView.length === 0 || visiblePaidIndexes.length === 0) return null
-    const next = unpaidFromView[Math.floor(random() * unpaidFromView.length)]
-    const fitting = visiblePaidIndexes.filter((index) => homepageHeroTitleFitsSlot(next.title, index))
-    const slotIndex =
-      fitting.length > 0
-        ? fitting[Math.floor(random() * fitting.length)]
-        : visiblePaidIndexes[Math.floor(random() * visiblePaidIndexes.length)]
+    let slotPool = visiblePaidIndexes.filter((index) => index !== options.lastSlotIndex)
+    if (slotPool.length === 0) slotPool = visiblePaidIndexes
+    const slotIndex = slotPool[Math.floor(random() * slotPool.length)]
+    const fittingPaid = unpaidFromView.filter((chip) => homepageHeroTitleFitsSlot(chip.title, slotIndex))
+    const paidCandidates = fittingPaid.length > 0 ? fittingPaid : []
+    if (paidCandidates.length === 0) {
+      // Shorten a paid title to the chosen slot rather than forcing a too-wide title elsewhere.
+      for (const paid of shuffleInPlace([...unpaidFromView], random)) {
+        const fitted = fitPaidTitleToSlot(paid, slotIndex)
+        if (fitted) return { slotIndex, next: fitted }
+      }
+      return null
+    }
+    const next = paidCandidates[Math.floor(random() * paidCandidates.length)]
     return { slotIndex, next: { ...next, paid: true } }
   }
 
-  const candidates = organicPool.filter((chip) =>
-    swappableIndexes.some((slot) => homepageHeroTitleFitsSlot(chip.title, slot)),
+  let slotPool = swappableIndexes.filter((index) => index !== options.lastSlotIndex)
+  if (slotPool.length === 0) slotPool = swappableIndexes
+  // Prefer slots that still have at least one unused fitting listing.
+  const slotsWithCandidates = slotPool.filter((slot) =>
+    organicPool.some((chip) => homepageHeroTitleFitsSlot(chip.title, slot)),
   )
+  const slotChoices = slotsWithCandidates.length > 0 ? slotsWithCandidates : slotPool
+  const slotIndex = slotChoices[Math.floor(random() * slotChoices.length)]
+
+  const candidates = organicPool.filter((chip) => homepageHeroTitleFitsSlot(chip.title, slotIndex))
   if (candidates.length === 0) return null
-  const nextListing = candidates[Math.floor(random() * candidates.length)]
-  const fittingSlots = swappableIndexes.filter((slot) => homepageHeroTitleFitsSlot(nextListing.title, slot))
-  const slotIndex = fittingSlots[Math.floor(random() * fittingSlots.length)]
+
+  const weights = candidates.map((chip) => {
+    const scarcity = 1 / Math.max(fittingSlotCount(chip.title, swappableIndexes), 1)
+    const rarity = 1 / (1 + (appearanceCounts[chip.id] || 0))
+    return scarcity * rarity
+  })
+  const nextListing = candidates[pickWeightedIndex(weights, random)]
   return { slotIndex, next: { ...nextListing, paid: false } }
 }
 
@@ -655,7 +764,11 @@ export function reconcileHomepageHeroChips(options: {
     next[target] = hiddenPaid
   }
 
-  const missingPaid = activePaid.filter((paid) => !next.some((chip) => chip.id === paid.id))
+  const missingPaid = activePaid
+    .filter((paid) => !next.some((chip) => chip.id === paid.id))
+    .sort(
+      (a, b) => estimateHomepageHeroTitleWidthEm(b.title) - estimateHomepageHeroTitleWidthEm(a.title),
+    )
   for (const paid of missingPaid) {
     const fitting = next
       .map((chip, index) => ({ chip, index }))
@@ -664,17 +777,38 @@ export function reconcileHomepageHeroChips(options: {
           visibleSet.has(index) && !chip.paid && homepageHeroTitleFitsSlot(paid.title, index),
       )
     let organicSlot = fitting.length > 0 ? fitting[Math.floor(random() * fitting.length)].index : -1
-    if (organicSlot < 0) {
-      const widest = widestVisibleIndex(visible)
-      if (visibleSet.has(widest) && !next[widest]?.paid) organicSlot = widest
-      else organicSlot = next.findIndex((chip, index) => visibleSet.has(index) && !chip.paid)
+    let placed: HomepageHeroChip | null = null
+    if (organicSlot >= 0) {
+      placed = {
+        ...paid,
+        paid: true,
+        darkLogo: darkLogoForId(entriesById, paid.id, paid.title),
+      }
+    } else {
+      const organicVisible = next
+        .map((chip, index) => ({ chip, index }))
+        .filter(({ chip, index }) => visibleSet.has(index) && !chip.paid)
+        .sort(
+          (a, b) =>
+            homepageHeroSlotMaxTitleWidthEm(b.index) - homepageHeroSlotMaxTitleWidthEm(a.index),
+        )
+      for (const { index } of organicVisible) {
+        const fitted = fitPaidTitleToSlot(
+          {
+            ...paid,
+            darkLogo: darkLogoForId(entriesById, paid.id, paid.title),
+          },
+          index,
+        )
+        if (fitted) {
+          organicSlot = index
+          placed = fitted
+          break
+        }
+      }
     }
-    if (organicSlot < 0) break
-    next[organicSlot] = {
-      ...paid,
-      paid: true,
-      darkLogo: darkLogoForId(entriesById, paid.id, paid.title),
-    }
+    if (organicSlot < 0 || !placed) continue
+    next[organicSlot] = placed
   }
 
   return next.slice(0, slotCount)
