@@ -982,7 +982,7 @@ const seo: SEOProps = {
   
   .directory-collage {
     position: relative;
-    min-height: 480px;
+    min-height: 600px;
     padding: 0;
     max-width: 100%;
   }
@@ -1022,11 +1022,9 @@ const seo: SEOProps = {
     padding: 9px 11px;
     box-shadow: 2px 2px 0 rgba(0,0,0,0.1);
     transition: transform 0.2s;
-    width: 158px;
-    max-width: 158px;
-    height: 44px;
+    width: max-content;
+    max-width: 210px;
     box-sizing: border-box;
-    overflow: hidden;
     text-decoration: none;
     color: inherit;
     cursor: pointer;
@@ -1047,9 +1045,8 @@ const seo: SEOProps = {
     display: flex;
     align-items: center;
     gap: 7px;
-    width: 100%;
-    min-width: 0;
-    height: 100%;
+    width: max-content;
+    max-width: 100%;
     transform-origin: center;
     backface-visibility: hidden;
   }
@@ -1081,10 +1078,6 @@ const seo: SEOProps = {
     font-size: 12px;
     color: #171817;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-    flex: 1;
   }
   
   .sticker-inner.is-swapping {
@@ -1105,15 +1098,15 @@ const seo: SEOProps = {
   }
   
   .sticker-1 {
-    top: 70px;
-    left: 30px;
+    top: 46px;
+    left: 6px;
     transform: rotate(-6deg);
     z-index: 15;
   }
   
   .sticker-2 {
-    top: 140px;
-    left: 20px;
+    top: 136px;
+    left: 2px;
     transform: rotate(4deg);
     z-index: 15;
   }
@@ -1123,29 +1116,30 @@ const seo: SEOProps = {
   }
   
   .sticker-4 {
-    top: 60px;
-    right: 25px;
+    top: 44px;
+    right: 4px;
     transform: rotate(5deg);
     z-index: 15;
   }
   
   .sticker-5 {
-    top: 140px;
-    right: 20px;
+    top: 136px;
+    right: 2px;
     transform: rotate(-4deg);
     z-index: 15;
   }
   
+  /* Row 3: left-center + far right only — keeps paid-width chips from colliding. */
   .sticker-6 {
-    top: 220px;
-    right: 80px;
+    top: 236px;
+    right: 4px;
     transform: rotate(3deg);
     z-index: 15;
   }
   
   .sticker-7 {
-    top: 70px;
-    left: 48%;
+    top: 46px;
+    left: 52%;
     transform: translateX(-50%) rotate(-7deg);
     z-index: 15;
   }
@@ -1158,15 +1152,15 @@ const seo: SEOProps = {
   }
   
   .sticker-9 {
-    top: 220px;
-    left: 46%;
-    transform: translateX(-50%) rotate(-5deg);
+    top: 236px;
+    left: calc(50% - 130px);
+    transform: rotate(-5deg);
     z-index: 15;
   }
   
   .sticker-10 {
-    top: 300px;
-    left: 54%;
+    top: 318px;
+    left: 50%;
     transform: translateX(-50%) rotate(4deg);
     z-index: 15;
   }
@@ -1186,20 +1180,20 @@ const seo: SEOProps = {
   
   .magazine-mini img {
     display: block;
-    width: 140px;
+    width: 112px;
     height: auto;
     border-radius: 4px;
   }
   
   .magazine-1 {
-    bottom: 40px;
-    left: 10px;
+    bottom: 12px;
+    left: 2px;
     transform: rotate(-8deg);
   }
   
   .magazine-2 {
-    bottom: 30px;
-    right: 15px;
+    bottom: 10px;
+    right: 2px;
     transform: rotate(6deg);
   }
   
@@ -1225,22 +1219,22 @@ const seo: SEOProps = {
   }
   
   .badge-1 {
-    bottom: 80px;
-    left: 170px;
+    bottom: 155px;
+    left: 178px;
     transform: rotate(-6deg);
     z-index: 16;
   }
   
   .badge-2 {
-    top: 25px;
-    right: 170px;
+    top: 4px;
+    right: 220px;
     transform: rotate(4deg);
     z-index: 16;
   }
   
   .badge-3 {
-    bottom: 85px;
-    right: 170px;
+    bottom: 158px;
+    right: 178px;
     transform: rotate(-3deg);
     z-index: 16;
   }
@@ -1306,20 +1300,6 @@ const seo: SEOProps = {
       bottom: auto !important;
       margin: 0 !important;
       display: inline-flex !important;
-    }
-    
-    .collage-items .sticker {
-      width: 148px !important;
-      max-width: 148px !important;
-      height: 42px !important;
-      flex: 0 0 148px;
-    }
-    
-    .collage-items .category-badge {
-      width: auto;
-      height: 32px;
-      flex: 0 0 auto;
-      align-items: center;
     }
     
     .magazine-row {
@@ -1412,13 +1392,13 @@ const seo: SEOProps = {
     .handwritten {
       font-size: 24px;
     }
-    .collage-items .sticker,
     .sticker {
       padding: 6px 8px;
-      width: 124px !important;
-      max-width: 124px !important;
-      height: 36px !important;
-      flex: 0 0 124px;
+      max-width: 130px;
+    }
+    /* Paid yearly spots may carry longer names; keep organic chips compact for the original 3-up cloud. */
+    .sticker[data-paid="true"] {
+      max-width: 190px;
     }
     .sticker-inner {
       gap: 5px;

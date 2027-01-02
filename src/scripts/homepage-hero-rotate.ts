@@ -4,6 +4,7 @@ import type {
   HomepageHeroPaidSlot,
 } from '../utils/homepage-hero'
 import {
+  HOMEPAGE_HERO_PAID_CHECK_MS,
   HOMEPAGE_HERO_SWAP_ANIM_MS,
   pickHomepageHeroSwap,
   reconcileHomepageHeroChips,
@@ -67,6 +68,18 @@ function applyChipList(nodes: HTMLAnchorElement[], chips: HomepageHeroChip[]) {
   })
 }
 
+/** Freeze each chip's box after first paint so mobile flex swaps don't reflow neighbours. */
+function reserveChipSizes(nodes: HTMLAnchorElement[]) {
+  nodes.forEach((node) => {
+    if (node.dataset.sizeReserved === 'true') return
+    const rect = node.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    node.style.minWidth = `${Math.ceil(rect.width)}px`
+    node.style.minHeight = `${Math.ceil(rect.height)}px`
+    node.dataset.sizeReserved = 'true'
+  })
+}
+
 function startHomepageHeroRotation() {
   const data = readData()
   const collage = document.querySelector<HTMLElement>('[data-homepage-hero-collage]')
@@ -76,32 +89,32 @@ function startHomepageHeroRotation() {
   let chipNodes = Array.from(collage.querySelectorAll<HTMLAnchorElement>('[data-hero-chip]'))
   if (chipNodes.length === 0) return
 
-  let chips = reconcileHomepageHeroChips({
-    chips: chipsFromDom(chipNodes),
-    entries: data.listings,
-    paidSlots: data.paidSlots,
-    slotCount: data.slotCount || chipNodes.length,
-    now: new Date(),
-  })
-  applyChipList(chipNodes, chips)
-
-  // Reduced motion: still apply paid window changes on load, but never animate/swap.
-  if (reducedMotion.matches) return
-
-  let timer: ReturnType<typeof setInterval> | null = null
-  let swapping = false
-
-  const swapOnce = () => {
-    if (swapping || document.hidden || reducedMotion.matches) return
+  const runReconcile = () => {
     chipNodes = Array.from(collage.querySelectorAll<HTMLAnchorElement>('[data-hero-chip]'))
-    chips = reconcileHomepageHeroChips({
+    const chips = reconcileHomepageHeroChips({
       chips: chipsFromDom(chipNodes),
       entries: data.listings,
       paidSlots: data.paidSlots,
       slotCount: data.slotCount || chipNodes.length,
       now: new Date(),
+      visibleIndexes: visibleChipIndexes(chipNodes),
     })
     applyChipList(chipNodes, chips)
+    reserveChipSizes(chipNodes)
+    return chips
+  }
+
+  let chips = runReconcile()
+  // After fonts/layout settle, reserve again so min sizes match final content-sized chips.
+  window.requestAnimationFrame(() => reserveChipSizes(chipNodes))
+
+  let swapTimer: ReturnType<typeof setInterval> | null = null
+  let paidTimer: ReturnType<typeof setInterval> | null = null
+  let swapping = false
+
+  const swapOnce = () => {
+    if (swapping || document.hidden || reducedMotion.matches) return
+    chips = runReconcile()
 
     const pick = pickHomepageHeroSwap({
       chips,
@@ -122,6 +135,7 @@ function startHomepageHeroRotation() {
     const commit = () => {
       applyChip(node, pick.next)
       chips[pick.slotIndex] = pick.next
+      reserveChipSizes([node])
     }
 
     if (!inner) {
@@ -148,44 +162,53 @@ function startHomepageHeroRotation() {
     inner.classList.add('is-swapping')
     window.setTimeout(commit, Math.floor(HOMEPAGE_HERO_SWAP_ANIM_MS / 2))
     inner.addEventListener('animationend', onEnd)
-    // Hidden / interrupted animations never fire animationend — always clear the lock.
     window.setTimeout(finish, HOMEPAGE_HERO_SWAP_ANIM_MS + 80)
   }
 
-  const startTimer = () => {
-    if (timer || document.hidden || reducedMotion.matches) return
-    timer = setInterval(swapOnce, data.swapMs || 4200)
+  const startSwapTimer = () => {
+    if (swapTimer || document.hidden || reducedMotion.matches) return
+    swapTimer = setInterval(swapOnce, data.swapMs || 4200)
   }
 
-  const stopTimer = () => {
-    if (!timer) return
-    clearInterval(timer)
-    timer = null
+  const stopSwapTimer = () => {
+    if (!swapTimer) return
+    clearInterval(swapTimer)
+    swapTimer = null
+  }
+
+  const startPaidTimer = () => {
+    if (paidTimer || document.hidden) return
+    paidTimer = setInterval(() => {
+      chips = runReconcile()
+    }, HOMEPAGE_HERO_PAID_CHECK_MS)
+  }
+
+  const stopPaidTimer = () => {
+    if (!paidTimer) return
+    clearInterval(paidTimer)
+    paidTimer = null
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopTimer()
-    else startTimer()
-  })
-
-  reducedMotion.addEventListener('change', () => {
-    if (reducedMotion.matches) {
-      stopTimer()
-      chipNodes = Array.from(collage.querySelectorAll<HTMLAnchorElement>('[data-hero-chip]'))
-      chips = reconcileHomepageHeroChips({
-        chips: chipsFromDom(chipNodes),
-        entries: data.listings,
-        paidSlots: data.paidSlots,
-        slotCount: data.slotCount || chipNodes.length,
-        now: new Date(),
-      })
-      applyChipList(chipNodes, chips)
+    if (document.hidden) {
+      stopSwapTimer()
+      stopPaidTimer()
     } else {
-      startTimer()
+      chips = runReconcile()
+      startPaidTimer()
+      startSwapTimer()
     }
   })
 
-  startTimer()
+  reducedMotion.addEventListener('change', () => {
+    chips = runReconcile()
+    if (reducedMotion.matches) stopSwapTimer()
+    else startSwapTimer()
+  })
+
+  // Reduced-motion users still get paid window updates, just without animated swaps.
+  startPaidTimer()
+  startSwapTimer()
 }
 
 if (document.readyState === 'loading') {

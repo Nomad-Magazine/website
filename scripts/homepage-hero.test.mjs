@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
   HOMEPAGE_HERO_SLOT_COUNT,
+  assignHomepageHeroSlots,
   buildHomepageHeroClientListings,
   buildHomepageHeroPool,
   homepageHeroLogoAvailable,
@@ -32,7 +34,7 @@ function manyEntries(count, { titlePrefix = 'Brand' } = {}) {
   return Array.from({ length: count }, (_, i) =>
     entry({
       id: `id-${i}`,
-      title: `${titlePrefix}${String(i).padStart(2, '0')}`.slice(0, 16),
+      title: `${titlePrefix}${String(i).padStart(2, '0')}`.slice(0, 15),
       image: '/images/madeira-remote-logo.webp',
     }),
   )
@@ -81,6 +83,7 @@ describe('homepage hero pool filtering', () => {
     expect(homepageHeroLogoAvailable('/images/madeira-remote-logo.webp')).toBe(true)
     expect(homepageHeroNeedsDarkLogo('Anytime Mailbox')).toBe(true)
     expect(homepageHeroNeedsDarkLogo('Planit')).toBe(true)
+    expect(homepageHeroNeedsDarkLogo("LET'S GO eSIM")).toBe(true)
     expect(homepageHeroNeedsDarkLogo('Zenvify')).toBe(false)
     const pool = buildHomepageHeroPool([
       entry({ id: 'missing', title: 'Missing', image: '/images/directory-logos/does-not-exist.webp' }),
@@ -110,7 +113,7 @@ describe('homepage hero selection', () => {
     expect(first.chips.map((c) => c.id).join(',')).not.toBe(second.chips.map((c) => c.id).join(','))
   })
 
-  test('always includes active paid listings first', () => {
+  test('places active paid into visible slots and skips desktop-hidden sticker-3', () => {
     const entries = manyEntries(30)
     entries[5] = entry({
       id: 'paid-a',
@@ -122,22 +125,54 @@ describe('homepage hero selection', () => {
       title: 'Paid Beta',
       image: '/images/madeira-remote-logo.webp',
     })
+    entries[7] = entry({
+      id: 'paid-c',
+      title: 'Find Your Coliving',
+      image: '/images/madeira-remote-logo.webp',
+    })
     const { chips, paidIds } = selectHomepageHeroChips({
       entries,
       paidSlots: [
         { listingId: 'paid-a', start: '2026-01-01', end: '2026-12-31' },
         { listingId: 'paid-b', start: '2026-01-01', end: '2026-12-31' },
-        { listingId: 'expired', start: '2020-01-01', end: '2020-12-31' },
+        { listingId: 'paid-c', start: '2026-01-01', end: '2026-12-31' },
       ],
       now: new Date('2026-06-15T00:00:00Z'),
       random: () => 0.2,
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
     })
-    expect(paidIds).toEqual(['paid-a', 'paid-b'])
-    expect(chips[0]).toMatchObject({ id: 'paid-a', paid: true })
-    expect(chips[1]).toMatchObject({ id: 'paid-b', paid: true })
-    expect(chips).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
-    expect(chips.filter((chip) => chip.paid)).toHaveLength(2)
-    expect(chips.some((chip) => chip.id === 'expired')).toBe(false)
+    expect(paidIds.sort()).toEqual(['paid-a', 'paid-b', 'paid-c'])
+    expect(chips[0].paid).toBe(true)
+    expect(chips[1].paid).toBe(true)
+    expect(chips[2].paid).toBe(false) // sticker-3 hidden on desktop
+    expect(chips[3].paid).toBe(true)
+    expect(chips.filter((chip) => chip.paid)).toHaveLength(3)
+    expect(chips.find((chip) => chip.id === 'paid-c')?.title).toBe('Find Your Coliving')
+  })
+
+  test('assignHomepageHeroSlots never puts paid into hidden indexes', () => {
+    const paid = [
+      { id: 'p1', title: 'P1', image: '/x.webp', href: '/n/#listing-p1', paid: true, darkLogo: false },
+      { id: 'p2', title: 'P2', image: '/x.webp', href: '/n/#listing-p2', paid: true, darkLogo: false },
+    ]
+    const organic = manyEntries(12).map((row) => ({
+      id: row.id,
+      title: row.title,
+      image: row.image,
+      href: `/nomad_directory/#listing-${row.id}`,
+      paid: false,
+      darkLogo: false,
+    }))
+    const chips = assignHomepageHeroSlots({
+      paidChips: paid,
+      organicChips: organic,
+      visibleIndexes: [0, 1, 3],
+      random: () => 0,
+    })
+    expect(chips[0].paid).toBe(true)
+    expect(chips[1].paid).toBe(true)
+    expect(chips[2].paid).toBe(false)
+    expect(chips[3].paid).toBe(false)
   })
 
   test('expired paid slots drop out without being forced into the mix', () => {
@@ -155,12 +190,12 @@ describe('homepage hero selection', () => {
     expect(chips.every((chip) => chip.paid === false)).toBe(true)
   })
 
-  test('when more paid than slots, mix is paid-only', () => {
+  test('when more paid than visible slots, only visible slots are paid', () => {
     const entries = Array.from({ length: 15 }, (_, i) =>
       entry({
         id: `paid-${i}`,
         title: `Paid ${i}`,
-        image: '/images/madeira-remote-logo.webp',
+        image: `/images/madeira-remote-logo.webp`,
       }),
     )
     const paidSlots = entries.map((row) => ({
@@ -168,17 +203,17 @@ describe('homepage hero selection', () => {
       start: '2026-01-01',
       end: '2026-12-31',
     }))
-    const { chips, paidIds } = selectHomepageHeroChips({
+    const { chips } = selectHomepageHeroChips({
       entries: [...entries, ...manyEntries(20, { titlePrefix: 'Org' })],
       paidSlots,
       slotCount: 10,
       now: new Date('2026-06-15T00:00:00Z'),
       random: () => 0.4,
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
     })
     expect(chips).toHaveLength(10)
-    expect(chips.every((chip) => chip.paid)).toBe(true)
-    expect(paidIds).toHaveLength(10)
-    expect(chips.every((chip) => chip.id.startsWith('paid-'))).toBe(true)
+    expect(chips[2].paid).toBe(false)
+    expect(chips.filter((chip) => chip.paid).length).toBe(HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES.length)
   })
 })
 
@@ -202,12 +237,13 @@ describe('homepage hero swap picks', () => {
       paidSlots: [{ listingId: 'paid-a', start: '2026-01-01', end: '2026-12-31' }],
       now: new Date('2026-06-15T00:00:00Z'),
       random: () => 0.5,
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
     })
     expect(swap).not.toBeNull()
-    expect(swap.slotIndex).toBeGreaterThan(0)
     expect(selected.chips[swap.slotIndex].paid).toBe(false)
     expect(selected.chips.some((chip) => chip.id === swap.next.id)).toBe(false)
     expect(swap.next.paid).toBe(false)
+    expect(swap.slotIndex).not.toBe(2)
   })
 
   test('visibleIndexes never picks a hidden slot', () => {
@@ -217,7 +253,7 @@ describe('homepage hero swap picks', () => {
       paidSlots: [],
       random: () => 0.2,
     })
-    const visible = [0, 1, 3, 4, 5, 6, 7, 8, 9] // skip sticker-3 (index 2)
+    const visible = [0, 1, 3, 4, 5, 6, 7, 8, 9]
     for (let i = 0; i < 20; i += 1) {
       const swap = pickHomepageHeroSwap({
         chips: selected.chips,
@@ -234,17 +270,21 @@ describe('homepage hero swap picks', () => {
 })
 
 describe('homepage hero reconcile paid window', () => {
-  test('replaces expired paid chips and inserts newly active paid slots', () => {
+  test('replaces expired paid chips and inserts newly active paid into visible slots', () => {
     const entries = manyEntries(30)
     entries[0] = entry({ id: 'paid-old', title: 'Old Paid', image: '/images/madeira-remote-logo.webp' })
-    entries[1] = entry({ id: 'paid-new', title: 'New Paid', image: '/images/madeira-remote-logo.webp' })
+    entries[1] = entry({
+      id: 'paid-new',
+      title: 'Remote First Jobs',
+      image: '/images/madeira-remote-logo.webp',
+    })
     const initial = selectHomepageHeroChips({
       entries,
       paidSlots: [{ listingId: 'paid-old', start: '2026-01-01', end: '2026-06-30' }],
       now: new Date('2026-06-15T00:00:00Z'),
       random: () => 0.2,
     })
-    expect(initial.chips[0].id).toBe('paid-old')
+    expect(initial.chips.some((chip) => chip.id === 'paid-old' && chip.paid)).toBe(true)
 
     const reconciled = reconcileHomepageHeroChips({
       chips: initial.chips,
@@ -255,10 +295,40 @@ describe('homepage hero reconcile paid window', () => {
       ],
       now: new Date('2026-07-02T00:00:00Z'),
       random: () => 0.3,
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
     })
     expect(reconciled.some((chip) => chip.id === 'paid-old')).toBe(false)
-    expect(reconciled[0]).toMatchObject({ id: 'paid-new', paid: true })
+    expect(reconciled.some((chip) => chip.id === 'paid-new' && chip.paid)).toBe(true)
+    expect(reconciled[2].paid).toBe(false)
     expect(reconciled).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
+  })
+
+  test('moves paid chips out of hidden sticker slots', () => {
+    const entries = manyEntries(20)
+    entries[0] = entry({ id: 'paid-a', title: 'Paid A', image: '/images/madeira-remote-logo.webp' })
+    const chips = selectHomepageHeroChips({
+      entries,
+      paidSlots: [],
+      random: () => 0.1,
+    }).chips
+    chips[2] = {
+      id: 'paid-a',
+      title: 'Paid A',
+      image: '/images/madeira-remote-logo.webp',
+      href: '/nomad_directory/#listing-paid-a',
+      paid: true,
+      darkLogo: false,
+    }
+    const reconciled = reconcileHomepageHeroChips({
+      chips,
+      entries,
+      paidSlots: [{ listingId: 'paid-a', start: '2026-01-01', end: '2026-12-31' }],
+      now: new Date('2026-06-15T00:00:00Z'),
+      visibleIndexes: HOMEPAGE_HERO_DESKTOP_VISIBLE_INDEXES,
+      random: () => 0.2,
+    })
+    expect(reconciled[2].paid).toBe(false)
+    expect(reconciled.some((chip, index) => chip.id === 'paid-a' && chip.paid && index !== 2)).toBe(true)
   })
 })
 
