@@ -12,11 +12,8 @@ import {
   FEATURED_BADGE_SECTION_HEADING,
   FEATURED_BADGE_TRUST_COPY,
 } from '~/utils/directory-featured-badge'
-
-const supabase = createSupabaseServerClient(Astro.request, Astro.cookies)
-let awards: DirectoryAward[] = [],
-  error = '',
-  publishedListings: { publicId: string; title: string; category: string }[] = []
+const supabase = createSupabaseServerClient(Astro.request,Astro.cookies)
+let awards: DirectoryAward[] = [], error = '', publishedListings: { publicId: string; title: string; category: string }[] = []
 try {
   const { listings } = await loadWorkspace(supabase)
   publishedListings = listings
@@ -28,90 +25,52 @@ try {
     }))
   for (const listing of listings) {
     // Page through each owned listing so older earned badges remain available.
-    for (let offset = 0; ; offset += 1000) {
-      const batch = await readPublicDirectory<DirectoryAward>('directory_public_awards', {
-        p_listing_id: listing.legacy_id || listing.id,
-        p_include_revoked: true,
-        p_limit: 1000,
-        p_offset: offset,
-      })
+    for (let offset=0; ; offset+=1000) {
+      const batch = await readPublicDirectory<DirectoryAward>('directory_public_awards',{p_listing_id:listing.legacy_id || listing.id,p_include_revoked:true,p_limit:1000,p_offset:offset})
       awards.push(...batch)
-      if (batch.length < 1000) break
+      if (batch.length<1000) break
     }
   }
-  awards.sort((a, b) => b.ends_at.localeCompare(a.ends_at))
-} catch (err) {
-  error = workspaceError(err)
-}
+  awards.sort((a,b)=>b.ends_at.localeCompare(a.ends_at))
+} catch (err) { error=workspaceError(err) }
+const isLocalhost = Astro.url.hostname === 'localhost' || Astro.url.hostname === '127.0.0.1'
 ---
-
 <ConsoleLayout title="Your badges" currentPage="badges">
+  {/* Badge-copy GA4 only on this page (not every console route). page_location strips query strings. */}
+  {!isLocalhost && (
+    <>
+      <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-XZWKPJVBR7"></script>
+      <script is:inline>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        ;(function () {
+          var path = location.pathname + (location.hash || '');
+          var fields = { page_path: path, page_location: location.origin + path };
+          gtag('config', 'G-XZWKPJVBR7', fields);
+          gtag('config', 'G-644SVQLMN8', fields);
+        })();
+      </script>
+    </>
+  )}
   <p class="eyebrow">Recognition you can share</p>
   <h2 id="featured">{FEATURED_BADGE_SECTION_HEADING}</h2>
   <p class="muted">{FEATURED_BADGE_TRUST_COPY}</p>
   <p class="muted">{FEATURED_BADGE_OPTIONAL_NOTE}</p>
-  {error && (
-    <p role="alert" class="notice error">
-      {error}
-    </p>
-  )}
-
-  {!error && publishedListings.length === 0 && (
-    <section class="panel">
-      <p class="muted">
-        Once a listing is approved and live, you’ll get a copy-paste badge that links to your directory
-        page. Sharing it is optional.
-      </p>
-    </section>
-  )}
+  {error && <p role="alert" class="notice error">{error}</p>}
+  {!error && publishedListings.length === 0 && <section class="panel"><p class="muted">Once a listing is approved and live, you’ll get a copy-paste badge that links to your directory page. Sharing it is optional.</p></section>}
   {publishedListings.map((listing) => (
     <section class="panel">
-      <FeaturedDirectoryBadgeEmbed
-        listingPublicId={listing.publicId}
-        listingTitle={listing.title}
-        listingCategory={listing.category}
-      />
+      <FeaturedDirectoryBadgeEmbed listingPublicId={listing.publicId} listingTitle={listing.title} listingCategory={listing.category} />
     </section>
   ))}
-
   <p class="eyebrow" style="margin-top: 2rem;">Community awards</p>
   <h2>Earned by your community.</h2>
-  <p class="muted">
-    Your weekly, monthly and yearly wins live here. Copy a badge onto your website to share the result,
-    with a link visitors can verify.
-  </p>
-  {!error && !awards.length && (
-    <section class="panel">
-      <h3>Your first award badge is still ahead.</h3>
-      <p class="muted">
-        Award badges appear after a completed period when one of your published listings has the highest
-        eligible vote total. Ties share first place.
-      </p>
-      <a href="/nomad_directory/awards/" class="link">Explore winners and the voting rules ↗</a>
-    </section>
-  )}
-  {awards.map((award) => (
-    <section class="panel">
-      <div class="row">
-        <span class="tag">
-          {award.revoked_at
-            ? 'Withdrawn'
-            : `${awardNames[award.kind]} ${award.tied_winners > 1 ? 'joint winner' : 'winner'}`}
-        </span>
-        <a href={awardPath(award)} class="link">
-          Verify result ↗
-        </a>
-      </div>
-      <h3>{award.listing_title}</h3>
-      <p class="muted">
-        {awardPeriodLabel(award.kind, award.starts_at)} · {award.vote_count} community{' '}
-        {Number(award.vote_count) === 1 ? 'vote' : 'votes'}
-      </p>
-      {award.revoked_at ? (
-        <p class="notice">This award was withdrawn. Please remove its badge from your website.</p>
-      ) : (
-        <AwardEmbed award={award} />
-      )}
-    </section>
-  ))}
+  <p class="muted">Your daily, weekly, monthly and yearly wins live here. Copy a badge onto your website to share the result, with a link visitors can verify.</p>
+  {!error && !awards.length && <section class="panel"><h3>Your first badge is still ahead.</h3><p class="muted">Badges appear after a completed period when one of your published listings has the highest eligible vote total. Ties share first place.</p><a href="/nomad_directory/awards/" class="link">Explore winners and the voting rules ↗</a></section>}
+  {awards.map(award=><section class="panel">
+    <div class="row"><span class="tag">{award.revoked_at ? 'Withdrawn' : `${awardNames[award.kind]} ${award.tied_winners>1 ? 'joint winner' : 'winner'}`}</span><a href={awardPath(award)} class="link">Verify result ↗</a></div>
+    <h3>{award.listing_title}</h3><p class="muted">{awardPeriodLabel(award.kind,award.starts_at)} · {award.vote_count} community {Number(award.vote_count) === 1 ? 'vote' : 'votes'}</p>
+    {award.revoked_at ? <p class="notice">This award was withdrawn. Please remove its badge from your website.</p> : <AwardEmbed award={award} />}
+  </section>)}
 </ConsoleLayout>

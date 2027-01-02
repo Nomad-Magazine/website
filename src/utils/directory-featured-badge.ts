@@ -170,8 +170,8 @@ export function featuredBadgeEmbed(
 ): string {
   const id = String(listingPublicId || '').trim()
   if (!id) return ''
-  const href = featuredBadgeListingUrl(id, format)
-  const src = featuredBadgeAssetUrl(category, format, fileFormat)
+  const href = escapeFeaturedBadgeMarkup(featuredBadgeListingUrl(id, format))
+  const src = escapeFeaturedBadgeMarkup(featuredBadgeAssetUrl(category, format, fileFormat))
   const alt = escapeFeaturedBadgeMarkup(FEATURED_BADGE_ALT)
   const { width, height } = FEATURED_BADGE_SIZE[format]
   return `<a href="${href}">\n  <img src="${src}" alt="${alt}" width="${width}" height="${height}" loading="lazy" style="max-width:100%;height:auto" />\n</a>`
@@ -190,7 +190,7 @@ export const FEATURED_BADGE_PLATFORM_TIPS: FeaturedBadgePlatformTip[] = [
   },
   {
     platform: 'Wix',
-    tip: 'In the editor, add an Image in your footer, upload the PNG badge, then link it (Link → Web address) to the badge URL from the snippet. Embed HTML also works if you paste the snippet, but Wix shows that code inside a sandboxed iframe.',
+    tip: 'In the editor, add an Image in your footer, upload the PNG badge, then link it (Link → Web address) to the listing URL from the snippet. Embed HTML also works if you paste the snippet, but Wix shows that code inside a sandboxed iframe.',
   },
   {
     platform: 'Squarespace',

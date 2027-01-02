@@ -23,10 +23,12 @@ describe('console GA4 page fields', () => {
     })
   })
 
-  test('ConsoleLayout configures gtag without query strings', () => {
+  test('badges page configures gtag without query strings (not every console route)', () => {
     const layout = readFileSync('src/layouts/console/ConsoleLayout.astro', 'utf8')
-    expect(layout).toContain("location.pathname + (location.hash || '')")
-    expect(layout).toContain('page_location: location.origin + path')
-    expect(layout).toContain("gtag('config', 'G-XZWKPJVBR7', fields)")
+    expect(layout).not.toContain('googletagmanager.com/gtag')
+    const badges = readFileSync('src/pages/console/badges.astro', 'utf8')
+    expect(badges).toContain("location.pathname + (location.hash || '')")
+    expect(badges).toContain('page_location: location.origin + path')
+    expect(badges).toContain("gtag('config', 'G-XZWKPJVBR7', fields)")
   })
 })

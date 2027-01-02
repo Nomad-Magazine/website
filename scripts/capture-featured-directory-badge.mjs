@@ -297,6 +297,37 @@ async function renderApprovalEmailShot(page, outfile, width, height) {
   await page.screenshot({ path: outfile, fullPage: true, animations: 'disabled' })
 }
 
+/** Contact sheet of every category award tile at 1×. */
+async function renderCategoryContactSheet(page, outfile) {
+  const manifest = JSON.parse(
+    await readFile(path.join(root, 'public/images/directory-featured-badge/manifest.json'), 'utf8'),
+  )
+  const cells = []
+  for (const entry of manifest.categories) {
+    const svg = await readFile(
+      path.join(root, 'public/images/directory-featured-badge', entry.files.tileSvg),
+      'utf8',
+    )
+    cells.push(
+      `<figure style="margin:0;padding:8px;background:#fff;border:1px solid #e7e5e4;border-radius:8px;text-align:center;">
+        <div style="line-height:0;display:flex;justify-content:center;">${svg}</div>
+        <figcaption style="margin-top:8px;font:12px/1.3 system-ui,sans-serif;color:#444;">${entry.label}</figcaption>
+      </figure>`,
+    )
+  }
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;background:#f5f5f4;padding:24px;font-family:system-ui,sans-serif;">
+  <h1 style="margin:0 0 8px;font-size:18px;">Featured Directory badge — all category tiles (1×)</h1>
+  <p style="margin:0 0 20px;font-size:13px;color:#666;">Year ${manifest.year} · ${manifest.categories.length} categories · Inter Display Medium</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;">
+    ${cells.join('\n')}
+  </div>
+</body></html>`
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.setContent(html, { waitUntil: 'networkidle' })
+  await page.screenshot({ path: outfile, fullPage: true, animations: 'disabled' })
+}
+
 /** Real-size tile + bar on a sample footer (light or dark). */
 async function renderFooterBadgeShot(page, outfile, theme) {
   const tile = path.join(root, 'public/images/directory-featured-badge/tile-coliving.svg')
@@ -446,6 +477,12 @@ try {
     for (const theme of ['light', 'dark']) {
       const name = `after-footer-${theme}.png`
       await renderFooterBadgeShot(page, path.join(outDir, name), theme)
+      files.push(name)
+      console.log('wrote', name)
+    }
+    {
+      const name = 'after-category-tiles-contact-sheet.png'
+      await renderCategoryContactSheet(page, path.join(outDir, name))
       files.push(name)
       console.log('wrote', name)
     }

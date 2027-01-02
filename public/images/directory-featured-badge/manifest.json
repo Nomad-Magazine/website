@@ -1,6 +1,29 @@
 {
   "year": 2027,
-  "generatedAt": "2027-01-02T13:13:04.235Z",
+  "generatedAt": "2027-01-02T13:29:22.067Z",
+  "font": "Inter Display Medium",
+  "calibration": {
+    "category": {
+      "size": 9.3,
+      "tracking": 0.1,
+      "coworkingAdvance": 45.7424,
+      "targetAdvance": 45.74
+    },
+    "yearTile": {
+      "size": 14,
+      "tracking": 0.4542447916666674,
+      "advance2027": 33.56,
+      "targetAdvance": 33.56,
+      "exactPathWhen2027": true
+    },
+    "yearBar": {
+      "size": 10.5,
+      "tracking": 0.340683593749994,
+      "advance2027": 25.17,
+      "targetAdvance": 25.17,
+      "exactPathWhen2027": true
+    }
+  },
   "categories": [
     {
       "label": "Accommodation",
@@ -14,13 +37,24 @@
       },
       "categoryFit": {
         "text": "Accommodation",
-        "size": 7.0967,
+        "lines": [
+          "Accommodation"
+        ],
+        "size": 9,
+        "sizes": [
+          9
+        ],
+        "sx": [
+          0.7878
+        ],
+        "tracking": 0.1,
         "width": 53,
+        "twoLine": false,
+        "condensed": true,
         "shrunk": true,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Accommodation App",
@@ -33,14 +67,28 @@
         "barPng2x": "bar-accommodation-app@2x.png"
       },
       "categoryFit": {
-        "text": "Accom. App",
-        "size": 9.3,
-        "width": 51.627,
-        "shrunk": false,
-        "shortened": true,
-        "ellipsis": false,
+        "text": "Accommodation\nApp",
+        "lines": [
+          "Accommodation",
+          "App"
+        ],
+        "size": 9,
+        "sizes": [
+          9,
+          9.3
+        ],
+        "sx": [
+          0.7878,
+          1
+        ],
+        "tracking": 0.1,
+        "width": 53,
+        "twoLine": true,
+        "condensed": true,
+        "shrunk": true,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "App",
@@ -54,13 +102,24 @@
       },
       "categoryFit": {
         "text": "App",
+        "lines": [
+          "App"
+        ],
         "size": 9.3,
-        "width": 17.279,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 17.179,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Blog",
@@ -74,13 +133,24 @@
       },
       "categoryFit": {
         "text": "Blog",
+        "lines": [
+          "Blog"
+        ],
         "size": 9.3,
-        "width": 18.605,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 18.855,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Book Store",
@@ -94,13 +164,24 @@
       },
       "categoryFit": {
         "text": "Book Store",
+        "lines": [
+          "Book Store"
+        ],
         "size": 9.3,
-        "width": 45.941,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 46.651,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Cafe",
@@ -114,13 +195,24 @@
       },
       "categoryFit": {
         "text": "Cafe",
+        "lines": [
+          "Cafe"
+        ],
         "size": 9.3,
-        "width": 19.912,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 20.063,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Citizenship",
@@ -134,13 +226,24 @@
       },
       "categoryFit": {
         "text": "Citizenship",
+        "lines": [
+          "Citizenship"
+        ],
         "size": 9.3,
-        "width": 46.913,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 46.887,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Coaching",
@@ -154,13 +257,24 @@
       },
       "categoryFit": {
         "text": "Coaching",
+        "lines": [
+          "Coaching"
+        ],
         "size": 9.3,
-        "width": 40.165,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 40.325,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Coliving",
@@ -174,13 +288,24 @@
       },
       "categoryFit": {
         "text": "Coliving",
+        "lines": [
+          "Coliving"
+        ],
         "size": 9.3,
-        "width": 33.903,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 34.204,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Coliving Service",
@@ -193,14 +318,28 @@
         "barPng2x": "bar-coliving-service@2x.png"
       },
       "categoryFit": {
-        "text": "Coliving Service",
-        "size": 7.3242,
-        "width": 53,
-        "shrunk": true,
-        "shortened": false,
-        "ellipsis": false,
+        "text": "Coliving\nService",
+        "lines": [
+          "Coliving",
+          "Service"
+        ],
+        "size": 9.3,
+        "sizes": [
+          9.3,
+          9.3
+        ],
+        "sx": [
+          1,
+          1
+        ],
+        "tracking": 0.1,
+        "width": 34.204,
+        "twoLine": true,
+        "condensed": false,
+        "shrunk": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Community",
@@ -214,13 +353,24 @@
       },
       "categoryFit": {
         "text": "Community",
+        "lines": [
+          "Community"
+        ],
         "size": 9.3,
-        "width": 48.82,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 49.026,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Community Platform",
@@ -233,14 +383,28 @@
         "barPng2x": "bar-community-platform@2x.png"
       },
       "categoryFit": {
-        "text": "Comm. Platform",
-        "size": 7.2223,
-        "width": 53,
-        "shrunk": true,
-        "shortened": true,
-        "ellipsis": false,
+        "text": "Community\nPlatform",
+        "lines": [
+          "Community",
+          "Platform"
+        ],
+        "size": 9.3,
+        "sizes": [
+          9.3,
+          9.3
+        ],
+        "sx": [
+          1,
+          1
+        ],
+        "tracking": 0.1,
+        "width": 49.026,
+        "twoLine": true,
+        "condensed": false,
+        "shrunk": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Conference",
@@ -254,13 +418,24 @@
       },
       "categoryFit": {
         "text": "Conference",
+        "lines": [
+          "Conference"
+        ],
         "size": 9.3,
-        "width": 49.529,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 49.598,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Coworking",
@@ -274,13 +449,24 @@
       },
       "categoryFit": {
         "text": "Coworking",
+        "lines": [
+          "Coworking"
+        ],
         "size": 9.3,
-        "width": 45.769,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 45.742,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": true
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Dating",
@@ -294,13 +480,24 @@
       },
       "categoryFit": {
         "text": "Dating",
+        "lines": [
+          "Dating"
+        ],
         "size": 9.3,
-        "width": 27.464,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 27.542,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Destination",
@@ -314,13 +511,24 @@
       },
       "categoryFit": {
         "text": "Destination",
+        "lines": [
+          "Destination"
+        ],
         "size": 9.3,
-        "width": 47.808,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 47.818,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Education",
@@ -334,13 +542,24 @@
       },
       "categoryFit": {
         "text": "Education",
+        "lines": [
+          "Education"
+        ],
         "size": 9.3,
-        "width": 42.013,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 42.241,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "eSim",
@@ -354,13 +573,24 @@
       },
       "categoryFit": {
         "text": "eSim",
+        "lines": [
+          "eSim"
+        ],
         "size": 9.3,
-        "width": 20.92,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 21.175,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Events",
@@ -374,13 +604,24 @@
       },
       "categoryFit": {
         "text": "Events",
+        "lines": [
+          "Events"
+        ],
         "size": 9.3,
-        "width": 28.731,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 28.759,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Freelance",
@@ -394,13 +635,24 @@
       },
       "categoryFit": {
         "text": "Freelance",
+        "lines": [
+          "Freelance"
+        ],
         "size": 9.3,
-        "width": 41.341,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 41.515,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Fulfillment",
@@ -414,13 +666,24 @@
       },
       "categoryFit": {
         "text": "Fulfillment",
+        "lines": [
+          "Fulfillment"
+        ],
         "size": 9.3,
-        "width": 43.567,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 43.926,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Game",
@@ -434,13 +697,24 @@
       },
       "categoryFit": {
         "text": "Game",
+        "lines": [
+          "Game"
+        ],
         "size": 9.3,
-        "width": 24.853,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 25.039,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Health",
@@ -454,13 +728,24 @@
       },
       "categoryFit": {
         "text": "Health",
+        "lines": [
+          "Health"
+        ],
         "size": 9.3,
-        "width": 27.364,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 27.415,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Hostel",
@@ -474,13 +759,24 @@
       },
       "categoryFit": {
         "text": "Hostel",
+        "lines": [
+          "Hostel"
+        ],
         "size": 9.3,
-        "width": 27.033,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 27.047,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Insurance",
@@ -494,13 +790,24 @@
       },
       "categoryFit": {
         "text": "Insurance",
+        "lines": [
+          "Insurance"
+        ],
         "size": 9.3,
-        "width": 41.482,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 41.315,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Investment",
@@ -514,13 +821,24 @@
       },
       "categoryFit": {
         "text": "Investment",
+        "lines": [
+          "Investment"
+        ],
         "size": 9.3,
-        "width": 47.322,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 47.205,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Job Platform",
@@ -534,13 +852,24 @@
       },
       "categoryFit": {
         "text": "Job Platform",
-        "size": 9.2417,
-        "width": 53,
+        "lines": [
+          "Job Platform"
+        ],
+        "size": 9.1166,
+        "sizes": [
+          9.1166
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 53.022,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": true,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Legal & Taxes",
@@ -553,14 +882,28 @@
         "barPng2x": "bar-legal-taxes@2x.png"
       },
       "categoryFit": {
-        "text": "Legal & Taxes",
-        "size": 8.5072,
-        "width": 53,
-        "shrunk": true,
-        "shortened": false,
-        "ellipsis": false,
+        "text": "Legal &\nTaxes",
+        "lines": [
+          "Legal &",
+          "Taxes"
+        ],
+        "size": 9.3,
+        "sizes": [
+          9.3,
+          9.3
+        ],
+        "sx": [
+          1,
+          1
+        ],
+        "tracking": 0.1,
+        "width": 31.02,
+        "twoLine": true,
+        "condensed": false,
+        "shrunk": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Media",
@@ -574,13 +917,24 @@
       },
       "categoryFit": {
         "text": "Media",
+        "lines": [
+          "Media"
+        ],
         "size": 9.3,
-        "width": 25.793,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 25.871,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Other",
@@ -594,13 +948,24 @@
       },
       "categoryFit": {
         "text": "Other",
+        "lines": [
+          "Other"
+        ],
         "size": 9.3,
-        "width": 23.899,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 23.854,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Photography",
@@ -614,13 +979,24 @@
       },
       "categoryFit": {
         "text": "Photography",
-        "size": 9.0529,
-        "width": 53,
+        "lines": [
+          "Photography"
+        ],
+        "size": 9.0739,
+        "sizes": [
+          9.0739
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 53.024,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": true,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Platform",
@@ -634,13 +1010,24 @@
       },
       "categoryFit": {
         "text": "Platform",
+        "lines": [
+          "Platform"
+        ],
         "size": 9.3,
-        "width": 35.756,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 35.829,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Podcast",
@@ -654,13 +1041,24 @@
       },
       "categoryFit": {
         "text": "Podcast",
+        "lines": [
+          "Podcast"
+        ],
         "size": 9.3,
-        "width": 34.385,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 34.421,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Publishing Software",
@@ -673,14 +1071,28 @@
         "barPng2x": "bar-publishing-software@2x.png"
       },
       "categoryFit": {
-        "text": "Pub. Software",
-        "size": 8.315,
-        "width": 53,
-        "shrunk": true,
-        "shortened": true,
-        "ellipsis": false,
+        "text": "Publishing\nSoftware",
+        "lines": [
+          "Publishing",
+          "Software"
+        ],
+        "size": 9.3,
+        "sizes": [
+          9.3,
+          9.3
+        ],
+        "sx": [
+          1,
+          1
+        ],
+        "tracking": 0.1,
+        "width": 43.649,
+        "twoLine": true,
+        "condensed": false,
+        "shrunk": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Rentals",
@@ -694,13 +1106,24 @@
       },
       "categoryFit": {
         "text": "Rentals",
+        "lines": [
+          "Rentals"
+        ],
         "size": 9.3,
-        "width": 31.224,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 31.388,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Retreats",
@@ -714,13 +1137,24 @@
       },
       "categoryFit": {
         "text": "Retreats",
+        "lines": [
+          "Retreats"
+        ],
         "size": 9.3,
-        "width": 35.488,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 35.534,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Service",
@@ -734,13 +1168,24 @@
       },
       "categoryFit": {
         "text": "Service",
+        "lines": [
+          "Service"
+        ],
         "size": 9.3,
-        "width": 31.433,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 31.606,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "Software",
@@ -754,13 +1199,24 @@
       },
       "categoryFit": {
         "text": "Software",
+        "lines": [
+          "Software"
+        ],
         "size": 9.3,
-        "width": 38.299,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 38.191,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     },
     {
       "label": "TravelTech",
@@ -774,95 +1230,35 @@
       },
       "categoryFit": {
         "text": "TravelTech",
+        "lines": [
+          "TravelTech"
+        ],
         "size": 9.3,
-        "width": 47.708,
+        "sizes": [
+          9.3
+        ],
+        "sx": [
+          1
+        ],
+        "tracking": 0.1,
+        "width": 47.709,
+        "twoLine": false,
+        "condensed": false,
         "shrunk": false,
-        "shortened": false,
-        "ellipsis": false,
         "exact": false
-      }
+      },
+      "yearExact": true
     }
   ],
-  "fitIssues": [
-    {
-      "label": "Accommodation",
-      "slug": "accommodation",
-      "displayText": "Accommodation",
-      "size": 7.0967,
-      "shrunk": true,
-      "shortened": false,
-      "ellipsis": false,
-      "width": 53
-    },
-    {
-      "label": "Accommodation App",
-      "slug": "accommodation-app",
-      "displayText": "Accom. App",
-      "size": 9.3,
-      "shrunk": false,
-      "shortened": true,
-      "ellipsis": false,
-      "width": 51.627
-    },
-    {
-      "label": "Coliving Service",
-      "slug": "coliving-service",
-      "displayText": "Coliving Service",
-      "size": 7.3242,
-      "shrunk": true,
-      "shortened": false,
-      "ellipsis": false,
-      "width": 53
-    },
-    {
-      "label": "Community Platform",
-      "slug": "community-platform",
-      "displayText": "Comm. Platform",
-      "size": 7.2223,
-      "shrunk": true,
-      "shortened": true,
-      "ellipsis": false,
-      "width": 53
-    },
-    {
-      "label": "Job Platform",
-      "slug": "job-platform",
-      "displayText": "Job Platform",
-      "size": 9.2417,
-      "shrunk": true,
-      "shortened": false,
-      "ellipsis": false,
-      "width": 53
-    },
-    {
-      "label": "Legal & Taxes",
-      "slug": "legal-taxes",
-      "displayText": "Legal & Taxes",
-      "size": 8.5072,
-      "shrunk": true,
-      "shortened": false,
-      "ellipsis": false,
-      "width": 53
-    },
-    {
-      "label": "Photography",
-      "slug": "photography",
-      "displayText": "Photography",
-      "size": 9.0529,
-      "shrunk": true,
-      "shortened": false,
-      "ellipsis": false,
-      "width": 53
-    },
-    {
-      "label": "Publishing Software",
-      "slug": "publishing-software",
-      "displayText": "Pub. Software",
-      "size": 8.315,
-      "shrunk": true,
-      "shortened": true,
-      "ellipsis": false,
-      "width": 53
-    }
+  "twoLineCategories": [
+    "Accommodation App",
+    "Coliving Service",
+    "Community Platform",
+    "Legal & Taxes",
+    "Publishing Software"
+  ],
+  "condensedCategories": [
+    "Accommodation",
+    "Accommodation App"
   ]
 }

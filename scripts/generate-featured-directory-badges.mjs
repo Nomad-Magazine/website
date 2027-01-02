@@ -2,6 +2,12 @@
 /**
  * Generate metallic-gold Featured Directory badges (tile + bar) per category.
  *
+ * Prebuild: `package.json` runs this via `generate:featured-badges` (and the
+ * `build` script) so the badge year stays current without manual regeneration.
+ *
+ * Font: Inter Display Medium (public/fonts/inter-display/ttf/InterDisplay-Medium.ttf)
+ * via opentype.js — drawn with charToGlyph + glyph.getPath (avoids GSUB errors).
+ *
  * Templates:
  *   scripts/featured-badge-templates/tile-template.svg  (<!--CATEGORY-->, <!--YEAR-->)
  *   scripts/featured-badge-templates/bar-template.svg   (<!--YEAR--> only)
@@ -16,15 +22,17 @@
  * Run: bun scripts/generate-featured-directory-badges.mjs
  */
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import opentype from 'opentype.js'
 import sharp from 'sharp'
-import { semibold, UPM } from '../src/utils/award-badge/glyphs.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 const OUT_DIR = path.join(ROOT, 'public/images/directory-featured-badge')
 const TEMPLATE_DIR = path.join(__dirname, 'featured-badge-templates')
+const FONT_PATH = path.join(ROOT, 'public/fonts/inter-display/ttf/InterDisplay-Medium.ttf')
 
 /** Labels from DIRECTORY_CATEGORIES in src/utils/smartsuite-directory.ts */
 const CATEGORIES = [
@@ -69,14 +77,6 @@ const CATEGORIES = [
   'TravelTech',
 ]
 
-const SHORT_ALIASES = {
-  'Accommodation App': 'Accom. App',
-  'Community Platform': 'Comm. Platform',
-  'Publishing Software': 'Pub. Software',
-  'Coliving Service': 'Coliving Svc',
-  'Legal & Taxes': 'Legal & Tax',
-}
-
 const TILE = {
   w: 180,
   h: 124,
@@ -84,13 +84,19 @@ const TILE = {
   pngH: 248,
   catX: 66.98,
   catY: 111.0,
+  catLine1Y: 105.5,
+  catLine2Y: 114.5,
   catFill: '#29251B',
+  /** Calibrated so "Coworking" advance ≈ 45.74 */
   catNatural: 9.3,
-  catMin: 6.0,
+  catMin: 9.0,
+  catTracking: 0.1,
   catMaxW: 53,
   yearX: 134.24,
   yearY: 113.09,
-  yearSize: 14.35,
+  /** Calibrated so "2027" advance ≈ 33.56 and digit height ≈ reference */
+  yearSize: 14.0,
+  yearTracking: 0.4542447916666674,
   yearFill: '#F1D992',
   idToken: 'E6-06-metallic-gold',
 }
@@ -102,7 +108,9 @@ const BAR = {
   pngH: 128,
   yearX: 203.43,
   yearY: 16.32,
+  /** Calibrated so "2027" matches bar reference width ≈ 25.17 */
   yearSize: 10.5,
+  yearTracking: 0.340683593749994,
   yearFill: '#F1D992',
   idToken: 'G6-06-metallic-gold',
 }
@@ -126,6 +134,15 @@ const OLD_FILES = [
   'featured-dark.png',
 ]
 
+const font = opentype.parse(readFileSync(FONT_PATH).buffer)
+const UPM = font.unitsPerEm
+
+/** @type {Record<'tile' | 'bar', Record<string, { d: string, advance: number, source: string }>>} */
+const YEAR_DIGIT_ATLAS = {
+  tile: null,
+  bar: null,
+}
+
 function slugify(label) {
   return label
     .toLowerCase()
@@ -139,81 +156,398 @@ function fmt(n) {
   return String(parseFloat(n.toFixed(8)))
 }
 
-function glyph(ch) {
-  return semibold[ch] ?? semibold['?'] ?? { w: 0 }
+function parsePathCommands(d) {
+  const cmds = []
+  const re = /([MmLlHhVvCcSsQqTtAaZz])|([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/g
+  let m
+  let cur = null
+  let nums = []
+  const flush = () => {
+    if (cur) {
+      cmds.push({ c: cur, n: nums })
+      cur = null
+      nums = []
+    }
+  }
+  while ((m = re.exec(d))) {
+    if (m[1]) {
+      flush()
+      cur = m[1]
+      if (cur === 'Z' || cur === 'z') {
+        cmds.push({ c: cur, n: [] })
+        cur = null
+      }
+    } else {
+      nums.push(parseFloat(m[2]))
+    }
+  }
+  flush()
+  return cmds
 }
 
-function measure(text, size) {
-  let w = 0
-  for (const ch of text) w += glyph(ch).w
-  return (w * size) / UPM
-}
-
-function drawText(text, x, y, size, fill) {
-  const s = size / UPM
+function serializePathCommands(cmds) {
   const parts = []
-  let pen = 0
-  for (const ch of text) {
-    const g = glyph(ch)
-    if (g.d) {
-      const tr = pen !== 0 ? ` transform="translate(${fmt(pen)},0)"` : ''
-      parts.push(`<path d="${g.d}"${tr}/>`)
+  for (const { c, n } of cmds) {
+    if (!n.length) {
+      parts.push(c)
+      continue
     }
-    pen += g.w
+    parts.push(c + n.map((v) => fmt(v)).join(' '))
   }
-  if (!parts.length) return ''
-  return `<g transform="translate(${fmt(x)},${fmt(y)}) scale(${fmt(s)},${fmt(-s)})" fill="${fill}">${parts.join('')}</g>`
+  return parts.join('')
 }
 
-function fitCategory(label) {
-  const natural = measure(label, TILE.catNatural)
-  if (natural <= TILE.catMaxW) {
-    return { text: label, size: TILE.catNatural, shrunk: false, shortened: false, ellipsis: false }
+function pathBBox(d) {
+  let x = 0
+  let y = 0
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  const mark = (px, py) => {
+    minX = Math.min(minX, px)
+    minY = Math.min(minY, py)
+    maxX = Math.max(maxX, px)
+    maxY = Math.max(maxY, py)
   }
-
-  const scale = TILE.catMaxW / natural
-  const shrunkSize = Math.max(TILE.catMin, TILE.catNatural * scale)
-  if (measure(label, shrunkSize) <= TILE.catMaxW + 1e-6) {
-    return {
-      text: label,
-      size: shrunkSize,
-      shrunk: shrunkSize < TILE.catNatural - 1e-6,
-      shortened: false,
-      ellipsis: false,
+  for (const { c, n } of parsePathCommands(d)) {
+    switch (c) {
+      case 'M':
+      case 'L':
+        for (let i = 0; i < n.length; i += 2) {
+          x = n[i]
+          y = n[i + 1]
+          mark(x, y)
+        }
+        break
+      case 'H':
+        for (const v of n) {
+          x = v
+          mark(x, y)
+        }
+        break
+      case 'V':
+        for (const v of n) {
+          y = v
+          mark(x, y)
+        }
+        break
+      case 'Q':
+        for (let i = 0; i < n.length; i += 4) {
+          mark(n[i], n[i + 1])
+          x = n[i + 2]
+          y = n[i + 3]
+          mark(x, y)
+        }
+        break
+      case 'C':
+        for (let i = 0; i < n.length; i += 6) {
+          mark(n[i], n[i + 1])
+          mark(n[i + 2], n[i + 3])
+          x = n[i + 4]
+          y = n[i + 5]
+          mark(x, y)
+        }
+        break
+      case 'Z':
+      case 'z':
+        break
+      default:
+        break
     }
   }
+  return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY }
+}
 
-  const alias = SHORT_ALIASES[label]
-  if (alias) {
-    const aliasNatural = measure(alias, TILE.catNatural)
-    if (aliasNatural <= TILE.catMaxW) {
-      return { text: alias, size: TILE.catNatural, shrunk: false, shortened: true, ellipsis: false }
+function translatePath(d, dx, dy) {
+  if (!dx && !dy) return d
+  const cmds = parsePathCommands(d)
+  let x = 0
+  let y = 0
+  const out = []
+  for (const { c, n } of cmds) {
+    switch (c) {
+      case 'M':
+      case 'L': {
+        const nn = []
+        for (let i = 0; i < n.length; i += 2) {
+          x = n[i] + dx
+          y = n[i + 1] + dy
+          nn.push(x, y)
+        }
+        out.push({ c, n: nn })
+        break
+      }
+      case 'H': {
+        const nn = n.map((v) => v + dx)
+        x = nn[nn.length - 1]
+        out.push({ c, n: nn })
+        break
+      }
+      case 'V': {
+        const nn = n.map((v) => v + dy)
+        y = nn[nn.length - 1]
+        out.push({ c, n: nn })
+        break
+      }
+      case 'Q': {
+        const nn = []
+        for (let i = 0; i < n.length; i += 4) {
+          nn.push(n[i] + dx, n[i + 1] + dy, n[i + 2] + dx, n[i + 3] + dy)
+          x = nn[nn.length - 2]
+          y = nn[nn.length - 1]
+        }
+        out.push({ c, n: nn })
+        break
+      }
+      case 'C': {
+        const nn = []
+        for (let i = 0; i < n.length; i += 6) {
+          nn.push(
+            n[i] + dx,
+            n[i + 1] + dy,
+            n[i + 2] + dx,
+            n[i + 3] + dy,
+            n[i + 4] + dx,
+            n[i + 5] + dy,
+          )
+          x = nn[nn.length - 2]
+          y = nn[nn.length - 1]
+        }
+        out.push({ c, n: nn })
+        break
+      }
+      default:
+        out.push({ c, n: [...n] })
     }
-    const aliasScale = TILE.catMaxW / aliasNatural
-    const aliasSize = Math.max(TILE.catMin, TILE.catNatural * aliasScale)
-    if (measure(alias, aliasSize) <= TILE.catMaxW + 1e-6) {
-      return {
-        text: alias,
-        size: aliasSize,
-        shrunk: aliasSize < TILE.catNatural - 1e-6,
-        shortened: true,
-        ellipsis: false,
+  }
+  return serializePathCommands(out)
+}
+
+function splitClosedSubpaths(d) {
+  const pieces = []
+  let buf = []
+  for (const cmd of parsePathCommands(d)) {
+    if ((cmd.c === 'M' || cmd.c === 'm') && buf.some((b) => b.c === 'Z' || b.c === 'z')) {
+      pieces.push(serializePathCommands(buf))
+      buf = []
+    }
+    buf.push(cmd)
+  }
+  if (buf.length) pieces.push(serializePathCommands(buf))
+  return pieces
+}
+
+function extractReferenceDigits(yearPath) {
+  const pieces = splitClosedSubpaths(yearPath)
+  if (pieces.length < 5) {
+    throw new Error(`Expected ≥5 year subpaths, got ${pieces.length}`)
+  }
+  return {
+    '2': pieces[0],
+    '0': `${pieces[1]}${pieces[2]}`,
+    '7': pieces[4],
+  }
+}
+
+function glyphAdvance(ch, size) {
+  const g = font.charToGlyph(ch)
+  return ((g.advanceWidth || 0) * size) / UPM
+}
+
+function measureText(text, size, tracking) {
+  const chars = [...text]
+  if (!chars.length) return 0
+  let w = 0
+  for (let i = 0; i < chars.length; i++) {
+    w += glyphAdvance(chars[i], size)
+    if (i < chars.length - 1) w += tracking
+  }
+  return w
+}
+
+function glyphPathToSvg(ch, size) {
+  const g = font.charToGlyph(ch)
+  const p = g.getPath(0, 0, size)
+  // opentype Path: y-up style converted already for getPath(x,y,fontSize)
+  // getPath uses y-down SVG coords with baseline at y.
+  return p.toPathData(3)
+}
+
+function glyphBBox(ch, size) {
+  const g = font.charToGlyph(ch)
+  const p = g.getPath(0, 0, size)
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const cmd of p.commands) {
+    for (const x of [cmd.x, cmd.x1, cmd.x2]) {
+      if (x != null) {
+        minX = Math.min(minX, x)
+        maxX = Math.max(maxX, x)
+      }
+    }
+    for (const y of [cmd.y, cmd.y1, cmd.y2]) {
+      if (y != null) {
+        minY = Math.min(minY, y)
+        maxY = Math.max(maxY, y)
       }
     }
   }
+  return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY }
+}
 
-  const base = alias || label
-  const ell = '…'
-  const chars = [...base]
-  while (chars.length > 0 && measure(chars.join('') + ell, TILE.catMin) > TILE.catMaxW) {
-    chars.pop()
+function buildYearDigitAtlas(format) {
+  const cfg = format === 'tile' ? TILE : BAR
+  const yearPath = format === 'tile' ? TILE_YEAR_2027_PATH : BAR_YEAR_2027_PATH
+  const abs = extractReferenceDigits(yearPath)
+  const ref2 = pathBBox(abs['2'])
+  const refHeight = ref2.h
+  const tracking = cfg.yearTracking
+  const size = cfg.yearSize
+
+  /** @type {Record<string, { d: string, advance: number, source: string }>} */
+  const atlas = {}
+
+  for (const ch of ['0', '2', '7']) {
+    const bbox = pathBBox(abs[ch])
+    atlas[ch] = {
+      d: translatePath(abs[ch], -bbox.minX, -cfg.yearY),
+      advance: glyphAdvance(ch, size) + tracking,
+      source: 'reference',
+    }
   }
+
+  // Generate remaining digits from Inter Display Medium, scaled to ref digit height.
+  const font2 = glyphBBox('2', size)
+  const heightScale = font2.h > 0 ? refHeight / font2.h : 1
+
+  for (const ch of ['1', '3', '4', '5', '6', '8', '9']) {
+    // Font getPath is relative to (0, baseline=0). Scale size to match ref digit height/weight.
+    const scaledSize = size * heightScale
+    const scaled = glyphPathToSvg(ch, scaledSize)
+    const bbox = pathBBox(scaled)
+    // Left-align like reference digits (minX → 0), baseline already at 0.
+    atlas[ch] = {
+      d: translatePath(scaled, -bbox.minX, 0),
+      advance: glyphAdvance(ch, scaledSize) + tracking,
+      source: 'font',
+    }
+  }
+
+  return atlas
+}
+
+function ensureYearAtlases() {
+  if (!YEAR_DIGIT_ATLAS.tile) YEAR_DIGIT_ATLAS.tile = buildYearDigitAtlas('tile')
+  if (!YEAR_DIGIT_ATLAS.bar) YEAR_DIGIT_ATLAS.bar = buildYearDigitAtlas('bar')
+}
+
+/**
+ * Draw text with Inter Display Medium using charToGlyph + getPath.
+ * Optional sx condenses horizontally (visual size preserved via scale(sx, -1) on y-flipped? — we use getPath y-down).
+ */
+function drawText(text, x, y, size, fill, tracking, sx = 1) {
+  const chars = [...text]
+  const parts = []
+  let pen = 0
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i]
+    const g = font.charToGlyph(ch)
+    const gp = g.getPath(0, 0, size)
+    const d = gp.toPathData(3)
+    if (d && d !== 'Z' && d !== 'z') {
+      const tr = pen !== 0 ? ` transform="translate(${fmt(pen)},0)"` : ''
+      parts.push(`<path d="${d}"${tr}/>`)
+    }
+    pen += glyphAdvance(ch, size)
+    if (i < chars.length - 1) pen += tracking
+  }
+  if (!parts.length) return ''
+  if (sx !== 1) {
+    return `<g transform="translate(${fmt(x)},${fmt(y)}) scale(${fmt(sx)},1)" fill="${fill}">${parts.join('')}</g>`
+  }
+  return `<g transform="translate(${fmt(x)},${fmt(y)})" fill="${fill}">${parts.join('')}</g>`
+}
+
+function preferCategorySplit(label) {
+  if (label === 'Legal & Taxes') return ['Legal &', 'Taxes']
+  if (label === 'Accommodation App') return ['Accommodation', 'App']
+
+  const amp = label.lastIndexOf(' & ')
+  if (amp > 0) {
+    return [label.slice(0, amp + 2).trimEnd(), label.slice(amp + 3).trim()]
+  }
+  const sp = label.lastIndexOf(' ')
+  if (sp > 0) return [label.slice(0, sp), label.slice(sp + 1)]
+  return null
+}
+
+function fitCategory(label) {
+  const natural = measureText(label, TILE.catNatural, TILE.catTracking)
+  if (natural <= TILE.catMaxW) {
+    return {
+      lines: [{ text: label, size: TILE.catNatural, tracking: TILE.catTracking, sx: 1 }],
+      twoLine: false,
+      condensed: false,
+      shrunk: false,
+      exact: false,
+    }
+  }
+
+  // Scale down but keep size ≥ 9.0
+  const scale = TILE.catMaxW / natural
+  const shrunkSize = TILE.catNatural * scale
+  if (shrunkSize >= TILE.catMin - 1e-9) {
+    const size = Math.max(TILE.catMin, shrunkSize)
+    return {
+      lines: [{ text: label, size, tracking: TILE.catTracking, sx: 1 }],
+      twoLine: false,
+      condensed: false,
+      shrunk: size < TILE.catNatural - 1e-6,
+      exact: false,
+    }
+  }
+
+  const split = preferCategorySplit(label)
+  if (split) {
+    const lineFits = (text, size = TILE.catNatural, sx = 1) =>
+      measureText(text, size, TILE.catTracking) * sx <= TILE.catMaxW + 1e-6
+
+    const lines = split.map((text) => {
+      if (lineFits(text, TILE.catNatural)) {
+        return { text, size: TILE.catNatural, tracking: TILE.catTracking, sx: 1 }
+      }
+      if (lineFits(text, TILE.catMin)) {
+        const need = measureText(text, TILE.catNatural, TILE.catTracking)
+        const size = Math.max(TILE.catMin, (TILE.catMaxW / need) * TILE.catNatural)
+        return { text, size, tracking: TILE.catTracking, sx: 1 }
+      }
+      // Single word (or line) still too wide at 9.0 → condense horizontally.
+      const w = measureText(text, TILE.catMin, TILE.catTracking)
+      const sx = Math.min(1, TILE.catMaxW / w)
+      return { text, size: TILE.catMin, tracking: TILE.catTracking, sx }
+    })
+
+    return {
+      lines,
+      twoLine: true,
+      condensed: lines.some((l) => l.sx < 1 - 1e-6),
+      shrunk: lines.some((l) => l.size < TILE.catNatural - 1e-6),
+      exact: false,
+    }
+  }
+
+  // Single word: condense at min size (never abbreviate).
+  const w = measureText(label, TILE.catMin, TILE.catTracking)
+  const sx = Math.min(1, TILE.catMaxW / w)
   return {
-    text: (chars.length ? chars.join('') : '') + ell,
-    size: TILE.catMin,
+    lines: [{ text: label, size: TILE.catMin, tracking: TILE.catTracking, sx }],
+    twoLine: false,
+    condensed: sx < 1 - 1e-6,
     shrunk: true,
-    shortened: Boolean(alias),
-    ellipsis: true,
+    exact: false,
   }
 }
 
@@ -223,31 +557,84 @@ function categoryMarkup(label) {
       markup: `<path d="${COWORKING_CATEGORY_PATH}" fill="${TILE.catFill}"/>`,
       fit: {
         text: label,
+        lines: [label],
         size: TILE.catNatural,
+        tracking: TILE.catTracking,
+        width: Number(measureText(label, TILE.catNatural, TILE.catTracking).toFixed(3)),
+        twoLine: false,
+        condensed: false,
         shrunk: false,
-        shortened: false,
-        ellipsis: false,
         exact: true,
       },
     }
   }
+
   const fit = fitCategory(label)
+  let markup
+  if (fit.twoLine) {
+    const [a, b] = fit.lines
+    markup =
+      drawText(a.text, TILE.catX, TILE.catLine1Y, a.size, TILE.catFill, a.tracking, a.sx) +
+      drawText(b.text, TILE.catX, TILE.catLine2Y, b.size, TILE.catFill, b.tracking, b.sx)
+  } else {
+    const line = fit.lines[0]
+    markup = drawText(line.text, TILE.catX, TILE.catY, line.size, TILE.catFill, line.tracking, line.sx)
+  }
+
+  const primary = fit.lines[0]
+  const width = fit.lines.reduce(
+    (max, line) => Math.max(max, measureText(line.text, line.size, line.tracking) * line.sx),
+    0,
+  )
+
   return {
-    markup: drawText(fit.text, TILE.catX, TILE.catY, fit.size, TILE.catFill),
-    fit: { ...fit, exact: false },
+    markup,
+    fit: {
+      text: fit.lines.map((l) => l.text).join('\n'),
+      lines: fit.lines.map((l) => l.text),
+      size: Number(primary.size.toFixed(4)),
+      sizes: fit.lines.map((l) => Number(l.size.toFixed(4))),
+      sx: fit.lines.map((l) => Number(l.sx.toFixed(4))),
+      tracking: TILE.catTracking,
+      width: Number(width.toFixed(3)),
+      twoLine: fit.twoLine,
+      condensed: fit.condensed,
+      shrunk: fit.shrunk,
+      exact: false,
+    },
   }
 }
 
+function composeYearPath(year, format) {
+  ensureYearAtlases()
+  const cfg = format === 'tile' ? TILE : BAR
+  const atlas = YEAR_DIGIT_ATLAS[format]
+  const digits = [...String(year)]
+  const parts = []
+  let pen = 0
+  for (let i = 0; i < digits.length; i++) {
+    const ch = digits[i]
+    const glyph = atlas[ch]
+    if (!glyph) throw new Error(`No year digit glyph for '${ch}'`)
+    parts.push(translatePath(glyph.d, cfg.yearX + pen, cfg.yearY))
+    // advance includes tracking already; last digit still fine
+    pen += glyph.advance
+    // Remove trailing tracking from final advance for width accounting only — path placement uses full advance between digits.
+    if (i === digits.length - 1) {
+      // no-op: last advance unused
+    }
+  }
+  return parts.join('')
+}
+
 function yearMarkup(year, format) {
+  const fill = format === 'tile' ? TILE.yearFill : BAR.yearFill
   if (year === 2027) {
     const d = format === 'tile' ? TILE_YEAR_2027_PATH : BAR_YEAR_2027_PATH
-    const fill = format === 'tile' ? TILE.yearFill : BAR.yearFill
-    return `<path d="${d}" fill="${fill}"/>`
+    return { markup: `<path d="${d}" fill="${fill}"/>`, exact: true, composed: false }
   }
-  if (format === 'tile') {
-    return drawText(String(year), TILE.yearX, TILE.yearY, TILE.yearSize, TILE.yearFill)
-  }
-  return drawText(String(year), BAR.yearX, BAR.yearY, BAR.yearSize, BAR.yearFill)
+  const d = composeYearPath(year, format)
+  return { markup: `<path d="${d}" fill="${fill}"/>`, exact: false, composed: true }
 }
 
 function applyIds(svg, fromToken, toToken) {
@@ -265,6 +652,8 @@ async function writePng(svg, outPath, width, height) {
 
 async function main() {
   const year = new Date().getFullYear()
+  ensureYearAtlases()
+
   const tileTemplate = await readFile(path.join(TEMPLATE_DIR, 'tile-template.svg'), 'utf8')
   const barTemplate = await readFile(path.join(TEMPLATE_DIR, 'bar-template.svg'), 'utf8')
 
@@ -286,30 +675,59 @@ async function main() {
     }
   }
 
+  const coworkingW = measureText('Coworking', TILE.catNatural, TILE.catTracking)
+  const yearTileW = measureText('2027', TILE.yearSize, TILE.yearTracking)
+  const yearBarW = measureText('2027', BAR.yearSize, BAR.yearTracking)
+
   const manifest = {
     year,
     generatedAt: new Date().toISOString(),
+    font: 'Inter Display Medium',
+    calibration: {
+      category: {
+        size: TILE.catNatural,
+        tracking: TILE.catTracking,
+        coworkingAdvance: Number(coworkingW.toFixed(4)),
+        targetAdvance: 45.74,
+      },
+      yearTile: {
+        size: TILE.yearSize,
+        tracking: TILE.yearTracking,
+        advance2027: Number(yearTileW.toFixed(4)),
+        targetAdvance: 33.56,
+        exactPathWhen2027: true,
+      },
+      yearBar: {
+        size: BAR.yearSize,
+        tracking: BAR.yearTracking,
+        advance2027: Number(yearBarW.toFixed(4)),
+        targetAdvance: 25.17,
+        exactPathWhen2027: true,
+      },
+    },
     categories: [],
-    fitIssues: [],
+    twoLineCategories: [],
+    condensedCategories: [],
   }
 
   let fileCount = 0
-  const fitIssues = []
+  const twoLineCategories = []
+  const condensedCategories = []
 
   for (const label of CATEGORIES) {
     const slug = slugify(label)
     const tileId = `tile-${slug}`
     const barId = `bar-${slug}`
     const { markup: categoryEl, fit } = categoryMarkup(label)
-    const tileYearEl = yearMarkup(year, 'tile')
-    const barYearEl = yearMarkup(year, 'bar')
+    const tileYear = yearMarkup(year, 'tile')
+    const barYear = yearMarkup(year, 'bar')
 
     let tileSvg = tileTemplate
       .replace('<!--CATEGORY-->', `  ${categoryEl}`)
-      .replace('<!--YEAR-->', `  ${tileYearEl}`)
+      .replace('<!--YEAR-->', `  ${tileYear.markup}`)
     tileSvg = applyIds(tileSvg, TILE.idToken, tileId)
 
-    let barSvg = barTemplate.replace('<!--YEAR-->', `  ${barYearEl}`)
+    let barSvg = barTemplate.replace('<!--YEAR-->', `  ${barYear.markup}`)
     barSvg = applyIds(barSvg, BAR.idToken, barId)
 
     const tileSvgPath = path.join(OUT_DIR, `tile-${slug}.svg`)
@@ -323,21 +741,8 @@ async function main() {
     const barPngBytes = await writePng(barSvg, barPngPath, BAR.pngW, BAR.pngH)
     fileCount += 4
 
-    const issue =
-      fit.shrunk || fit.shortened || fit.ellipsis
-        ? {
-            label,
-            slug,
-            displayText: fit.text,
-            size: Number(fit.size.toFixed(4)),
-            shrunk: fit.shrunk,
-            shortened: fit.shortened,
-            ellipsis: fit.ellipsis,
-            width: Number(measure(fit.text, fit.size).toFixed(3)),
-          }
-        : null
-
-    if (issue) fitIssues.push(issue)
+    if (fit.twoLine) twoLineCategories.push(label)
+    if (fit.condensed) condensedCategories.push(label)
 
     const entry = {
       label,
@@ -351,56 +756,62 @@ async function main() {
       },
       categoryFit: {
         text: fit.text,
-        size: Number(fit.size.toFixed(4)),
-        width: Number(measure(fit.text, fit.size).toFixed(3)),
+        lines: fit.lines,
+        size: fit.size,
+        sizes: fit.sizes || [fit.size],
+        sx: fit.sx || [1],
+        tracking: fit.tracking,
+        width: fit.width,
+        twoLine: fit.twoLine,
+        condensed: fit.condensed,
         shrunk: fit.shrunk,
-        shortened: fit.shortened,
-        ellipsis: fit.ellipsis,
         exact: Boolean(fit.exact),
       },
+      yearExact: year === 2027,
     }
     manifest.categories.push(entry)
 
-    const fitNote = issue
-      ? `  FIT: "${fit.text}" @ ${fit.size.toFixed(2)}` +
-        (fit.shortened ? ' (shortened)' : '') +
-        (fit.shrunk ? ' (shrunk)' : '') +
-        (fit.ellipsis ? ' (ellipsis)' : '')
-      : fit.exact
-        ? '  (exact Coworking path)'
-        : ''
+    const notes = []
+    if (fit.exact) notes.push('exact Coworking path')
+    if (fit.twoLine) notes.push(`two-line: ${fit.lines.join(' / ')}`)
+    if (fit.condensed) notes.push(`condensed sx=${(fit.sx || []).map((n) => n.toFixed(3)).join(',')}`)
+    if (fit.shrunk && !fit.twoLine && !fit.condensed) notes.push(`shrunk @ ${fit.size}`)
+    if (year === 2027) notes.push('year exact path')
 
     console.log(
       `${label} → ${slug}\n` +
         `  ${entry.files.tileSvg} / ${entry.files.tilePng2x} (${tilePngBytes} B)\n` +
-        `  ${entry.files.barSvg} / ${entry.files.barPng2x} (${barPngBytes} B)${fitNote}`,
+        `  ${entry.files.barSvg} / ${entry.files.barPng2x} (${barPngBytes} B)` +
+        (notes.length ? `\n  ${notes.join('; ')}` : ''),
     )
   }
 
-  manifest.fitIssues = fitIssues
+  manifest.twoLineCategories = twoLineCategories
+  manifest.condensedCategories = condensedCategories
   const manifestPath = path.join(OUT_DIR, 'manifest.json')
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
   fileCount += 1
+
+  console.log('\n--- Calibration ---')
+  console.log(
+    `Category: size=${TILE.catNatural} tracking=${TILE.catTracking} Coworking advance=${coworkingW.toFixed(4)} (target 45.74)`,
+  )
+  console.log(
+    `Year tile: size=${TILE.yearSize} tracking=${TILE.yearTracking.toFixed(4)} "2027" advance=${yearTileW.toFixed(4)} (target 33.56)`,
+  )
+  console.log(
+    `Year bar: size=${BAR.yearSize} tracking=${BAR.yearTracking.toFixed(4)} "2027" advance=${yearBarW.toFixed(4)} (target 25.17)`,
+  )
+  console.log(`Year ${year} uses exact reference paths: ${year === 2027}`)
+
+  console.log('\n--- Fit summary ---')
+  console.log('Two-line categories:', twoLineCategories.length ? twoLineCategories.join(', ') : '(none)')
+  console.log('Condensed categories:', condensedCategories.length ? condensedCategories.join(', ') : '(none)')
 
   console.log('\n--- Summary ---')
   console.log('Year:', year)
   console.log('Categories:', CATEGORIES.length)
   console.log('Files written:', fileCount, '(incl. manifest.json)')
-  console.log('Fit issues:', fitIssues.length)
-  if (fitIssues.length) {
-    const longest = [...fitIssues].sort(
-      (a, b) => b.label.length - a.label.length || a.label.localeCompare(b.label),
-    )
-    console.log('Longest categories needing shrink/shorten:')
-    for (const row of longest) {
-      console.log(
-        `  - ${row.label} → "${row.displayText}" size=${row.size}` +
-          (row.shortened ? ' shortened' : '') +
-          (row.shrunk ? ' shrunk' : '') +
-          (row.ellipsis ? ' ellipsis' : ''),
-      )
-    }
-  }
   console.log('Manifest:', path.relative(ROOT, manifestPath))
 }
 
