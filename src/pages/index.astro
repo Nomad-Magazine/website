@@ -206,6 +206,28 @@ const youtubeVideos = [
 ]
 
 import { createWebSiteSchema } from '~/utils/schema'
+import {
+  HOMEPAGE_HERO_SLOT_COUNT,
+  HOMEPAGE_HERO_SWAP_MS,
+  buildHomepageHeroClientListings,
+  loadHomepageHeroPaidSlots,
+  selectHomepageHeroChips,
+  serializeHomepageHeroClientData,
+} from '~/utils/homepage-hero'
+
+const homepageHeroPaidSlots = loadHomepageHeroPaidSlots()
+const { chips: homepageHeroChips } = selectHomepageHeroChips({
+  entries: directoryEntries,
+  paidSlots: homepageHeroPaidSlots,
+  slotCount: HOMEPAGE_HERO_SLOT_COUNT,
+})
+const homepageHeroClientData = {
+  listings: buildHomepageHeroClientListings(directoryEntries),
+  paidSlots: homepageHeroPaidSlots,
+  swapMs: HOMEPAGE_HERO_SWAP_MS,
+  slotCount: HOMEPAGE_HERO_SLOT_COUNT,
+}
+const homepageHeroClientJson = serializeHomepageHeroClientData(homepageHeroClientData)
 
 const seo: SEOProps = {
   title: 'Digital Nomad Directory & Resources | Nomad Magazine',
@@ -238,78 +260,37 @@ const seo: SEOProps = {
             <p class="handwritten">The nomad directory</p>
           </div>
           
-          <div class="collage-items">
-          <!-- Original run #1 composition with real directory entries -->
-          <div class="sticker sticker-1">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Zenvify')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Zenvify</span>
-            </div>
-          </div>
-          
-          <div class="sticker sticker-2">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Mubboo Flights')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Mubboo Flights</span>
-            </div>
-          </div>
-          
-          <div class="sticker sticker-3">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'eSIM Grab')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>eSIM Grab</span>
-            </div>
-          </div>
-          
-          <div class="sticker sticker-4">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Farhaven')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Farhaven</span>
-            </div>
-          </div>
-          
-          <div class="sticker sticker-5">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Remote First Jobs')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Remote First Jobs</span>
-            </div>
-          </div>
-          
-          <div class="sticker sticker-6">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Reemotee')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Reemotee</span>
-            </div>
-          </div>
-          
-          <!-- Middle column stickers to fill the gap -->
-          <div class="sticker sticker-7">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Kilobat')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Kilobat</span>
-            </div>
-          </div>
-          
-          <div class="sticker sticker-8">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Brijjo')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Brijjo</span>
-            </div>
-          </div>
-          
-          <div class="sticker sticker-9">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Nomadr')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Nomadr</span>
-            </div>
-          </div>
-          
-          <div class="sticker sticker-10">
-            <div class="sticker-inner">
-              <img loading="lazy" decoding="async" src={allValidEntries.find(e => e.title === 'Nomad Fly')?.image || '/logo.svg'} alt="" aria-hidden="true" loading="lazy" width="32" height="32" />
-              <span>Nomad Fly</span>
-            </div>
-          </div>
+          <div class="collage-items" data-homepage-hero-collage>
+          {homepageHeroChips.map((chip, index) => (
+            <a
+              class={`sticker sticker-${index + 1}`}
+              href={chip.href}
+              data-hero-chip
+              data-listing-id={chip.id}
+              data-paid={chip.paid ? 'true' : 'false'}
+              data-brand-title={chip.brandTitle || chip.title}
+              rel={chip.paid ? 'sponsored' : undefined}
+              data-track-placement="homepage_hero_logo"
+              data-track-label={chip.brandTitle || chip.title}
+              title={chip.brandTitle || chip.title}
+              aria-label={`${chip.brandTitle || chip.title} in the Nomad Directory`}
+            >
+              <span class="sticker-inner">
+                <span class:list={['sticker-logo', chip.darkLogo && 'sticker-logo-dark']}>
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={chip.image}
+                    alt=""
+                    aria-hidden="true"
+                    width="32"
+                    height="32"
+                  />
+                </span>
+                <span data-hero-chip-title>{chip.title}</span>
+              </span>
+            </a>
+          ))}
           
           <!-- Three badges from run #1 -->
           <div class="category-badge badge-1">
@@ -324,6 +305,7 @@ const seo: SEOProps = {
             <span>Coworking</span>
           </div>
           </div>
+          <script type="application/json" id="homepage-hero-data" set:html={homepageHeroClientJson} />
           
           <div class="magazine-row">
           <div class="magazine-mini magazine-1">
@@ -860,6 +842,9 @@ const seo: SEOProps = {
   }, { passive: true });
 
 </script>
+<script>
+  import '~/scripts/homepage-hero-rotate.ts'
+</script>
 
 {stickyBarItems.length > 0 && <StickyAnnouncementBar items={stickyBarItems} />}
 <style>
@@ -1041,6 +1026,15 @@ const seo: SEOProps = {
     box-shadow: 2px 2px 0 rgba(0,0,0,0.1);
     transition: transform 0.2s;
     max-width: 180px;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  
+  a.sticker:focus-visible {
+    outline: 2px solid #facc15;
+    outline-offset: 3px;
+    z-index: 30;
   }
   
   .sticker:hover {
@@ -1052,21 +1046,54 @@ const seo: SEOProps = {
     display: flex;
     align-items: center;
     gap: 7px;
+    transform-origin: center;
+    backface-visibility: hidden;
   }
   
-  .sticker-inner img {
+  .sticker-logo {
     width: 26px;
     height: 26px;
-    object-fit: contain;
     border-radius: 4px;
     flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: transparent;
   }
   
-  .sticker-inner span {
+  .sticker-logo-dark {
+    background: #171817;
+  }
+  
+  .sticker-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  
+  .sticker-inner [data-hero-chip-title] {
     font-weight: 600;
     font-size: 12px;
     color: #171817;
     white-space: nowrap;
+  }
+  
+  .sticker-inner.is-swapping {
+    animation: homepage-hero-chip-swap 0.5s ease;
+  }
+  
+  @keyframes homepage-hero-chip-swap {
+    0% { opacity: 1; }
+    45% { opacity: 0; }
+    55% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+  
+  @media (prefers-reduced-motion: reduce) {
+    .sticker-inner.is-swapping {
+      animation: none;
+    }
   }
   
   .sticker-1 {
@@ -1370,11 +1397,11 @@ const seo: SEOProps = {
     .sticker-inner {
       gap: 5px;
     }
-    .sticker-inner img {
+    .sticker-logo {
       width: 20px;
       height: 20px;
     }
-    .sticker-inner span {
+    .sticker-inner [data-hero-chip-title] {
       font-size: 9px;
     }
     .category-badge {
