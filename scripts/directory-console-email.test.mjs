@@ -32,11 +32,14 @@ describe('directory console email templates', () => {
     expect(content.text).toContain('— Valeria')
     expect(content.text).toContain('https://nomad-magazine.com/console/boost/')
     expect(content.text).toContain(
-      'Lock Cafe Nomad on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €9/month or €90/year. Get Featured: https://nomad-magazine.com/console/boost/',
+      'Want more nomads to notice Cafe Nomad? Spotlight puts your project in one of 4 spots at the front of our homepage directory section and the Nomad Directory, with a direct link to your site. €9/month, or €90/year with 2 months free. Claim a Spotlight spot: https://nomad-magazine.com/console/boost/',
     )
     expect(content.html).toContain(
-      'Lock Cafe Nomad on the homepage and at the top of the directory with a Sponsored spot. Only 4 spots, €9/month or €90/year. <a href="https://nomad-magazine.com/console/boost/">Get Featured</a>.',
+      'Want more nomads to notice Cafe Nomad? Spotlight puts your project in one of 4 spots at the front of our homepage directory section and the Nomad Directory, with a direct link to your site. €9/month, or €90/year with 2 months free. <a href="https://nomad-magazine.com/console/boost/">Claim a Spotlight spot</a>.',
     )
+    expect(content.text).not.toMatch(/Get Featured|Sponsored Spotlight/)
+    expect(content.html).not.toContain('Get Featured')
+    expect(content.html).toContain('Claim a Spotlight spot')
     expect(content.text).toContain('https://nomad-magazine.com/console/badges/#featured')
     expect(content.html).toContain('https://nomad-magazine.com/console/badges/#featured')
     expect(content.text).toContain('Optional: add a Nomad Directory badge (award tile or compact bar) to your site')
@@ -68,7 +71,7 @@ describe('directory console email templates', () => {
       consoleUrl: 'https://nomad-magazine.com/console/',
     })
     expect(content.text).toContain(
-      'Your Featured spot is now active: Cafe Nomad is one of the 4 Sponsored listings on the homepage and at the top of the directory.',
+      'Your Spotlight spot is now active: Cafe Nomad is one of the 4 Sponsored listings on the homepage directory section and at the front of the Nomad Directory.',
     )
     expect(content.text).not.toContain('https://nomad-magazine.com/console/boost/')
     expect(content.text).not.toContain('€9/month')

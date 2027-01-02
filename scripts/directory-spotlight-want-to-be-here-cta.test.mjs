@@ -27,9 +27,10 @@ describe('directory spotlight “I want to be here” CTA card', () => {
     expect(spotlight).toContain('>I want to be here!</h3>')
     expect(spotlight).not.toContain('🙋 I want to be here!')
     expect(spotlight).toContain(
-      'This seat has a great view. Nomads scroll past it every day. Claim it for your project.',
+      'Put your logo and project at the front of the Spotlight on our homepage and directory.',
     )
-    expect(spotlight).not.toContain('Save it for your project.')
+    expect(spotlight).toContain('SPOTLIGHT_WANT_TO_BE_HERE_BODY')
+    expect(spotlight).not.toContain('This seat has a great view')
     expect(spotlight).toContain('Show me how →')
     expect(spotlight).toContain('bg-[#171817]')
     expect(spotlight).toContain('text-[#FACC15]')
@@ -42,7 +43,9 @@ describe('directory spotlight “I want to be here” CTA card', () => {
     expect(spotlight).toContain(
       'aria-label="I want to be here — show how to get your business featured in the directory spotlight"',
     )
-    expect(spotlight).toContain('if (payload.scrollStrip) cards.push(renderWantToBeHereCard(true))')
+    expect(spotlight).toContain('if (payload.scrollStrip)')
+    expect(spotlight).toContain('renderWantToBeHereCard(')
+    expect(spotlight).toContain('payload.wantToBeHereBody')
     expect(spotlight).toContain('bg-[#FACC15]')
     expect(spotlight).toContain('text-[#171817]')
     expect(spotlight).toContain('<div role="listitem"')
@@ -90,6 +93,6 @@ describe('directory spotlight “I want to be here” CTA card', () => {
     expect(ctaBlock.toLowerCase()).not.toContain('indexing')
     expect(ctaBlock.toLowerCase()).not.toContain('your screenshot here')
     expect(ctaBlock).toContain('Pick me!')
-    expect(ctaBlock).toContain('Claim it for your project.')
+    expect(ctaBlock).toContain('Put your logo and project at the front of the Spotlight')
   })
 })

@@ -32,6 +32,8 @@ describe('console Sponsored Spotlight offer', () => {
     expect(boostPage).not.toContain('Get guaranteed directory visibility')
     expect(boostPage).not.toContain('Publish a listing first')
     expect(boostPage).not.toContain('eligible listings still need a website screenshot')
+    expect(boostPage).not.toContain('still needed before this listing can appear in Spotlight')
+    expect(boostPage).toContain('Spotlight can still go live with your logo and short description')
     expect(boostPage).not.toMatch(/guaranteed/i)
     expect(boostPage).toContain('Continue to secure payment')
     expect(boostPage).toContain('ADD_LISTING_BOOST_PENDING_ACTIVATION_NOTE')
@@ -47,7 +49,7 @@ describe('console Sponsored Spotlight offer', () => {
     expect(listing).toContain("FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY")
     expect(listing).toMatch(/FEATURE_YOUR_BUSINESS_SOLD_OUT_COPY[\s\S]*A waitlist is open/)
     expect(listing).toContain(
-      "ADD_LISTING_BOOST_SOLD_OUT_COPY =\n  'All 4 Featured spots are taken. Continue with a standard listing.'",
+      "ADD_LISTING_BOOST_SOLD_OUT_COPY =\n  'All 4 Spotlight spots are taken. Continue with a standard listing.'",
     )
   })
 

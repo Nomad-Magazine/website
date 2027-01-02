@@ -1,3 +1,4 @@
+import { ADD_LISTING_BOOST_PLANS } from './directory-add-listing'
 import { SPOTLIGHT_MAX_SPONSORED } from './directory-spotlight'
 import { REVIEW_OFFER_COPY, type ReviewOffer } from './directory-review-offer'
 import { featuredBadgeApprovalEmailLine } from './directory-featured-badge'
@@ -67,12 +68,14 @@ export function buildOwnerApprovalEmail(options: {
   const opener = options.firstPublish
     ? `${title} is now live in the Nomad Directory.`
     : `${title} is updated in the Nomad Directory.`
+  const monthlyPrice = ADD_LISTING_BOOST_PLANS.monthly.priceMain
+  const yearlyPrice = ADD_LISTING_BOOST_PLANS.yearly.price.replace(/\s+/g, '')
   const boostHtml = options.boostActive
-    ? `<p>Your Featured spot is now active: ${safeTitle} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.</p>`
-    : `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €9/month or €90/year. <a href="${BOOST_URL}">Get Featured</a>.</p>`
+    ? `<p>Your Spotlight spot is now active: ${safeTitle} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage directory section and at the front of the Nomad Directory.</p>`
+    : `<p>Want more nomads to notice ${safeTitle}? Spotlight puts your project in one of ${SPOTLIGHT_MAX_SPONSORED} spots at the front of our homepage directory section and the Nomad Directory, with a direct link to your site. ${monthlyPrice}/month, or ${yearlyPrice} with 2 months free. <a href="${BOOST_URL}">Claim a Spotlight spot</a>.</p>`
   const boostText = options.boostActive
-    ? `Your Featured spot is now active: ${title} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.`
-    : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €9/month or €90/year. Get Featured: ${BOOST_URL}`
+    ? `Your Spotlight spot is now active: ${title} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage directory section and at the front of the Nomad Directory.`
+    : `Want more nomads to notice ${title}? Spotlight puts your project in one of ${SPOTLIGHT_MAX_SPONSORED} spots at the front of our homepage directory section and the Nomad Directory, with a direct link to your site. ${monthlyPrice}/month, or ${yearlyPrice} with 2 months free. Claim a Spotlight spot: ${BOOST_URL}`
   const review =
     options.reviewOffer && options.reviewCtaUrl
       ? reviewOfferEmailBlock({ offer: options.reviewOffer, ctaUrl: options.reviewCtaUrl })
@@ -256,15 +259,15 @@ export function buildOwnerBoostWaitlistSpotOpenEmail(options: {
 }): ApprovalEmailContent {
   const title = options.title.trim() || 'Your listing'
   const subject = `A Sponsored spot opened — ${title}`
-  const html = `<p>A Sponsored spot is open again in the Nomad Directory.</p>
+  const html = `<p>A Spotlight spot is open again in the Nomad Directory.</p>
 <p>You asked us to email you about <strong>${escapeHtml(title)}</strong> (${escapeHtml(options.preferredPlan)}).</p>
-<p>Get Featured: <a href="${escapeHtml(options.boostUrl)}">${escapeHtml(options.boostUrl)}</a></p>
+<p>Claim a Spotlight spot: <a href="${escapeHtml(options.boostUrl)}">${escapeHtml(options.boostUrl)}</a></p>
 <p>— Valeria</p>`
-  const text = `A Sponsored spot is open again in the Nomad Directory.
+  const text = `A Spotlight spot is open again in the Nomad Directory.
 
 You asked us to email you about ${title} (${options.preferredPlan}).
 
-Get Featured: ${options.boostUrl}
+Claim a Spotlight spot: ${options.boostUrl}
 
 — Valeria`
   return { subject, html, text }
@@ -379,8 +382,8 @@ export function emailContentSanityCheck(
     throw new Error('Email must not promise rankings, PageRank, indexing, or AI citations')
   }
   if (options?.boostActive) {
-    if (!/Your Featured spot is now active:/.test(content.text)) {
-      throw new Error('Featured-active approval email must confirm Featured is active')
+    if (!/Your Spotlight spot is now active:/.test(content.text)) {
+      throw new Error('Spotlight-active approval email must confirm Spotlight is active')
     }
   } else if (!content.text.includes(BOOST_URL)) {
     throw new Error('Approval email must include Promote URL')
