@@ -4,6 +4,7 @@ import ConsoleLayout from '~/layouts/console/ConsoleLayout.astro'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import { DIRECTORY_CATEGORIES } from '~/utils/smartsuite-directory'
 import { notifyAdminListingSubmitted } from '~/utils/directory-console-notify'
+import { LISTING_LOGO_ACCEPT, LISTING_LOGO_HINT } from '~/utils/directory-listing-logo'
 import { listingStatusChip, loadWorkspace, emptyListing, textField, uploadListingLogo, workspaceError, type ListingPayload, type WorkspaceListing } from '~/utils/directory-workspace'
 const client = createSupabaseServerClient(Astro.request, Astro.cookies)
 const {
@@ -159,19 +160,19 @@ if (Astro.request.method === 'POST' && !error) {
             </div>
             <div class="field">
               <label for="logo">Business logo (optional)</label>
-              <input id="logo" name="logo" type="file" accept="image/webp" aria-describedby="logo-help" />
-              <p class="muted" id="logo-help">
-                WebP, up to 2 MB. Your existing logo stays in place unless you upload a replacement.
-              </p>
+              <input id="logo" name="logo" type="file" accept={LISTING_LOGO_ACCEPT} aria-describedby="logo-help logo-convert-status logo-convert-error" />
+              <p class="muted" id="logo-help">{LISTING_LOGO_HINT}</p>
+              <p id="logo-convert-status" class="muted hidden" role="status" hidden></p>
+              <p id="logo-convert-error" class="notice error actions hidden" role="alert" hidden></p>
               {values.image && <img loading="lazy" decoding="async" src={directoryImageUrl(values.image)} alt="Current business logo" width="80" height="80" class="mt-4" />}
             </div>
           </section>
           <div class="actions">
             <>
-              <button class="button" type="submit" name="intent" value="submit">
+              <button class="button" type="submit" name="intent" value="submit" data-listing-submit>
                 Submit for review
               </button>
-              <button class="button secondary" type="submit" name="intent" value="draft">
+              <button class="button secondary" type="submit" name="intent" value="draft" data-listing-submit>
                 Save draft
               </button>
               <a href="/console/" class="link">
@@ -184,3 +185,140 @@ if (Astro.request.method === 'POST' && !error) {
     )
   }
 </ConsoleLayout>
+
+<script>
+  import { convertListingLogoToWebpFile } from '~/utils/directory-listing-logo-convert'
+  import { isWebpLogoBytes } from '~/utils/directory-listing-logo'
+
+  const formEl = document.querySelector('form[aria-label="Manage directory listing"]')
+  const logoInputEl = document.getElementById('logo')
+  const logoErrorEl = document.getElementById('logo-convert-error')
+  const logoStatusEl = document.getElementById('logo-convert-status')
+  if (
+    formEl instanceof HTMLFormElement &&
+    logoInputEl instanceof HTMLInputElement &&
+    logoErrorEl instanceof HTMLElement &&
+    logoStatusEl instanceof HTMLElement
+  ) {
+    const form = formEl
+    const input = logoInputEl
+    const errorEl = logoErrorEl
+    const statusEl = logoStatusEl
+    const submitButtons = Array.from(document.querySelectorAll('[data-listing-submit]')).filter(
+      (button): button is HTMLButtonElement => button instanceof HTMLButtonElement,
+    )
+
+    let converting = false
+    let selectionToken = 0
+    /** When true, submit is blocked so an invalid pick cannot silently keep the old logo. */
+    let logoBlocked = false
+
+    function setSubmitEnabled(enabled: boolean) {
+      for (const button of submitButtons) button.disabled = !enabled
+    }
+
+    function showLogoError(message: string) {
+      errorEl.textContent = message
+      errorEl.hidden = false
+      errorEl.classList.remove('hidden')
+      statusEl.textContent = ''
+      statusEl.hidden = true
+      statusEl.classList.add('hidden')
+      logoBlocked = true
+      setSubmitEnabled(false)
+    }
+
+    function clearLogoError() {
+      errorEl.textContent = ''
+      errorEl.hidden = true
+      errorEl.classList.add('hidden')
+      logoBlocked = false
+    }
+
+    function setPreparing(active: boolean) {
+      converting = active
+      if (active) {
+        statusEl.textContent = 'Preparing logo…'
+        statusEl.hidden = false
+        statusEl.classList.remove('hidden')
+        setSubmitEnabled(false)
+      } else {
+        statusEl.textContent = ''
+        statusEl.hidden = true
+        statusEl.classList.add('hidden')
+        if (!logoBlocked) setSubmitEnabled(true)
+      }
+    }
+
+    async function replaceInputWithWebp(file: File, token: number) {
+      const webp = await convertListingLogoToWebpFile(file)
+      if (token !== selectionToken) return false
+      const bytes = new Uint8Array(await webp.arrayBuffer())
+      if (!isWebpLogoBytes(bytes)) throw new Error("Your browser can't convert this image. Upload a WebP logo instead.")
+      if (token !== selectionToken) return false
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([bytes], 'logo.webp', { type: 'image/webp' }))
+      input.files = transfer.files
+      return true
+    }
+
+    input.addEventListener('change', async () => {
+      const token = ++selectionToken
+      clearLogoError()
+      const file = input.files?.[0]
+      if (!file) {
+        setPreparing(false)
+        setSubmitEnabled(true)
+        return
+      }
+      setPreparing(true)
+      try {
+        const ok = await replaceInputWithWebp(file, token)
+        if (!ok || token !== selectionToken) return
+        clearLogoError()
+      } catch (err) {
+        if (token !== selectionToken) return
+        input.value = ''
+        showLogoError(err instanceof Error ? err.message : 'Could not read that image.')
+      } finally {
+        if (token === selectionToken) setPreparing(false)
+      }
+    })
+
+    form.addEventListener('submit', async (event) => {
+      if (converting || logoBlocked) {
+        event.preventDefault()
+        if (logoBlocked && !errorEl.textContent) showLogoError('Fix the logo before saving.')
+        return
+      }
+      const file = input.files?.[0]
+      if (!file) return
+      const probe = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+      if (isWebpLogoBytes(probe) && file.name.endsWith('.webp')) return
+
+      event.preventDefault()
+      const token = ++selectionToken
+      const submitter = event.submitter
+      setPreparing(true)
+      clearLogoError()
+      try {
+        const ok = await replaceInputWithWebp(file, token)
+        if (!ok || token !== selectionToken) return
+        if (submitter instanceof HTMLButtonElement) {
+          const hidden = document.createElement('input')
+          hidden.type = 'hidden'
+          hidden.name = submitter.name
+          hidden.value = submitter.value
+          form.appendChild(hidden)
+        }
+        form.requestSubmit()
+      } catch (err) {
+        if (token !== selectionToken) return
+        input.value = ''
+        showLogoError(err instanceof Error ? err.message : 'Could not read that image.')
+      } finally {
+        if (token === selectionToken) setPreparing(false)
+      }
+    })
+  }
+</script>
