@@ -98,7 +98,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
       class:list={[
         'directory-spotlight-track',
         scrollStrip
-          ? '-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 pb-2 pl-1 pr-4 [scrollbar-width:thin] max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden lg:scroll-smooth'
+          ? '-mx-1 -mt-[10px] flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 pt-[10px] pb-2 pl-1 pr-4 [scrollbar-width:thin] max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden lg:scroll-smooth'
           : '-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1 pl-1 pr-4 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:pb-0 md:pl-0 md:pr-0 md:snap-none lg:grid-cols-4',
       ]}
       role="list"
@@ -181,26 +181,29 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
     const shell = scrollStrip
       ? 'w-[min(82vw,17.5rem)] shrink-0 snap-start max-md:last:mr-1 lg:w-[calc((100%-3rem)/4)] lg:shrink-0 lg:snap-start'
       : 'w-[min(82vw,17.5rem)] shrink-0 snap-start max-md:last:mr-1 md:w-auto md:min-w-0 md:shrink md:snap-none'
-    // Bold filled blob character + readable “Pick me!” sign (decorative).
+    // Bold filled blob + raised mitten clearly gripping the “Pick me!” sign (decorative).
     const doodle = `<svg class="directory-spotlight-cta-doodle h-[9.5rem] w-auto max-h-full" viewBox="0 0 168 148" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <g fill="#171817">
-        <circle cx="64" cy="86" r="46"/>
-        <path d="M96 62c18-22 34-34 42-38 4-2 8 1 7 5-3 12-8 28-12 40l-8 22-22-8z"/>
-        <path d="M128 28c8-2 18-2 22 4 3 5-1 11-7 12l-16 3c-6 1-12-4-10-10 1-4 5-7 11-9z"/>
-        <ellipse cx="38" cy="128" rx="16" ry="10"/>
-        <ellipse cx="86" cy="130" rx="16" ry="9"/>
-      </g>
-      <circle cx="48" cy="78" r="5.5" fill="#FACC15"/>
-      <circle cx="74" cy="78" r="5.5" fill="#FACC15"/>
-      <circle cx="49.5" cy="79" r="2.2" fill="#171817"/>
-      <circle cx="75.5" cy="79" r="2.2" fill="#171817"/>
-      <ellipse cx="40" cy="90" rx="6" ry="4" fill="#F59E0B"/>
-      <ellipse cx="82" cy="90" rx="6" ry="4" fill="#F59E0B"/>
-      <path d="M52 98c6 7 16 7 22 0" fill="none" stroke="#FACC15" stroke-width="3.5" stroke-linecap="round"/>
-      <rect x="108" y="10" width="54" height="28" rx="8" fill="#fff" stroke="#171817" stroke-width="3"/>
-      <text x="135" y="29" text-anchor="middle" fill="#171817" font-size="11" font-family="system-ui,sans-serif" font-weight="800">Pick me!</text>
-      <path d="M142 6l2.5 5.5L150 14l-5.5 2.5L142 22l-2.5-5.5L134 14l5.5-2.5z" fill="#171817"/>
-      <path d="M48 28l1.8 4L54 34l-4.2 1.8L48 40l-1.8-4.2L42 34l4.2-1.8z" fill="#171817"/>
+      <circle cx="56" cy="94" r="42" fill="#171817"/>
+      <ellipse cx="32" cy="130" rx="15" ry="9" fill="#171817"/>
+      <ellipse cx="78" cy="132" rx="15" ry="8" fill="#171817"/>
+      <!-- round-capped arm; start inside the body so the join stays soft -->
+      <path d="M74 82c16-20 24-32 30-42" fill="none" stroke="#171817" stroke-width="16" stroke-linecap="round"/>
+      <!-- mitten fully below the sign, gripping the stick -->
+      <ellipse cx="116" cy="44" rx="14" ry="11" fill="#171817"/>
+      <ellipse cx="128" cy="40" rx="6.5" ry="8" fill="#171817"/>
+      <rect x="113" y="24" width="5" height="18" rx="2" fill="#171817"/>
+      <circle cx="42" cy="86" r="5.5" fill="#FACC15"/>
+      <circle cx="66" cy="86" r="5.5" fill="#FACC15"/>
+      <circle cx="43.5" cy="87" r="2.2" fill="#171817"/>
+      <circle cx="67.5" cy="87" r="2.2" fill="#171817"/>
+      <ellipse cx="34" cy="98" rx="6" ry="4" fill="#F59E0B"/>
+      <ellipse cx="74" cy="98" rx="6" ry="4" fill="#F59E0B"/>
+      <path d="M46 106c5 6 14 6 20 0" fill="none" stroke="#FACC15" stroke-width="3.5" stroke-linecap="round"/>
+      <rect x="96" y="1" width="56" height="24" rx="8" fill="#fff" stroke="#171817" stroke-width="3"/>
+      <text x="124" y="18" text-anchor="middle" fill="#171817" font-size="11" font-family="system-ui,sans-serif" font-weight="800">Pick me!</text>
+      <!-- sparkles on the left / above head only -->
+      <path d="M28 40l1.8 4L34 46l-4.2 1.8L28 52l-1.8-4.2L22 46l4.2-1.8z" fill="#171817"/>
+      <path d="M62 26l1.5 3.2L67 31l-3.5 1.5L62 36l-1.5-3.5L57 31l3.5-1.5z" fill="#171817"/>
     </svg>`
     return `
       <div role="listitem" class="${shell}">
@@ -400,7 +403,7 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
   }
   :global(.directory-spotlight-cta:focus-visible) {
     outline: 2px solid #fff;
-    outline-offset: 2px;
+    outline-offset: 2px; /* stays inside the track’s 10px top padding */
   }
   :global(.directory-spotlight-cta-doodle) {
     transform-origin: 55% 70%;
@@ -409,8 +412,8 @@ const dataId = embedded ? 'directory-spotlight-data-home' : 'directory-spotlight
   @media (prefers-reduced-motion: no-preference) {
     :global(.directory-spotlight-cta:hover),
     :global(.directory-spotlight-cta:focus-visible) {
-      transform: translateY(-5px) rotate(-1.25deg);
-      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
     }
     :global(.directory-spotlight-cta:hover .directory-spotlight-cta-doodle),
     :global(.directory-spotlight-cta:focus-visible .directory-spotlight-cta-doodle) {
