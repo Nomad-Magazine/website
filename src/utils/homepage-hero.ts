@@ -4,6 +4,9 @@
  * Paid slots live in `src/data/homepage-hero-paid.json` (see `src/data/homepage-hero-paid.md`).
  * Active paid listings fill visible sticker slots that can fit their display title;
  * titles wider than every slot are auto-shortened to the widest footprint (prefer a `label`).
+ * Organic titles that exceed the widest seat use the same whole-word shorten rules; the full
+ * brand name stays on the link `title` / `aria-label`. White/light marks use dark tiles via
+ * brand detection (`homepageHeroNeedsDarkLogo`) — they are not dropped from the pool.
  * Organic fill seats the most constrained (wide) slots first so long names are not starved.
  * Live swaps pick a slot roughly uniformly (no back-to-back repeat), then a fitting listing
  * weighted by scarcity / how rarely it has been shown.
@@ -108,8 +111,8 @@ export const HOMEPAGE_HERO_MOBILE_VISIBLE_INDEXES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 
 const warnedPaidTitleIds = new Set<string>()
 
 /**
- * Single-token shortenings that are too generic to stand alone as a paid chip label.
- * Prefer a short `label` in homepage-hero-paid.json instead.
+ * Single-token shortenings that are too generic to stand alone as a chip label.
+ * Prefer a short paid `label` (or a multi-word prefix) instead.
  */
 const HOMEPAGE_HERO_GENERIC_SINGLE_WORD_TITLES = new Set([
   'nomad',
@@ -127,6 +130,13 @@ const HOMEPAGE_HERO_GENERIC_SINGLE_WORD_TITLES = new Set([
   'global',
   'world',
   'travel',
+  'a',
+  'an',
+  'and',
+  'of',
+  'for',
+  'to',
+  'in',
 ])
 
 /** Extra marks that vanish on white chips but are not in nomadDirectoryWhiteLogos yet. */
@@ -151,8 +161,13 @@ export type HomepageHeroListing = {
 
 export type HomepageHeroChip = {
   id: string
-  /** Display title on the chip (paid `label` or brand title). */
+  /** Display title on the chip (paid `label`, shortened organic name, or brand title). */
   title: string
+  /**
+   * Full directory/brand title for `aria-label` / link `title` (never a shortened chip label).
+   * Defaults to `title` when omitted in older fixtures.
+   */
+  brandTitle: string
   image: string
   href: string
   paid: boolean
@@ -230,7 +245,7 @@ export function shortenHomepageHeroTitleToWidth(title: string, maxWidthEm: numbe
 }
 
 /** True when `candidate` is a leading whole-word prefix of `original` and not a generic singleton. */
-export function isMeaningfulHomepageHeroPaidTitle(original: string, candidate: string): boolean {
+export function isMeaningfulHomepageHeroTitle(original: string, candidate: string): boolean {
   const source = original.trim().replace(/\s+/g, ' ')
   const shortened = candidate.trim().replace(/\s+/g, ' ')
   if (!source || !shortened) return false
@@ -244,6 +259,31 @@ export function isMeaningfulHomepageHeroPaidTitle(original: string, candidate: s
     return false
   }
   return true
+}
+
+/** @deprecated Use `isMeaningfulHomepageHeroTitle`. */
+export const isMeaningfulHomepageHeroPaidTitle = isMeaningfulHomepageHeroTitle
+
+/**
+ * Shorten a brand title to the widest hero seat with a meaningful whole-word prefix.
+ * Returns null when the title already fits, or when no meaningful shortening fits.
+ */
+export function fitHomepageHeroOrganicTitle(
+  brandTitle: string,
+  maxWidthEm: number = HOMEPAGE_HERO_WIDEST_SLOT_MAX_WIDTH_EM,
+): string | null {
+  const trimmed = brandTitle.trim().replace(/\s+/g, ' ')
+  if (!trimmed) return null
+  if (estimateHomepageHeroTitleWidthEm(trimmed) <= maxWidthEm) return trimmed
+  const shortened = shortenHomepageHeroTitleToWidth(trimmed, maxWidthEm)
+  if (
+    !shortened ||
+    !isMeaningfulHomepageHeroTitle(trimmed, shortened) ||
+    estimateHomepageHeroTitleWidthEm(shortened) > maxWidthEm
+  ) {
+    return null
+  }
+  return shortened
 }
 
 /** Local `/images/directory-logos/<file>` must exist in the build-time manifest; remote/override paths are kept. */
@@ -284,6 +324,7 @@ function chipFromListing(
   return {
     id: listing.id,
     title: displayTitle,
+    brandTitle: listing.title,
     image: listing.image,
     href: listing.href,
     paid,
@@ -292,17 +333,10 @@ function chipFromListing(
   }
 }
 
-function chipFromEntry(
-  entry: Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing,
-  paid: boolean,
-): HomepageHeroChip | null {
-  const listing = toHomepageHeroListing(entry)
-  if (!listing) return null
-  return chipFromListing(listing, paid)
-}
-
 /**
- * Organic pool: published directory entries with a real logo whose title fits the widest slot.
+ * Organic pool: published directory entries with a usable logo.
+ * Titles wider than the widest seat are shortened at a word boundary to a meaningful
+ * leading name (same rules as paid); mid-word cuts and generic singles are skipped.
  */
 export function buildHomepageHeroPool(
   entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>,
@@ -312,14 +346,16 @@ export function buildHomepageHeroPool(
   const seenTitles = new Set<string>()
   const pool: HomepageHeroChip[] = []
   for (const entry of entries) {
-    const title = String(entry.title || '').trim()
-    if (!title || estimateHomepageHeroTitleWidthEm(title) > maxWidthEm) continue
-    const key = title.toLowerCase()
+    const brandTitle = String(entry.title || '').trim()
+    if (!brandTitle) continue
+    const key = brandTitle.toLowerCase()
     if (seenTitles.has(key)) continue
-    const chip = chipFromEntry(entry, false)
-    if (!chip) continue
+    const listing = toHomepageHeroListing(entry)
+    if (!listing) continue
+    const displayTitle = fitHomepageHeroOrganicTitle(brandTitle, maxWidthEm)
+    if (!displayTitle) continue
     seenTitles.add(key)
-    pool.push(chip)
+    pool.push(chipFromListing(listing, false, displayTitle))
   }
   return pool
 }
@@ -422,11 +458,16 @@ function fallbackChipForSlot(slotIndex: number): HomepageHeroChip {
   return {
     id: `empty-${slotIndex}`,
     title: fallbackTitle,
+    brandTitle: fallbackTitle,
     image: '/logo.svg',
     href: '/nomad_directory/',
     paid: false,
     darkLogo: false,
   }
+}
+
+function chipBrandTitle(chip: Pick<HomepageHeroChip, 'title' | 'brandTitle'>): string {
+  return String(chip.brandTitle || chip.title || '').trim() || chip.title
 }
 
 /**
@@ -792,20 +833,21 @@ export function reconcileHomepageHeroChips(options: {
   let next: HomepageHeroChip[] = options.chips.slice(0, slotCount).map((chip, index) => {
     if (activePaidIds.has(chip.id)) {
       const paid = activePaid.find((row) => row.id === chip.id) || chip
-      const darkLogo = darkLogoForId(entriesById, paid.id, paid.title)
+      const brandTitle = chipBrandTitle(paid)
+      const darkLogo = darkLogoForId(entriesById, paid.id, brandTitle)
       // Never restore a full paid title into a seat that cannot hold it — keep the
       // server/DOM slot-fitted title when it is still a meaningful prefix, else fit/skip.
       if (homepageHeroTitleFitsSlot(paid.title, index)) {
-        return { ...paid, paid: true, darkLogo }
+        return { ...paid, brandTitle, paid: true, darkLogo }
       }
       if (
         chip.id === paid.id &&
         homepageHeroTitleFitsSlot(chip.title, index) &&
-        isMeaningfulHomepageHeroPaidTitle(paid.title, chip.title)
+        isMeaningfulHomepageHeroTitle(paid.title, chip.title)
       ) {
-        return { ...paid, title: chip.title, paid: true, darkLogo }
+        return { ...paid, title: chip.title, brandTitle, paid: true, darkLogo }
       }
-      const fitted = fitPaidTitleToSlot({ ...paid, darkLogo }, index)
+      const fitted = fitPaidTitleToSlot({ ...paid, brandTitle, darkLogo }, index)
       if (fitted) return fitted
       shownIds.delete(chip.id)
       return takeOrganicForSlot(index) || fallbackChipForSlot(index)
@@ -818,10 +860,12 @@ export function reconcileHomepageHeroChips(options: {
       shownIds.delete(chip.id)
       return takeOrganicForSlot(index) || fallbackChipForSlot(index)
     }
+    const brandTitle = chipBrandTitle(chip)
     return {
       ...chip,
+      brandTitle,
       paid: false,
-      darkLogo: darkLogoForId(entriesById, chip.id, chip.title),
+      darkLogo: darkLogoForId(entriesById, chip.id, brandTitle),
     }
   })
 
@@ -882,10 +926,12 @@ export function reconcileHomepageHeroChips(options: {
     let organicSlot = fitting.length > 0 ? fitting[Math.floor(random() * fitting.length)].index : -1
     let placed: HomepageHeroChip | null = null
     if (organicSlot >= 0) {
+      const brandTitle = chipBrandTitle(paid)
       placed = {
         ...paid,
+        brandTitle,
         paid: true,
-        darkLogo: darkLogoForId(entriesById, paid.id, paid.title),
+        darkLogo: darkLogoForId(entriesById, paid.id, brandTitle),
       }
     } else {
       const organicVisible = next
@@ -896,10 +942,12 @@ export function reconcileHomepageHeroChips(options: {
             homepageHeroSlotMaxTitleWidthEm(b.index) - homepageHeroSlotMaxTitleWidthEm(a.index),
         )
       for (const { index } of organicVisible) {
+        const brandTitle = chipBrandTitle(paid)
         const fitted = fitPaidTitleToSlot(
           {
             ...paid,
-            darkLogo: darkLogoForId(entriesById, paid.id, paid.title),
+            brandTitle,
+            darkLogo: darkLogoForId(entriesById, paid.id, brandTitle),
           },
           index,
         )

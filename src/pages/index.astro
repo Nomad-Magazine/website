@@ -268,10 +268,12 @@ const seo: SEOProps = {
               data-hero-chip
               data-listing-id={chip.id}
               data-paid={chip.paid ? 'true' : 'false'}
+              data-brand-title={chip.brandTitle || chip.title}
               rel={chip.paid ? 'sponsored' : undefined}
               data-track-placement="homepage_hero_logo"
-              data-track-label={chip.title}
-              aria-label={`${chip.title} in the Nomad Directory`}
+              data-track-label={chip.brandTitle || chip.title}
+              title={chip.brandTitle || chip.title}
+              aria-label={`${chip.brandTitle || chip.title} in the Nomad Directory`}
             >
               <span class="sticker-inner">
                 <span class:list={['sticker-logo', chip.darkLogo && 'sticker-logo-dark']}>

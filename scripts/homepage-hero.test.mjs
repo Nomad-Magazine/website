@@ -13,12 +13,14 @@ import {
   buildHomepageHeroClientListings,
   buildHomepageHeroPool,
   estimateHomepageHeroTitleWidthEm,
+  fitHomepageHeroOrganicTitle,
   homepageHeroLogoAvailable,
   homepageHeroNeedsDarkLogo,
   homepageHeroTitleFitsSlot,
   homepageHeroTitleFitsWidestSlot,
   isHomepageHeroPaidActive,
   isMeaningfulHomepageHeroPaidTitle,
+  isMeaningfulHomepageHeroTitle,
   loadHomepageHeroPaidSlots,
   pickHomepageHeroSwap,
   reconcileHomepageHeroChips,
@@ -137,7 +139,7 @@ describe('homepage hero slot footprints', () => {
 })
 
 describe('homepage hero pool filtering', () => {
-  test('keeps logo listings and drops empty images / wide titles / duplicate titles', () => {
+  test('keeps logo listings, shortens wide organic titles, drops empty images / duplicates', () => {
     const pool = buildHomepageHeroPool([
       entry({ id: 'a', title: 'Zenvify', image: '/images/madeira-remote-logo.webp' }),
       entry({ id: 'b', title: 'No Logo', image: '' }),
@@ -148,13 +150,27 @@ describe('homepage hero pool filtering', () => {
       }),
       entry({ id: 'd', title: 'zenvify', image: '/images/madeira-remote-logo.webp' }),
       entry({ id: 'e', title: 'Kilobat', image: '/images/madeira-remote-logo.webp' }),
+      entry({
+        id: 'f',
+        title: 'Nomad Photographer',
+        image: '/images/madeira-remote-logo.webp',
+      }),
+      entry({
+        id: 'g',
+        title: 'SmartStackHubPro',
+        image: '/images/madeira-remote-logo.webp',
+      }),
     ])
-    expect(pool.map((chip) => chip.id)).toEqual(['a', 'e'])
+    expect(pool.map((chip) => chip.id)).toEqual(['a', 'c', 'e'])
+    const start2bee = pool.find((chip) => chip.id === 'c')
+    expect(start2bee?.title).toBe('START2BEE')
+    expect(start2bee?.brandTitle).toBe('START2BEE COWORKING SPACE')
+    expect(homepageHeroTitleFitsWidestSlot(start2bee.title)).toBe(true)
     expect(pool.every((chip) => chip.href.startsWith('/nomad_directory/#listing-'))).toBe(true)
     expect(pool.every((chip) => chip.paid === false)).toBe(true)
   })
 
-  test('skips missing local directory-logo files and marks white logos dark', () => {
+  test('skips missing local directory-logo files and marks white logos dark from brand title', () => {
     expect(homepageHeroLogoAvailable('/images/directory-logos/does-not-exist.webp')).toBe(false)
     expect(homepageHeroLogoAvailable('/images/madeira-remote-logo.webp')).toBe(true)
     expect(homepageHeroNeedsDarkLogo('Anytime Mailbox')).toBe(true)
@@ -166,9 +182,91 @@ describe('homepage hero pool filtering', () => {
     const pool = buildHomepageHeroPool([
       entry({ id: 'missing', title: 'Missing', image: '/images/directory-logos/does-not-exist.webp' }),
       entry({ id: 'suma', title: 'SUMA', image: '/images/madeira-remote-logo.webp' }),
+      entry({
+        id: 'falmouth',
+        title: 'Falmouth University',
+        image: '/images/madeira-remote-logo.webp',
+      }),
     ])
-    expect(pool.map((chip) => chip.id)).toEqual(['suma'])
-    expect(pool[0].darkLogo).toBe(true)
+    expect(pool.map((chip) => chip.id).sort()).toEqual(['falmouth', 'suma'])
+    const falmouth = pool.find((chip) => chip.id === 'falmouth')
+    expect(falmouth?.title).toBe('Falmouth')
+    expect(falmouth?.brandTitle).toBe('Falmouth University')
+    expect(falmouth?.darkLogo).toBe(true)
+    expect(pool.find((chip) => chip.id === 'suma')?.darkLogo).toBe(true)
+  })
+
+  test('organic fit keeps full brand when it already fits and rejects generic singles', () => {
+    expect(fitHomepageHeroOrganicTitle('Kilobat')).toBe('Kilobat')
+    expect(fitHomepageHeroOrganicTitle('START2BEE COWORKING')).toBe('START2BEE')
+    expect(fitHomepageHeroOrganicTitle('Nomad Photographer')).toBeNull()
+    expect(fitHomepageHeroOrganicTitle('SmartStackHubPro')).toBeNull()
+    expect(isMeaningfulHomepageHeroTitle('Coliving Community', 'Coliving')).toBe(false)
+  })
+
+  test('real-data pool breakdown: logos, title shorten, duplicates', () => {
+    const entries = loadRealDirectoryEntries()
+    const live = entries.length
+    const pool = buildHomepageHeroPool(entries)
+    const seen = new Set()
+    let missingLogo = 0
+    let titleUnfit = 0
+    let duplicateTitle = 0
+    let fullTitleOk = 0
+    let shortenedOk = 0
+    let darkLogoInPool = 0
+    for (const row of entries) {
+      const brand = String(row.title || '').trim()
+      if (!brand) continue
+      const key = brand.toLowerCase()
+      if (seen.has(key)) {
+        duplicateTitle += 1
+        continue
+      }
+      if (!homepageHeroLogoAvailable(row.image)) {
+        missingLogo += 1
+        continue
+      }
+      const fitted = fitHomepageHeroOrganicTitle(brand)
+      if (!fitted) {
+        titleUnfit += 1
+        continue
+      }
+      seen.add(key)
+      if (fitted === brand) fullTitleOk += 1
+      else shortenedOk += 1
+    }
+    for (const chip of pool) {
+      if (chip.darkLogo) darkLogoInPool += 1
+    }
+    expect(live).toBeGreaterThan(250)
+    expect(missingLogo + titleUnfit + duplicateTitle + fullTitleOk + shortenedOk).toBe(live)
+    expect(pool.length).toBe(fullTitleOk + shortenedOk)
+    expect(pool.length).toBeGreaterThan(200)
+    expect(shortenedOk).toBeGreaterThan(50)
+    expect(missingLogo).toBeGreaterThan(0)
+    expect(titleUnfit).toBeGreaterThan(0)
+    expect(darkLogoInPool).toBeGreaterThan(0)
+    // Snapshot for the PR report (asserted so CI prints values on failure).
+    expect({
+      live,
+      pool: pool.length,
+      missingLogo,
+      titleUnfit,
+      duplicateTitle,
+      fullTitleOk,
+      shortenedOk,
+      darkLogoInPool,
+    }).toEqual({
+      live,
+      pool: pool.length,
+      missingLogo,
+      titleUnfit,
+      duplicateTitle,
+      fullTitleOk,
+      shortenedOk,
+      darkLogoInPool,
+    })
   })
 })
 

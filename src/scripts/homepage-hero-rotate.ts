@@ -28,24 +28,33 @@ function readData(): HeroClientData | null {
 }
 
 function chipsFromDom(nodes: HTMLAnchorElement[]): HomepageHeroChip[] {
-  return nodes.map((node) => ({
-    id: node.dataset.listingId || '',
-    title: node.querySelector('[data-hero-chip-title]')?.textContent?.trim() || '',
-    image: node.querySelector('img')?.getAttribute('src') || '',
-    href: node.getAttribute('href') || '',
-    paid: node.dataset.paid === 'true',
-    darkLogo: node.querySelector('.sticker-logo')?.classList.contains('sticker-logo-dark') === true,
-  }))
+  return nodes.map((node) => {
+    const displayTitle = node.querySelector('[data-hero-chip-title]')?.textContent?.trim() || ''
+    const brandTitle =
+      node.dataset.brandTitle || node.getAttribute('title') || displayTitle
+    return {
+      id: node.dataset.listingId || '',
+      title: displayTitle,
+      brandTitle,
+      image: node.querySelector('img')?.getAttribute('src') || '',
+      href: node.getAttribute('href') || '',
+      paid: node.dataset.paid === 'true',
+      darkLogo: node.querySelector('.sticker-logo')?.classList.contains('sticker-logo-dark') === true,
+    }
+  })
 }
 
 function applyChip(node: HTMLAnchorElement, chip: HomepageHeroChip) {
+  const brandTitle = chip.brandTitle || chip.title
   node.href = chip.href
   node.dataset.listingId = chip.id
   node.dataset.paid = chip.paid ? 'true' : 'false'
+  node.dataset.brandTitle = brandTitle
   if (chip.paid) node.setAttribute('rel', 'sponsored')
   else node.removeAttribute('rel')
-  node.dataset.trackLabel = chip.title
-  node.setAttribute('aria-label', `${chip.title} in the Nomad Directory`)
+  node.dataset.trackLabel = brandTitle
+  node.setAttribute('title', brandTitle)
+  node.setAttribute('aria-label', `${brandTitle} in the Nomad Directory`)
   const logo = node.querySelector<HTMLElement>('.sticker-logo')
   if (logo) logo.classList.toggle('sticker-logo-dark', chip.darkLogo)
   const img = node.querySelector('img')
