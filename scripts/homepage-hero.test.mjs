@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import {
   HOMEPAGE_HERO_SLOT_COUNT,
+  buildHomepageHeroClientListings,
   buildHomepageHeroPool,
+  homepageHeroLogoAvailable,
+  homepageHeroNeedsDarkLogo,
   isHomepageHeroPaidActive,
   loadHomepageHeroPaidSlots,
   pickHomepageHeroSwap,
-  refreshHomepageHeroPaidState,
+  reconcileHomepageHeroChips,
   selectHomepageHeroChips,
+  serializeHomepageHeroClientData,
 } from '../src/utils/homepage-hero.ts'
 
 function entry(overrides = {}) {
@@ -17,19 +21,19 @@ function entry(overrides = {}) {
     description: 'Tools for nomads.',
     offer: '',
     website: 'https://example.com/',
-    image: '/images/directory-logos/id-1.webp',
+    image: '/images/madeira-remote-logo.webp',
     location: 'Remote',
     country: '',
     ...overrides,
   }
 }
 
-function manyEntries(count, { withLogo = true, titlePrefix = 'Brand' } = {}) {
+function manyEntries(count, { titlePrefix = 'Brand' } = {}) {
   return Array.from({ length: count }, (_, i) =>
     entry({
       id: `id-${i}`,
-      title: `${titlePrefix} ${String(i).padStart(2, '0')}`.slice(0, 22),
-      image: withLogo ? `/images/directory-logos/id-${i}.webp` : '',
+      title: `${titlePrefix}${String(i).padStart(2, '0')}`.slice(0, 16),
+      image: '/images/madeira-remote-logo.webp',
     }),
   )
 }
@@ -55,21 +59,35 @@ describe('homepage hero paid window', () => {
 })
 
 describe('homepage hero pool filtering', () => {
-  test('keeps published logo listings and drops empty images / long titles / duplicate titles', () => {
+  test('keeps logo listings and drops empty images / long titles / duplicate titles', () => {
     const pool = buildHomepageHeroPool([
-      entry({ id: 'a', title: 'Zenvify', image: '/images/directory-logos/a.webp' }),
+      entry({ id: 'a', title: 'Zenvify', image: '/images/madeira-remote-logo.webp' }),
       entry({ id: 'b', title: 'No Logo', image: '' }),
       entry({
         id: 'c',
-        title: 'This Title Is Way Too Long For A Chip',
-        image: '/images/directory-logos/c.webp',
+        title: 'This Title Is Way Too Long',
+        image: '/images/madeira-remote-logo.webp',
       }),
-      entry({ id: 'd', title: 'zenvify', image: '/images/directory-logos/d.webp' }),
-      entry({ id: 'e', title: 'Kilobat', image: '/images/directory-logos/e.webp' }),
+      entry({ id: 'd', title: 'zenvify', image: '/images/madeira-remote-logo.webp' }),
+      entry({ id: 'e', title: 'Kilobat', image: '/images/madeira-remote-logo.webp' }),
     ])
     expect(pool.map((chip) => chip.id)).toEqual(['a', 'e'])
     expect(pool.every((chip) => chip.href.startsWith('/nomad_directory/#listing-'))).toBe(true)
     expect(pool.every((chip) => chip.paid === false)).toBe(true)
+  })
+
+  test('skips missing local directory-logo files and marks white logos dark', () => {
+    expect(homepageHeroLogoAvailable('/images/directory-logos/does-not-exist.webp')).toBe(false)
+    expect(homepageHeroLogoAvailable('/images/madeira-remote-logo.webp')).toBe(true)
+    expect(homepageHeroNeedsDarkLogo('Anytime Mailbox')).toBe(true)
+    expect(homepageHeroNeedsDarkLogo('Planit')).toBe(true)
+    expect(homepageHeroNeedsDarkLogo('Zenvify')).toBe(false)
+    const pool = buildHomepageHeroPool([
+      entry({ id: 'missing', title: 'Missing', image: '/images/directory-logos/does-not-exist.webp' }),
+      entry({ id: 'suma', title: 'SUMA', image: '/images/madeira-remote-logo.webp' }),
+    ])
+    expect(pool.map((chip) => chip.id)).toEqual(['suma'])
+    expect(pool[0].darkLogo).toBe(true)
   })
 })
 
@@ -97,12 +115,12 @@ describe('homepage hero selection', () => {
     entries[5] = entry({
       id: 'paid-a',
       title: 'Paid Alpha',
-      image: '/images/directory-logos/paid-a.webp',
+      image: '/images/madeira-remote-logo.webp',
     })
     entries[6] = entry({
       id: 'paid-b',
       title: 'Paid Beta',
-      image: '/images/directory-logos/paid-b.webp',
+      image: '/images/madeira-remote-logo.webp',
     })
     const { chips, paidIds } = selectHomepageHeroChips({
       entries,
@@ -124,7 +142,7 @@ describe('homepage hero selection', () => {
 
   test('expired paid slots drop out without being forced into the mix', () => {
     const entries = [
-      entry({ id: 'paid-old', title: 'Old Paid', image: '/images/directory-logos/old.webp' }),
+      entry({ id: 'paid-old', title: 'Old Paid', image: '/images/madeira-remote-logo.webp' }),
       ...manyEntries(20),
     ]
     const { chips, paidIds } = selectHomepageHeroChips({
@@ -142,7 +160,7 @@ describe('homepage hero selection', () => {
       entry({
         id: `paid-${i}`,
         title: `Paid ${i}`,
-        image: `/images/directory-logos/paid-${i}.webp`,
+        image: '/images/madeira-remote-logo.webp',
       }),
     )
     const paidSlots = entries.map((row) => ({
@@ -170,7 +188,7 @@ describe('homepage hero swap picks', () => {
     entries[0] = entry({
       id: 'paid-a',
       title: 'Paid Alpha',
-      image: '/images/directory-logos/paid-a.webp',
+      image: '/images/madeira-remote-logo.webp',
     })
     const selected = selectHomepageHeroChips({
       entries,
@@ -192,20 +210,76 @@ describe('homepage hero swap picks', () => {
     expect(swap.next.paid).toBe(false)
   })
 
-  test('refresh clears paid flag after end date', () => {
-    const chips = [
-      { id: 'paid-a', title: 'Paid', image: '/x.webp', href: '/nomad_directory/#listing-paid-a', paid: true },
-      { id: 'org-1', title: 'Org', image: '/y.webp', href: '/nomad_directory/#listing-org-1', paid: false },
-    ]
-    const refreshed = refreshHomepageHeroPaidState(
-      chips,
-      [
-        entry({ id: 'paid-a', title: 'Paid', image: '/x.webp' }),
-        entry({ id: 'org-1', title: 'Org', image: '/y.webp' }),
+  test('visibleIndexes never picks a hidden slot', () => {
+    const entries = manyEntries(30)
+    const selected = selectHomepageHeroChips({
+      entries,
+      paidSlots: [],
+      random: () => 0.2,
+    })
+    const visible = [0, 1, 3, 4, 5, 6, 7, 8, 9] // skip sticker-3 (index 2)
+    for (let i = 0; i < 20; i += 1) {
+      const swap = pickHomepageHeroSwap({
+        chips: selected.chips,
+        entries,
+        paidSlots: [],
+        random: () => i / 20,
+        visibleIndexes: visible,
+      })
+      if (!swap) continue
+      expect(swap.slotIndex).not.toBe(2)
+      expect(visible.includes(swap.slotIndex)).toBe(true)
+    }
+  })
+})
+
+describe('homepage hero reconcile paid window', () => {
+  test('replaces expired paid chips and inserts newly active paid slots', () => {
+    const entries = manyEntries(30)
+    entries[0] = entry({ id: 'paid-old', title: 'Old Paid', image: '/images/madeira-remote-logo.webp' })
+    entries[1] = entry({ id: 'paid-new', title: 'New Paid', image: '/images/madeira-remote-logo.webp' })
+    const initial = selectHomepageHeroChips({
+      entries,
+      paidSlots: [{ listingId: 'paid-old', start: '2026-01-01', end: '2026-06-30' }],
+      now: new Date('2026-06-15T00:00:00Z'),
+      random: () => 0.2,
+    })
+    expect(initial.chips[0].id).toBe('paid-old')
+
+    const reconciled = reconcileHomepageHeroChips({
+      chips: initial.chips,
+      entries,
+      paidSlots: [
+        { listingId: 'paid-old', start: '2026-01-01', end: '2026-06-30' },
+        { listingId: 'paid-new', start: '2026-07-01', end: '2026-12-31' },
       ],
-      [{ listingId: 'paid-a', start: '2025-01-01', end: '2025-12-31' }],
-      new Date('2026-06-15T00:00:00Z'),
-    )
-    expect(refreshed[0].paid).toBe(false)
+      now: new Date('2026-07-02T00:00:00Z'),
+      random: () => 0.3,
+    })
+    expect(reconciled.some((chip) => chip.id === 'paid-old')).toBe(false)
+    expect(reconciled[0]).toMatchObject({ id: 'paid-new', paid: true })
+    expect(reconciled).toHaveLength(HOMEPAGE_HERO_SLOT_COUNT)
+  })
+})
+
+describe('homepage hero client payload', () => {
+  test('client listings are slim and JSON escapes script breakers', () => {
+    const listings = buildHomepageHeroClientListings([
+      entry({ id: 'a', title: 'Safe', image: '/images/madeira-remote-logo.webp' }),
+      entry({ id: 'b', title: 'Nope', image: '' }),
+    ])
+    expect(listings).toEqual([
+      {
+        id: 'a',
+        title: 'Safe',
+        image: '/images/madeira-remote-logo.webp',
+        href: '/nomad_directory/#listing-a',
+      },
+    ])
+    const json = serializeHomepageHeroClientData({
+      listings: [{ id: 'x', title: '</script>Hi', image: '/x.webp', href: '/nomad_directory/#listing-x' }],
+    })
+    expect(json.includes('<')).toBe(false)
+    expect(json.includes('\\u003c/script>')).toBe(true)
   })
 })

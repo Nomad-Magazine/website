@@ -6,23 +6,36 @@
  * If more paid listings are active than chip slots, the mix rotates among paid only.
  */
 
+import { needsDarkLogoBackground } from '../const/nomadDirectoryWhiteLogos'
 import type { DirectoryEntry } from './directory'
 import type { HomepageHeroPaidFile, HomepageHeroPaidSlot } from './homepage-hero-paid'
 import paidFile from '../data/homepage-hero-paid.json'
+import logoFiles from './directory-logo-files.json'
 
 export const HOMEPAGE_HERO_SLOT_COUNT = 10
-/** Keep chip text on one line without blowing past the collage sticker max-width. */
-export const HOMEPAGE_HERO_MAX_TITLE_LENGTH = 22
+/** Titles longer than this overflow mobile chips even with ellipsis; keep organic pool snug. */
+export const HOMEPAGE_HERO_MAX_TITLE_LENGTH = 16
 export const HOMEPAGE_HERO_SWAP_MS = 4200
+export const HOMEPAGE_HERO_SWAP_ANIM_MS = 550
+
+/** Extra marks that vanish on white chips but are not in nomadDirectoryWhiteLogos yet. */
+const HOMEPAGE_HERO_EXTRA_DARK_LOGO_TITLES = new Set(['Planit'])
+
+const localLogoFiles = new Set(logoFiles as string[])
 
 export type { HomepageHeroPaidSlot }
 
-export type HomepageHeroChip = {
+/** Slim listing shape sent to the browser for rotation (id/title/image/link only). */
+export type HomepageHeroListing = {
   id: string
   title: string
   image: string
   href: string
+}
+
+export type HomepageHeroChip = HomepageHeroListing & {
   paid: boolean
+  darkLogo: boolean
 }
 
 export type HomepageHeroSelectResult = {
@@ -58,27 +71,60 @@ export function homepageHeroListingHref(id: string): string {
   return `/nomad_directory/#listing-${id}`
 }
 
-function chipFromEntry(entry: DirectoryEntry, paid: boolean): HomepageHeroChip | null {
+export function homepageHeroNeedsDarkLogo(title: string): boolean {
+  return needsDarkLogoBackground(title) || HOMEPAGE_HERO_EXTRA_DARK_LOGO_TITLES.has(title)
+}
+
+/** Local `/images/directory-logos/<file>` must exist in the build-time manifest; remote/override paths are kept. */
+export function homepageHeroLogoAvailable(image: string): boolean {
+  const trimmed = String(image || '').trim()
+  if (!trimmed) return false
+  if (/^https?:\/\//i.test(trimmed)) return true
+  const prefix = '/images/directory-logos/'
+  if (trimmed.startsWith(prefix)) {
+    return localLogoFiles.has(trimmed.slice(prefix.length))
+  }
+  // Non-directory overrides (e.g. Madeira Remote) are trusted when present on the entry.
+  return trimmed.startsWith('/')
+}
+
+export function toHomepageHeroListing(
+  entry: Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing,
+): HomepageHeroListing | null {
   const id = String(entry.id || '').trim()
   const title = String(entry.title || '').trim()
   const image = String(entry.image || '').trim()
-  if (!id || !title || !image) return null
+  if (!id || !title || !homepageHeroLogoAvailable(image)) return null
+  const href =
+    'href' in entry && typeof entry.href === 'string' && entry.href
+      ? entry.href
+      : homepageHeroListingHref(id)
+  return { id, title, image, href }
+}
+
+function chipFromListing(listing: HomepageHeroListing, paid: boolean): HomepageHeroChip {
   return {
-    id,
-    title,
-    image,
-    href: homepageHeroListingHref(id),
+    ...listing,
     paid,
+    darkLogo: homepageHeroNeedsDarkLogo(listing.title),
   }
 }
 
+function chipFromEntry(
+  entry: Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing,
+  paid: boolean,
+): HomepageHeroChip | null {
+  const listing = toHomepageHeroListing(entry)
+  return listing ? chipFromListing(listing, paid) : null
+}
+
 /**
- * Organic pool: published directory entries (caller supplies those) with a real logo.
- * Dedupes by title; skips empty images and overly long titles (layout stability).
+ * Organic pool: published directory entries (caller supplies those) with a real on-disk/remote logo.
+ * Dedupes by title; skips empty/missing images and overly long titles (layout stability).
  * Paid resolution bypasses the title-length filter so sold spots still show.
  */
 export function buildHomepageHeroPool(
-  entries: DirectoryEntry[],
+  entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>,
   options: { maxTitleLength?: number } = {},
 ): HomepageHeroChip[] {
   const maxTitleLength = options.maxTitleLength ?? HOMEPAGE_HERO_MAX_TITLE_LENGTH
@@ -97,6 +143,26 @@ export function buildHomepageHeroPool(
   return pool
 }
 
+/** Slim client payload listings: logo-available entries only (id/title/image/link). */
+export function buildHomepageHeroClientListings(
+  entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'>>,
+): HomepageHeroListing[] {
+  const out: HomepageHeroListing[] = []
+  const seen = new Set<string>()
+  for (const entry of entries) {
+    const listing = toHomepageHeroListing(entry)
+    if (!listing || seen.has(listing.id)) continue
+    seen.add(listing.id)
+    out.push(listing)
+  }
+  return out
+}
+
+/** Escape `<` so JSON embedded in a `<script>` tag cannot close it (same idea as serializeJsonLd). */
+export function serializeHomepageHeroClientData(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c')
+}
+
 function shuffleInPlace<T>(items: T[], random: () => number): T[] {
   for (let i = items.length - 1; i > 0; i -= 1) {
     const j = Math.floor(random() * (i + 1))
@@ -106,7 +172,7 @@ function shuffleInPlace<T>(items: T[], random: () => number): T[] {
 }
 
 function resolvePaidChips(
-  entriesById: Map<string, DirectoryEntry>,
+  entriesById: Map<string, Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>,
   paidSlots: HomepageHeroPaidSlot[],
   now: Date,
 ): HomepageHeroChip[] {
@@ -132,7 +198,7 @@ function resolvePaidChips(
  * When paid count ≥ slotCount, only paid listings are used (random subset / order).
  */
 export function selectHomepageHeroChips(options: {
-  entries: DirectoryEntry[]
+  entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>
   paidSlots?: HomepageHeroPaidSlot[]
   slotCount?: number
   now?: Date
@@ -161,7 +227,6 @@ export function selectHomepageHeroChips(options: {
   const organic = shuffleInPlace([...organicPool], random).slice(0, organicNeeded)
   const chips = [...paidChips, ...organic]
 
-  // If the pool is thinner than slotCount, still return what we have (SSR keeps layout slots filled when possible).
   return { chips, paidIds }
 }
 
@@ -169,14 +234,16 @@ export function selectHomepageHeroChips(options: {
  * Choose one chip to replace for the gentle in-page rotation.
  * Never swaps away an active paid chip when organic fillers exist.
  * When the mix is paid-only (more paid than slots), rotates among unpaid-from-view paid candidates.
+ * `visibleIndexes` limits swaps to on-screen stickers (e.g. skip desktop-hidden sticker-3).
  */
 export function pickHomepageHeroSwap(options: {
   chips: HomepageHeroChip[]
-  entries: DirectoryEntry[]
+  entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>
   paidSlots?: HomepageHeroPaidSlot[]
   now?: Date
   random?: () => number
   maxTitleLength?: number
+  visibleIndexes?: number[]
 }): { slotIndex: number; next: HomepageHeroChip } | null {
   const random = options.random ?? Math.random
   const now = options.now ?? new Date()
@@ -185,46 +252,110 @@ export function pickHomepageHeroSwap(options: {
   const activePaid = resolvePaidChips(entriesById, paidSlots, now)
   const activePaidIds = new Set(activePaid.map((chip) => chip.id))
   const shownIds = new Set(options.chips.map((chip) => chip.id))
+  const visible =
+    options.visibleIndexes && options.visibleIndexes.length > 0
+      ? new Set(options.visibleIndexes)
+      : null
 
-  // Drop expired paid from consideration for “must keep”; allow those slots to be filled organically.
-  const keepPaidIndexes: number[] = []
   const swappableIndexes: number[] = []
   options.chips.forEach((chip, index) => {
-    if (chip.paid && activePaidIds.has(chip.id)) keepPaidIndexes.push(index)
-    else swappableIndexes.push(index)
+    if (visible && !visible.has(index)) return
+    if (chip.paid && activePaidIds.has(chip.id)) return
+    swappableIndexes.push(index)
   })
 
   const organicPool = buildHomepageHeroPool(options.entries, {
     maxTitleLength: options.maxTitleLength,
   }).filter((chip) => !shownIds.has(chip.id) && !activePaidIds.has(chip.id))
 
-  // Paid-only overflow: swap a shown paid chip with an active paid not currently shown.
   if (swappableIndexes.length === 0) {
+    const visiblePaidIndexes = options.chips
+      .map((chip, index) => ({ chip, index }))
+      .filter(({ chip, index }) => (!visible || visible.has(index)) && chip.paid && activePaidIds.has(chip.id))
+      .map(({ index }) => index)
     const unpaidFromView = activePaid.filter((chip) => !shownIds.has(chip.id))
-    if (unpaidFromView.length === 0 || options.chips.length === 0) return null
-    const slotIndex = Math.floor(random() * options.chips.length)
+    if (unpaidFromView.length === 0 || visiblePaidIndexes.length === 0) return null
+    const slotIndex = visiblePaidIndexes[Math.floor(random() * visiblePaidIndexes.length)]
     const next = unpaidFromView[Math.floor(random() * unpaidFromView.length)]
-    return { slotIndex, next: { ...next, paid: true } }
+    return { slotIndex, next: chipFromListing(next, true) }
   }
 
   if (organicPool.length === 0) return null
   const slotIndex = swappableIndexes[Math.floor(random() * swappableIndexes.length)]
   const next = organicPool[Math.floor(random() * organicPool.length)]
-  return { slotIndex, next: { ...next, paid: false } }
+  return { slotIndex, next: chipFromListing(next, false) }
 }
 
-/** Re-apply paid flags / drop expired paid after a client-side date check. */
-export function refreshHomepageHeroPaidState(
-  chips: HomepageHeroChip[],
-  entries: DirectoryEntry[],
-  paidSlots: HomepageHeroPaidSlot[],
-  now: Date = new Date(),
-): HomepageHeroChip[] {
-  const entriesById = new Map(entries.map((entry) => [String(entry.id), entry]))
+/**
+ * Apply paid window changes without a full reshuffle:
+ * - expired paid chips are replaced with unused organic listings
+ * - newly active paid chips take the first organic slots
+ * - paid chips stay first in the returned array
+ */
+export function reconcileHomepageHeroChips(options: {
+  chips: HomepageHeroChip[]
+  entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>
+  paidSlots?: HomepageHeroPaidSlot[]
+  now?: Date
+  random?: () => number
+  maxTitleLength?: number
+  slotCount?: number
+}): HomepageHeroChip[] {
+  const slotCount = options.slotCount ?? HOMEPAGE_HERO_SLOT_COUNT
+  const now = options.now ?? new Date()
+  const random = options.random ?? Math.random
+  const paidSlots = options.paidSlots ?? loadHomepageHeroPaidSlots()
+  const entriesById = new Map(options.entries.map((entry) => [String(entry.id), entry]))
   const activePaid = resolvePaidChips(entriesById, paidSlots, now)
   const activePaidIds = new Set(activePaid.map((chip) => chip.id))
-  return chips.map((chip) => ({
-    ...chip,
-    paid: activePaidIds.has(chip.id),
-  }))
+
+  const shownIds = new Set(options.chips.slice(0, slotCount).map((chip) => chip.id))
+  const organicPool = shuffleInPlace(
+    buildHomepageHeroPool(options.entries, {
+      maxTitleLength: options.maxTitleLength,
+    }).filter((chip) => !shownIds.has(chip.id) && !activePaidIds.has(chip.id)),
+    random,
+  )
+  let organicCursor = 0
+
+  let next: HomepageHeroChip[] = options.chips.slice(0, slotCount).map((chip) => {
+    if (activePaidIds.has(chip.id)) {
+      const paid = activePaid.find((row) => row.id === chip.id) || chip
+      return { ...paid, paid: true, darkLogo: homepageHeroNeedsDarkLogo(paid.title) }
+    }
+    // Expired paid (or any non-active paid flag) → replace with unused organic when possible.
+    if (chip.paid) {
+      const replacement = organicPool[organicCursor++]
+      if (replacement) {
+        shownIds.delete(chip.id)
+        shownIds.add(replacement.id)
+        return { ...replacement, paid: false }
+      }
+      return { ...chip, paid: false, darkLogo: homepageHeroNeedsDarkLogo(chip.title) }
+    }
+    return {
+      ...chip,
+      paid: false,
+      darkLogo: homepageHeroNeedsDarkLogo(chip.title),
+    }
+  })
+
+  while (next.length < slotCount) {
+    const filler = buildHomepageHeroPool(options.entries, {
+      maxTitleLength: options.maxTitleLength,
+    }).find((chip) => !next.some((row) => row.id === chip.id) && !activePaidIds.has(chip.id))
+    if (!filler) break
+    next.push({ ...filler, paid: false })
+  }
+
+  const missingPaid = activePaid.filter((paid) => !next.some((chip) => chip.id === paid.id))
+  for (const paid of missingPaid) {
+    const organicSlot = next.findIndex((chip) => !chip.paid)
+    if (organicSlot < 0) break
+    next[organicSlot] = { ...paid, paid: true }
+  }
+
+  const paid = next.filter((chip) => chip.paid)
+  const organic = next.filter((chip) => !chip.paid)
+  return [...paid, ...organic].slice(0, slotCount)
 }

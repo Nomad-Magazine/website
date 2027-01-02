@@ -1,13 +1,16 @@
-import type { DirectoryEntry } from '../utils/directory'
-import type { HomepageHeroChip, HomepageHeroPaidSlot } from '../utils/homepage-hero'
+import type {
+  HomepageHeroChip,
+  HomepageHeroListing,
+  HomepageHeroPaidSlot,
+} from '../utils/homepage-hero'
 import {
-  homepageHeroListingHref,
+  HOMEPAGE_HERO_SWAP_ANIM_MS,
   pickHomepageHeroSwap,
-  refreshHomepageHeroPaidState,
+  reconcileHomepageHeroChips,
 } from '../utils/homepage-hero'
 
 type HeroClientData = {
-  entries: DirectoryEntry[]
+  listings: HomepageHeroListing[]
   paidSlots: HomepageHeroPaidSlot[]
   swapMs: number
   slotCount: number
@@ -28,8 +31,9 @@ function chipsFromDom(nodes: HTMLAnchorElement[]): HomepageHeroChip[] {
     id: node.dataset.listingId || '',
     title: node.querySelector('[data-hero-chip-title]')?.textContent?.trim() || '',
     image: node.querySelector('img')?.getAttribute('src') || '',
-    href: node.getAttribute('href') || homepageHeroListingHref(node.dataset.listingId || ''),
+    href: node.getAttribute('href') || '',
     paid: node.dataset.paid === 'true',
+    darkLogo: node.querySelector('.sticker-logo')?.classList.contains('sticker-logo-dark') === true,
   }))
 }
 
@@ -39,10 +43,28 @@ function applyChip(node: HTMLAnchorElement, chip: HomepageHeroChip) {
   node.dataset.paid = chip.paid ? 'true' : 'false'
   node.dataset.trackLabel = chip.title
   node.setAttribute('aria-label', `${chip.title} in the Nomad Directory`)
+  const logo = node.querySelector<HTMLElement>('.sticker-logo')
+  if (logo) logo.classList.toggle('sticker-logo-dark', chip.darkLogo)
   const img = node.querySelector('img')
   if (img) img.src = chip.image
   const title = node.querySelector('[data-hero-chip-title]')
   if (title) title.textContent = chip.title
+}
+
+function visibleChipIndexes(nodes: HTMLAnchorElement[]): number[] {
+  return nodes
+    .map((node, index) => ({ node, index }))
+    .filter(({ node }) => {
+      const style = window.getComputedStyle(node)
+      return style.display !== 'none' && style.visibility !== 'hidden'
+    })
+    .map(({ index }) => index)
+}
+
+function applyChipList(nodes: HTMLAnchorElement[], chips: HomepageHeroChip[]) {
+  nodes.forEach((node, index) => {
+    if (chips[index]) applyChip(node, chips[index])
+  })
 }
 
 function startHomepageHeroRotation() {
@@ -51,20 +73,20 @@ function startHomepageHeroRotation() {
   if (!data || !collage) return
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  if (reducedMotion.matches) return
-
   let chipNodes = Array.from(collage.querySelectorAll<HTMLAnchorElement>('[data-hero-chip]'))
   if (chipNodes.length === 0) return
 
-  let chips = refreshHomepageHeroPaidState(
-    chipsFromDom(chipNodes),
-    data.entries,
-    data.paidSlots,
-    new Date(),
-  )
-  chipNodes.forEach((node, index) => {
-    if (chips[index]) applyChip(node, chips[index])
+  let chips = reconcileHomepageHeroChips({
+    chips: chipsFromDom(chipNodes),
+    entries: data.listings,
+    paidSlots: data.paidSlots,
+    slotCount: data.slotCount || chipNodes.length,
+    now: new Date(),
   })
+  applyChipList(chipNodes, chips)
+
+  // Reduced motion: still apply paid window changes on load, but never animate/swap.
+  if (reducedMotion.matches) return
 
   let timer: ReturnType<typeof setInterval> | null = null
   let swapping = false
@@ -72,47 +94,62 @@ function startHomepageHeroRotation() {
   const swapOnce = () => {
     if (swapping || document.hidden || reducedMotion.matches) return
     chipNodes = Array.from(collage.querySelectorAll<HTMLAnchorElement>('[data-hero-chip]'))
-    chips = refreshHomepageHeroPaidState(chipsFromDom(chipNodes), data.entries, data.paidSlots, new Date())
+    chips = reconcileHomepageHeroChips({
+      chips: chipsFromDom(chipNodes),
+      entries: data.listings,
+      paidSlots: data.paidSlots,
+      slotCount: data.slotCount || chipNodes.length,
+      now: new Date(),
+    })
+    applyChipList(chipNodes, chips)
+
     const pick = pickHomepageHeroSwap({
       chips,
-      entries: data.entries,
+      entries: data.listings,
       paidSlots: data.paidSlots,
       now: new Date(),
+      visibleIndexes: visibleChipIndexes(chipNodes),
     })
     if (!pick) return
     const node = chipNodes[pick.slotIndex]
     if (!node) return
+    const style = window.getComputedStyle(node)
+    if (style.display === 'none' || style.visibility === 'hidden') return
+
     const inner = node.querySelector<HTMLElement>('.sticker-inner')
     swapping = true
 
     const commit = () => {
       applyChip(node, pick.next)
       chips[pick.slotIndex] = pick.next
-      swapping = false
     }
 
     if (!inner) {
       commit()
+      swapping = false
       return
     }
 
-    const onEnd = (event: AnimationEvent) => {
-      if (event.target !== inner) return
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
       inner.removeEventListener('animationend', onEnd)
       inner.classList.remove('is-swapping')
       swapping = false
     }
+    const onEnd = (event: AnimationEvent) => {
+      if (event.target !== inner) return
+      finish()
+    }
 
-    // Mid-flip content swap: change at halfway via timeout matching CSS keyframes.
     inner.classList.remove('is-swapping')
-    // Force reflow so the animation can restart.
     void inner.offsetWidth
     inner.classList.add('is-swapping')
-    window.setTimeout(() => {
-      applyChip(node, pick.next)
-      chips[pick.slotIndex] = pick.next
-    }, 250)
+    window.setTimeout(commit, Math.floor(HOMEPAGE_HERO_SWAP_ANIM_MS / 2))
     inner.addEventListener('animationend', onEnd)
+    // Hidden / interrupted animations never fire animationend — always clear the lock.
+    window.setTimeout(finish, HOMEPAGE_HERO_SWAP_ANIM_MS + 80)
   }
 
   const startTimer = () => {
@@ -132,8 +169,20 @@ function startHomepageHeroRotation() {
   })
 
   reducedMotion.addEventListener('change', () => {
-    if (reducedMotion.matches) stopTimer()
-    else startTimer()
+    if (reducedMotion.matches) {
+      stopTimer()
+      chipNodes = Array.from(collage.querySelectorAll<HTMLAnchorElement>('[data-hero-chip]'))
+      chips = reconcileHomepageHeroChips({
+        chips: chipsFromDom(chipNodes),
+        entries: data.listings,
+        paidSlots: data.paidSlots,
+        slotCount: data.slotCount || chipNodes.length,
+        now: new Date(),
+      })
+      applyChipList(chipNodes, chips)
+    } else {
+      startTimer()
+    }
   })
 
   startTimer()
