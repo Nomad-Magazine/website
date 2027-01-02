@@ -23,6 +23,8 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'Invalid request.' }, 400)
 
   const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
+  // New Spotlight Prices (€9/month, €90/year) must be created in Stripe and plugged into these secrets.
+  // Existing subscriptions keep their old Price IDs — only update the secret values for new checkouts.
   const monthlyPrice = getSecret('STRIPE_PRICE_MONTHLY')
   const yearlyPrice = getSecret('STRIPE_PRICE_YEARLY')
   if (!stripeSecretKey || !monthlyPrice || !yearlyPrice) return json({ error: 'Sponsorship checkout is not configured yet.' }, 503)
@@ -98,7 +100,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
-    // Keep Checkout in EUR — Adaptive Pricing was showing USD (+fee) to US visitors vs €19 on the form.
+    // Keep Checkout in EUR — Adaptive Pricing was showing USD (+fee) to US visitors vs €9 on the form.
     // Supported on apiVersion 2026-02-25.clover (Checkout.SessionCreateParams.adaptive_pricing).
     adaptive_pricing: { enabled: false },
     line_items: [{ price: priceId, quantity: 1 }],

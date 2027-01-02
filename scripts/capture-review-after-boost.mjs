@@ -71,7 +71,7 @@ try {
       byId('done-heading').textContent = 'Submitted for review'
       byId('done-boost-paid')?.classList.remove('hidden')
       byId('done-boost-paid-lead').textContent = 'Payment received'
-      byId('done-boost-plan-paid').textContent = 'Monthly (€19/month)'
+      byId('done-boost-plan-paid').textContent = 'Monthly (€9/month)'
       ;['done-boost-canceled', 'done-boost-sold-out', 'done-boost-waitlist-confirmed', 'done-review-paid'].forEach(
         (id) => byId(id)?.classList.add('hidden'),
       )

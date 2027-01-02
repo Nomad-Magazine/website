@@ -10,11 +10,11 @@ import {
 import { SPOTLIGHT_MAX_SPONSORED } from '~/utils/directory-spotlight'
 import { featuredSpotsLeftLabel } from '~/utils/directory-boost-availability'
 const maxSpots = SPOTLIGHT_MAX_SPONSORED
-const defaultSubline = `Only ${maxSpots} Featured spots available. Starting at €19/month.`
+const defaultSubline = `Only ${maxSpots} Featured spots available. Starting at €9/month.`
 
 const title = 'Feature Your Business in Nomad Directory Spotlight'
 const description =
-  'Get featured at the top of the Nomad Directory. Only 4 Featured spots, starting at €19/month. Homepage and directory Spotlight — clearly labelled SPONSORED.'
+  'Get featured at the top of the Nomad Directory. Only 4 Featured spots, starting at €9/month. Homepage and directory Spotlight — clearly labelled SPONSORED.'
 
 const seo: SEOProps = {
   title,
@@ -38,7 +38,7 @@ const seo: SEOProps = {
     offers: {
       '@type': 'Offer',
       priceCurrency: 'EUR',
-      price: '19',
+      price: '9',
       availability: 'https://schema.org/LimitedAvailability',
       url: 'https://nomad-magazine.com/feature-your-business/',
     },
@@ -173,8 +173,8 @@ const secondaryButton =
     }
     if (subline) {
       subline.textContent = soldOut
-        ? `All ${data.max} Featured spots are taken. Starting at €19/month when a spot opens.`
-        : `Only ${data.max} Featured spots available. Starting at €19/month.`
+        ? `All ${data.max} Featured spots are taken. Starting at €9/month when a spot opens.`
+        : `Only ${data.max} Featured spots available. Starting at €9/month.`
     }
     syncCtas()
   }

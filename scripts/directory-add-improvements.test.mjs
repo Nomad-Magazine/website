@@ -62,8 +62,8 @@ describe('boost plan persistence helpers', () => {
 
   test('admin label is human readable', () => {
     expect(boostPlanAdminLabel('free')).toBe('Free')
-    expect(boostPlanAdminLabel('monthly')).toContain('€19')
-    expect(boostPlanAdminLabel('yearly')).toContain('€190')
+    expect(boostPlanAdminLabel('monthly')).toContain('€9')
+    expect(boostPlanAdminLabel('yearly')).toContain('€90')
   })
 
   test('admin email note always includes the chosen plan', () => {
