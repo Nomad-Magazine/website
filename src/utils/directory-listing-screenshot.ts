@@ -9,9 +9,11 @@ export const LISTING_SCREENSHOT_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
 export const LISTING_SCREENSHOT_WIDTH = 800
 export const LISTING_SCREENSHOT_HEIGHT = 500
 
-/** New / changed screenshots accepted by public.directory_clean_payload (WebP only). */
-export const LISTING_SCREENSHOT_URL_RE =
-  /^(https:\/\/[a-zA-Z0-9][^\s]+\.webp|\/images\/[a-zA-Z0-9/_-]+\.webp|storage:\/\/[a-zA-Z0-9/_-]+\.webp)$/
+/**
+ * Screenshots accepted by public.directory_clean_payload: WebP files uploaded to our own
+ * storage only (storage://<owner>/<uuid>.webp). External https and /images paths are rejected.
+ */
+export const LISTING_SCREENSHOT_URL_RE = /^storage:\/\/[a-zA-Z0-9/_-]+\.webp$/
 
 export type ListingScreenshotKind = 'png' | 'jpeg' | 'webp'
 
@@ -46,7 +48,7 @@ export function isAcceptedListingScreenshotUrl(screenshot: string): boolean {
   return LISTING_SCREENSHOT_URL_RE.test(value)
 }
 
-/** Unchanged draft/published screenshots must never be blocked by format re-validation. */
+/** Unchanged draft/published screenshots skip format re-validation (storage ownership is still checked). */
 export function isUnchangedListingScreenshot(
   screenshot: string,
   previous: { draft?: string | null; published?: string | null } | string | null | undefined,

@@ -146,7 +146,7 @@ const defaultPlan =
       const showCheckout = !active && !sponsoredSoldOut
       const screenshotKey = listing.legacy_id || listing.id
       const ownerScreenshotRaw = listing.published?.screenshot || listing.draft.screenshot || ''
-      const ownerScreenshot = ownerScreenshotRaw ? directoryImageUrl(ownerScreenshotRaw) : ''
+      const ownerScreenshot = ownerScreenshotRaw.startsWith('storage://') ? directoryImageUrl(ownerScreenshotRaw) : ''
       const resolvedScreenshot = resolveListingCardScreenshot(screenshotKey, ownerScreenshot)
       const showScreenshotTip =
         listing.status === 'approved' && Boolean(listing.published) && !resolvedScreenshot

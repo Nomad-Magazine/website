@@ -1,6 +1,7 @@
 -- Optional owner-uploaded website screenshot on directory listings (payload.screenshot).
 -- Stored as storage://…/*.webp in the directory-owner-logos bucket (same as logos).
--- Empty = use automatic CI capture; unchanged legacy values bypass format re-validation.
+-- Empty = use automatic CI capture; unchanged stored values bypass format re-validation.
+-- New values must be storage:// WebP uploads; non-storage values are never rendered publicly.
 -- DO NOT apply to production from this agent — ship via PR / normal migrate process.
 --
 -- Apply (after merge, with explicit confirmation):
@@ -37,9 +38,10 @@ begin
     if result->>'image' <> '' and result->>'image' !~ '^(https://[a-zA-Z0-9][^[:space:]]+\.webp|/images/[a-zA-Z0-9/_-]+\.webp|storage://[a-zA-Z0-9/_-]+\.webp)$' then
       raise exception 'Enter a valid logo image (PNG, JPG or WebP).';
     end if;
-    -- New/changed screenshots must already be WebP on https, /images, or storage:// paths we write.
-    -- Legacy / unchanged values are only kept via directory_save_listing's unchanged-screenshot bypass.
-    if result->>'screenshot' <> '' and result->>'screenshot' !~ '^(https://[a-zA-Z0-9][^[:space:]]+\.webp|/images/[a-zA-Z0-9/_-]+\.webp|storage://[a-zA-Z0-9/_-]+\.webp)$' then
+    -- New/changed screenshots must be WebP files uploaded to our own storage (storage://<owner>/<uuid>.webp).
+    -- External https or /images paths are rejected so public cards never load third-party images.
+    -- Unchanged stored values are only kept via directory_save_listing's unchanged-screenshot bypass.
+    if result->>'screenshot' <> '' and result->>'screenshot' !~ '^storage://[a-zA-Z0-9/_-]+\.webp$' then
       raise exception 'Enter a valid website screenshot (PNG, JPG or WebP).';
     end if;
   elsif p_kind = 'update' then
@@ -163,6 +165,11 @@ begin
     select 1 from storage.objects where bucket_id='directory-owner-logos' and name=substring(clean->>'screenshot' from 11)
       and (storage.foldername(name))[1]=auth.uid()::text
   ) then raise exception 'Screenshot unavailable'; end if;
+  -- A non-storage screenshot can only survive through the unchanged bypass above (legacy value);
+  -- the site never renders non-storage screenshots, so it cannot point public cards at external URLs.
+  if clean->>'screenshot' <> '' and clean->>'screenshot' not like 'storage://%' and clean->>'screenshot' is distinct from preserve_screenshot then
+    raise exception 'Screenshot unavailable';
+  end if;
 
   -- Stamp launch + grandfather existing rows the first time the fee is on.
   launch_at := public.directory_publish_fee_ensure_launch_at();

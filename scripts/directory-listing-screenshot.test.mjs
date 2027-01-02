@@ -21,14 +21,21 @@ const WITH_SHOT_ID = '67e582db1f229a9d1645ba45'
 const MISSING_SHOT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 
 describe('directory listing screenshot URL rules', () => {
-  test('new screenshots must be WebP; empty is allowed', () => {
+  test('new screenshots must be storage:// WebP uploads; empty is allowed', () => {
     const path = 'storage://48935cbf-9a1b-47f5-89ec-e9ed8a126642/shot.webp'
     expect(isAcceptedListingScreenshotUrl('')).toBe(true)
     expect(isAcceptedListingScreenshotUrl(path)).toBe(true)
-    expect(isAcceptedListingScreenshotUrl('/images/directory-shots/abc.webp')).toBe(true)
-    expect(isAcceptedListingScreenshotUrl('https://cdn.example.com/a/shot.webp')).toBe(true)
+    expect(isAcceptedListingScreenshotUrl('/images/directory-shots/abc.webp')).toBe(false)
+    expect(isAcceptedListingScreenshotUrl('https://cdn.example.com/a/shot.webp')).toBe(false)
     expect(isAcceptedListingScreenshotUrl('https://cdn.example.com/a/shot.png')).toBe(false)
     expect(isAcceptedListingScreenshotUrl('storage://owner/shot.png')).toBe(false)
+  })
+
+  test('public directory records only expose storage:// owner screenshots', () => {
+    const directory = readFileSync(join(root, 'src/utils/directory.ts'), 'utf8')
+    expect(directory).toContain("String(payload.screenshot || '').trim().startsWith('storage://')")
+    const boost = readFileSync(join(root, 'src/pages/console/boost.astro'), 'utf8')
+    expect(boost).toContain("ownerScreenshotRaw.startsWith('storage://')")
   })
 
   test('unchanged existing screenshots bypass format checks', () => {

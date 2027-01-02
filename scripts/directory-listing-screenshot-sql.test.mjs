@@ -1,8 +1,9 @@
 /**
  * PGlite coverage for listing screenshot validation:
- * - new screenshots must be WebP on https / /images / storage:// paths
+ * - new screenshots must be WebP uploads in storage:// (external https and /images paths rejected)
  * - empty screenshot is allowed
- * - unchanged existing non-WebP screenshots bypass format re-validation
+ * - unchanged existing screenshots bypass format re-validation
+ * - storage:// screenshots must be in the owner's own folder of directory-owner-logos
  */
 import { describe, expect, test, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -124,13 +125,8 @@ const basePayload = {
 }
 
 describe('directory_clean_payload listing screenshots', () => {
-  test('accepts empty and WebP storage /images / https paths', async () => {
-    for (const screenshot of [
-      '',
-      `storage://${OWNER}/homepage.webp`,
-      '/images/directory-shots/abc123.webp',
-      'https://cdn.example.com/a/shot.webp',
-    ]) {
+  test('accepts empty and WebP storage paths', async () => {
+    for (const screenshot of ['', `storage://${OWNER}/homepage.webp`]) {
       const row = await db.query(
         `select public.directory_clean_payload('listing', $1::jsonb)->>'screenshot' as screenshot`,
         [JSON.stringify({ ...basePayload, screenshot })],
@@ -139,11 +135,15 @@ describe('directory_clean_payload listing screenshots', () => {
     }
   })
 
-  test('rejects new non-WebP screenshots', async () => {
+  test('rejects new non-WebP screenshots and any external or local path', async () => {
     for (const screenshot of [
       `storage://${OWNER}/shot.png`,
       'https://cdn.example.com/a/shot.png',
       '/images/directory-shots/legacy.jpg',
+      'https://cdn.example.com/a/shot.webp',
+      '/images/directory-shots/abc123.webp',
+      'http://cdn.example.com/a/shot.webp',
+      'javascript:alert(1)//x.webp',
     ]) {
       await expect(
         db.query(`select public.directory_clean_payload('listing', $1::jsonb)`, [
@@ -207,6 +207,40 @@ describe('directory_save_listing unchanged screenshots', () => {
       db.query(`select public.directory_save_listing($1::uuid, $2::jsonb, false, 1)`, [
         listingId,
         JSON.stringify({ ...basePayload, screenshot: changed }),
+      ]),
+    ).rejects.toThrow(/PNG, JPG or WebP/i)
+  })
+})
+
+describe('directory_save_listing screenshot storage ownership', () => {
+  const OTHER = '11111111-2222-4333-8444-555555555555'
+
+  test('accepts an uploaded WebP in the owner folder and rejects other folders or missing files', async () => {
+    await db.exec(`insert into storage.objects(bucket_id, name) values
+      ('directory-owner-logos', '${OWNER}/own-shot.webp'),
+      ('directory-owner-logos', '${OTHER}/other-shot.webp');`)
+
+    const saved = await db.query(`select public.directory_save_listing(null, $1::jsonb, false, 0) as id`, [
+      JSON.stringify({ ...basePayload, screenshot: `storage://${OWNER}/own-shot.webp` }),
+    ])
+    const row = await db.query(`select draft->>'screenshot' as screenshot from public.directory_managed_listings where id = $1`, [
+      saved.rows[0].id,
+    ])
+    expect(row.rows[0].screenshot).toBe(`storage://${OWNER}/own-shot.webp`)
+
+    for (const screenshot of [`storage://${OTHER}/other-shot.webp`, `storage://${OWNER}/missing.webp`]) {
+      await expect(
+        db.query(`select public.directory_save_listing(null, $1::jsonb, false, 0)`, [
+          JSON.stringify({ ...basePayload, screenshot }),
+        ]),
+      ).rejects.toThrow(/Screenshot unavailable/i)
+    }
+  })
+
+  test('rejects a new external screenshot URL on save', async () => {
+    await expect(
+      db.query(`select public.directory_save_listing(null, $1::jsonb, false, 0)`, [
+        JSON.stringify({ ...basePayload, screenshot: 'https://tracker.example.com/pixel.webp' }),
       ]),
     ).rejects.toThrow(/PNG, JPG or WebP/i)
   })

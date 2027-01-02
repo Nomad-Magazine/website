@@ -83,7 +83,10 @@ export async function getPublishedDirectoryRecords() {
         directoryImageUrl(payload.image || '') ||
         directoryLogoUrlOverrides[payload.title] ||
         (localLogos.has(`${id}.webp`) ? `/images/directory-logos/${id}.webp` : ''),
-      screenshot: directoryImageUrl(payload.screenshot || ''),
+      // Only owner uploads in our own storage are shown; anything else falls back to auto capture / logo.
+      screenshot: String(payload.screenshot || '').trim().startsWith('storage://')
+        ? directoryImageUrl(String(payload.screenshot).trim())
+        : '',
       managedImage: true,
       // Keep published_at on the record for other uses, but sort uses first_published_at / first_created / created_at.
       published_at: row.published_at ?? null,
