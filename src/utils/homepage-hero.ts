@@ -15,7 +15,9 @@
 import { needsDarkLogoBackground } from '../const/nomadDirectoryWhiteLogos'
 import type { DirectoryEntry } from './directory'
 import type { HomepageHeroPaidFile, HomepageHeroPaidSlot } from './homepage-hero-paid'
+import type { HomepageHeroShortLabelsFile } from './homepage-hero-short-labels'
 import paidFile from '../data/homepage-hero-paid.json'
+import shortLabelsFile from '../data/homepage-hero-short-labels.json'
 import logoFiles from './directory-logo-files.json'
 
 export const HOMEPAGE_HERO_SLOT_COUNT = 10
@@ -139,10 +141,124 @@ const HOMEPAGE_HERO_GENERIC_SINGLE_WORD_TITLES = new Set([
   'in',
 ])
 
+/** Trailing tokens that make a chip label read as unfinished. */
+const HOMEPAGE_HERO_DANGLING_END_TOKENS = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'in',
+  'by',
+  'for',
+  'from',
+  'y',
+  'de',
+  'der',
+  'und',
+  'and',
+  'or',
+  'to',
+  'with',
+  'at',
+  'on',
+  'be',
+  'is',
+  'are',
+  '-',
+  '&',
+  '|',
+  ':',
+])
+
+/** Exact lowercase stubs that are misleading as hero labels (even with 2+ tokens). */
+const HOMEPAGE_HERO_GENERIC_STUB_LABELS = new Set([
+  'portugal',
+  'albufeira',
+  'alicante nomad',
+  'borderless',
+  'pensiunea',
+  'deutsches',
+  'virtuelle',
+  'falmouth',
+  'pack your',
+  'the better',
+  'the broke',
+  'the remote',
+  'the storage',
+  'the louise',
+  'the center',
+  'the nomad',
+  'urgent',
+  'urgent driving',
+  'creative digital',
+  'digital nomad',
+  'digital nomads',
+  'real work',
+  'real work from',
+  'how to be',
+  'how to be a',
+  'nomads in',
+  'scaglia y',
+  'standup tools by',
+  'nomadfest (by',
+  'the center for',
+  'the louise by',
+  'adomu - digital',
+  'stape | global',
+  'loft 153 -',
+  'cabeço alto -',
+  'chiang mai',
+])
+
+/** Trailing descriptor words that may be dropped when the leading brand token is kept. */
+const HOMEPAGE_HERO_DESCRIPTOR_WORDS = new Set([
+  'coworking',
+  'coliving',
+  'co-living',
+  'community',
+  'gmbh',
+  'srl',
+  'llc',
+  'ltd',
+  'inc',
+  'hub',
+  'camp',
+  'house',
+  'studio',
+  'space',
+  'network',
+  'cowork',
+  'guide',
+  'association',
+  'agency',
+  'consulting',
+  'pass',
+  'summit',
+  'fest',
+  'parenting',
+  'professionals',
+  'concierge',
+  'scanner',
+  'escape',
+  'creator',
+  'strategy',
+  'assistenz',
+  'schweiz',
+  'neighbors',
+  'essentials',
+  'anywhere',
+  'payroll',
+  'events',
+  'club',
+  'e.v.',
+  'e.v',
+])
+
 /** Extra marks that vanish on white chips but are not in nomadDirectoryWhiteLogos yet. */
 const HOMEPAGE_HERO_EXTRA_DARK_LOGO_TITLES = new Set(['Planit', "LET'S GO eSIM"])
 
 const localLogoFiles = new Set(logoFiles as string[])
+const curatedShortLabels = (shortLabelsFile as HomepageHeroShortLabelsFile).labels || {}
 
 export type { HomepageHeroPaidSlot }
 
@@ -244,10 +360,100 @@ export function shortenHomepageHeroTitleToWidth(title: string, maxWidthEm: numbe
   return out
 }
 
-/** True when `candidate` is a leading whole-word prefix of `original` and not a generic singleton. */
+function normalizeHomepageHeroLabel(label: string): string {
+  return label.trim().replace(/\s+/g, ' ')
+}
+
+function homepageHeroLabelTokens(label: string): string[] {
+  return normalizeHomepageHeroLabel(label).split(' ').filter(Boolean)
+}
+
+function stripHomepageHeroTokenPunctuation(token: string): string {
+  return token.replace(/^[(\[]+|[)\],.]+$/g, '')
+}
+
+function isHomepageHeroDanglingToken(token: string): boolean {
+  const raw = token.trim()
+  if (!raw) return true
+  if (HOMEPAGE_HERO_DANGLING_END_TOKENS.has(raw)) return true
+  const clean = stripHomepageHeroTokenPunctuation(raw).toLowerCase()
+  return !clean || HOMEPAGE_HERO_DANGLING_END_TOKENS.has(clean)
+}
+
+function isHomepageHeroMeaningfulWord(token: string): boolean {
+  if (isHomepageHeroDanglingToken(token)) return false
+  const clean = stripHomepageHeroTokenPunctuation(token).toLowerCase()
+  if (HOMEPAGE_HERO_GENERIC_SINGLE_WORD_TITLES.has(clean)) return false
+  return true
+}
+
+function homepageHeroHasBalancedParens(label: string): boolean {
+  let depth = 0
+  for (const ch of label) {
+    if (ch === '(') depth += 1
+    if (ch === ')') {
+      depth -= 1
+      if (depth < 0) return false
+    }
+  }
+  return depth === 0
+}
+
+/** True when a shown chip label ends on a stopword/separator or has unmatched "(" . */
+export function homepageHeroLabelEndsWithStopwordOrSeparator(label: string): boolean {
+  const trimmed = normalizeHomepageHeroLabel(label)
+  if (!trimmed) return true
+  if (!homepageHeroHasBalancedParens(trimmed)) return true
+  if (/[-&|:]$/.test(trimmed) || /\($/.test(trimmed)) return true
+  const tokens = homepageHeroLabelTokens(trimmed)
+  if (tokens.length === 0) return true
+  return isHomepageHeroDanglingToken(tokens[tokens.length - 1])
+}
+
+export function isHomepageHeroGenericStubLabel(label: string): boolean {
+  const trimmed = normalizeHomepageHeroLabel(label)
+  if (!trimmed) return true
+  const lower = trimmed.toLowerCase()
+  if (HOMEPAGE_HERO_GENERIC_STUB_LABELS.has(lower)) return true
+  if (/^the\s+\w+$/i.test(trimmed)) return true
+  if (/^digital\s+nomads?$/i.test(trimmed)) return true
+  if (/^how\s+to\b/i.test(trimmed)) return true
+  if (/^urgent\b/i.test(trimmed)) return true
+  const tokens = homepageHeroLabelTokens(trimmed)
+  if (tokens.length === 1) {
+    const clean = stripHomepageHeroTokenPunctuation(tokens[0]).toLowerCase()
+    if (HOMEPAGE_HERO_GENERIC_SINGLE_WORD_TITLES.has(clean)) return true
+  }
+  return false
+}
+
+function countHomepageHeroMeaningfulWords(label: string): number {
+  return homepageHeroLabelTokens(label).filter((token) => isHomepageHeroMeaningfulWord(token)).length
+}
+
+function isHomepageHeroDescriptorToken(token: string): boolean {
+  const clean = stripHomepageHeroTokenPunctuation(token)
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]/g, '')
+  return HOMEPAGE_HERO_DESCRIPTOR_WORDS.has(clean)
+}
+
+function isHomepageHeroBrandLikeToken(token: string): boolean {
+  const raw = stripHomepageHeroTokenPunctuation(token)
+  if (raw.length < 4) return false
+  if (isHomepageHeroGenericStubLabel(raw)) return false
+  if (HOMEPAGE_HERO_GENERIC_SINGLE_WORD_TITLES.has(raw.toLowerCase())) return false
+  // Brand codes only: digits, internal camelCase, or sustained ALL CAPS — not plain words.
+  if (/\d/.test(raw)) return true
+  if (/[a-z][A-Z]/.test(raw)) return true
+  const letters = raw.replace(/[^A-Za-z]/g, '')
+  return letters.length >= 4 && letters === letters.toUpperCase()
+}
+
+/** Paid-path helper: leading whole-word prefix and not a generic singleton. */
 export function isMeaningfulHomepageHeroTitle(original: string, candidate: string): boolean {
-  const source = original.trim().replace(/\s+/g, ' ')
-  const shortened = candidate.trim().replace(/\s+/g, ' ')
+  const source = normalizeHomepageHeroLabel(original)
+  const shortened = normalizeHomepageHeroLabel(candidate)
   if (!source || !shortened) return false
   const sourceWords = source.split(' ')
   const shortWords = shortened.split(' ')
@@ -265,25 +471,143 @@ export function isMeaningfulHomepageHeroTitle(original: string, candidate: strin
 export const isMeaningfulHomepageHeroPaidTitle = isMeaningfulHomepageHeroTitle
 
 /**
- * Shorten a brand title to the widest hero seat with a meaningful whole-word prefix.
- * Returns null when the title already fits, or when no meaningful shortening fits.
+ * Organic/curated display labels must be recognisable: no dangling ends, no generic stubs,
+ * and shortened labels keep ≥2 meaningful words (or a brand-like first token over descriptors).
+ * Separator heads (name before ` - ` / ` | ` / ` (` / ` by ` / `:`) may keep a single real name token.
+ */
+export function isHomepageHeroDisplayLabelSafe(
+  label: string,
+  options: {
+    original?: string
+    curated?: boolean
+    shortened?: boolean
+    separatorHead?: boolean
+  } = {},
+): boolean {
+  const trimmed = normalizeHomepageHeroLabel(label)
+  if (!trimmed) return false
+  if (homepageHeroLabelEndsWithStopwordOrSeparator(trimmed)) return false
+  if (!options.curated && isHomepageHeroGenericStubLabel(trimmed)) return false
+  if (options.curated) return true
+
+  const shortened = options.shortened === true ||
+    (!!options.original && normalizeHomepageHeroLabel(options.original) !== trimmed)
+  if (!shortened) return true
+
+  const meaningful = countHomepageHeroMeaningfulWords(trimmed)
+  if (meaningful >= 2) return true
+
+  const shortWords = homepageHeroLabelTokens(trimmed)
+  if (shortWords.length !== 1) return false
+  if (options.separatorHead) {
+    const token = stripHomepageHeroTokenPunctuation(shortWords[0])
+    return token.length >= 3 && !HOMEPAGE_HERO_GENERIC_SINGLE_WORD_TITLES.has(token.toLowerCase())
+  }
+  if (!options.original) return false
+  const sourceWords = homepageHeroLabelTokens(options.original)
+  if (!isHomepageHeroBrandLikeToken(shortWords[0])) return false
+  if (!isMeaningfulHomepageHeroTitle(options.original, trimmed)) return false
+  const rest = sourceWords.slice(1)
+  return rest.length > 0 && rest.every((token) => isHomepageHeroDescriptorToken(token))
+}
+
+/** Take the leading segment before a common title separator, when present. */
+export function homepageHeroSeparatorHead(brandTitle: string): string | null {
+  const trimmed = normalizeHomepageHeroLabel(brandTitle)
+  const match = trimmed.match(/^(.*?)(?:\s+-\s+|\s+\|\s+|\s+\(|\s+by\s+|:)(.*)$/i)
+  if (!match) return null
+  const head = normalizeHomepageHeroLabel(match[1] || '')
+  return head || null
+}
+
+export function loadHomepageHeroShortLabel(listingId: string): string | null {
+  const id = String(listingId || '').trim()
+  if (!id) return null
+  const label = curatedShortLabels[id]
+  if (!label) return null
+  const trimmed = normalizeHomepageHeroLabel(String(label))
+  return trimmed || null
+}
+
+/**
+ * Multi-location brand family key. Distinct curated labels may still share a family;
+ * auto-shortened members without a unique display collapse to one seat.
+ */
+export function homepageHeroBrandFamilyKey(brandTitle: string): string | null {
+  const trimmed = normalizeHomepageHeroLabel(brandTitle)
+  if (/^unicorn workspaces\b/i.test(trimmed)) return 'unicorn-workspaces'
+  if (/^betahaus\b/i.test(trimmed)) return 'betahaus'
+  if (/^dehouse\b/i.test(trimmed)) return 'dehouse'
+  if (/^thedigitalnomad\b/i.test(trimmed)) return 'thedigitalnomad'
+  return null
+}
+
+/**
+ * Resolve a safe organic chip label for the widest seat.
+ * Prefer curated short labels; otherwise separator head / leading words; skip when unclear.
  */
 export function fitHomepageHeroOrganicTitle(
   brandTitle: string,
   maxWidthEm: number = HOMEPAGE_HERO_WIDEST_SLOT_MAX_WIDTH_EM,
+  options: { listingId?: string } = {},
 ): string | null {
-  const trimmed = brandTitle.trim().replace(/\s+/g, ' ')
+  const trimmed = normalizeHomepageHeroLabel(brandTitle)
   if (!trimmed) return null
-  if (estimateHomepageHeroTitleWidthEm(trimmed) <= maxWidthEm) return trimmed
-  const shortened = shortenHomepageHeroTitleToWidth(trimmed, maxWidthEm)
-  if (
-    !shortened ||
-    !isMeaningfulHomepageHeroTitle(trimmed, shortened) ||
-    estimateHomepageHeroTitleWidthEm(shortened) > maxWidthEm
-  ) {
+
+  const curated = options.listingId ? loadHomepageHeroShortLabel(options.listingId) : null
+  if (curated) {
+    if (
+      estimateHomepageHeroTitleWidthEm(curated) <= maxWidthEm &&
+      isHomepageHeroDisplayLabelSafe(curated, { original: trimmed, curated: true })
+    ) {
+      return curated
+    }
     return null
   }
-  return shortened
+
+  if (
+    estimateHomepageHeroTitleWidthEm(trimmed) <= maxWidthEm &&
+    isHomepageHeroDisplayLabelSafe(trimmed, { original: trimmed, shortened: false })
+  ) {
+    return trimmed
+  }
+
+  const candidates: string[] = []
+  const separatorHead = homepageHeroSeparatorHead(trimmed)
+  if (separatorHead) candidates.push(separatorHead)
+
+  const widthCut = shortenHomepageHeroTitleToWidth(trimmed, maxWidthEm)
+  if (widthCut) {
+    const tokens = homepageHeroLabelTokens(widthCut)
+    for (let i = tokens.length; i >= 1; i -= 1) {
+      candidates.push(tokens.slice(0, i).join(' '))
+    }
+  }
+
+  const seen = new Set<string>()
+  for (const candidate of candidates) {
+    const label = normalizeHomepageHeroLabel(candidate)
+    if (!label || seen.has(label.toLowerCase())) continue
+    seen.add(label.toLowerCase())
+    if (estimateHomepageHeroTitleWidthEm(label) > maxWidthEm) continue
+    const fromSeparator = !!separatorHead && label === separatorHead
+    if (
+      !isHomepageHeroDisplayLabelSafe(label, {
+        original: trimmed,
+        shortened: label !== trimmed,
+        separatorHead: fromSeparator,
+      })
+    ) {
+      continue
+    }
+    // Prefer separator / prefix labels that remain a leading slice of the brand title.
+    if (label !== trimmed && !isMeaningfulHomepageHeroTitle(trimmed, label) && !fromSeparator) {
+      continue
+    }
+    if (fromSeparator && !trimmed.toLowerCase().startsWith(label.toLowerCase())) continue
+    return label
+  }
+  return null
 }
 
 /** Local `/images/directory-logos/<file>` must exist in the build-time manifest; remote/override paths are kept. */
@@ -334,29 +658,57 @@ function chipFromListing(
 }
 
 /**
- * Organic pool: published directory entries with a usable logo.
- * Titles wider than the widest seat are shortened at a word boundary to a meaningful
- * leading name (same rules as paid); mid-word cuts and generic singles are skipped.
+ * Organic pool: published directory entries with a usable logo and a safe display label.
+ * Wide titles use curated short labels or conservative whole-word / separator shortening.
+ * Multi-location brands without distinct labels keep a single seat; shown labels are unique.
  */
 export function buildHomepageHeroPool(
   entries: Array<Pick<DirectoryEntry, 'id' | 'title' | 'image'> | HomepageHeroListing>,
   options: { maxWidthEm?: number } = {},
 ): HomepageHeroChip[] {
   const maxWidthEm = options.maxWidthEm ?? HOMEPAGE_HERO_WIDEST_SLOT_MAX_WIDTH_EM
-  const seenTitles = new Set<string>()
+  const seenBrandTitles = new Set<string>()
+  const seenDisplayLabels = new Set<string>()
+  const seenFamilies = new Set<string>()
   const pool: HomepageHeroChip[] = []
-  for (const entry of entries) {
+
+  const tryAdd = (entry: (typeof entries)[number], preferCurated: boolean): void => {
     const brandTitle = String(entry.title || '').trim()
-    if (!brandTitle) continue
-    const key = brandTitle.toLowerCase()
-    if (seenTitles.has(key)) continue
+    if (!brandTitle) return
+    const brandKey = brandTitle.toLowerCase()
+    if (seenBrandTitles.has(brandKey)) return
     const listing = toHomepageHeroListing(entry)
-    if (!listing) continue
-    const displayTitle = fitHomepageHeroOrganicTitle(brandTitle, maxWidthEm)
-    if (!displayTitle) continue
-    seenTitles.add(key)
+    if (!listing) return
+    const curated = loadHomepageHeroShortLabel(listing.id)
+    if (preferCurated && !curated) return
+    if (!preferCurated && curated) return
+    const displayTitle = fitHomepageHeroOrganicTitle(brandTitle, maxWidthEm, {
+      listingId: listing.id,
+    })
+    if (!displayTitle) return
+    const displayKey = displayTitle.toLowerCase()
+    if (seenDisplayLabels.has(displayKey)) return
+
+    const family = homepageHeroBrandFamilyKey(brandTitle)
+    if (family) {
+      if (curated) {
+        if (seenFamilies.has(`${family}::${displayKey}`)) return
+        seenFamilies.add(`${family}::${displayKey}`)
+      } else {
+        if (seenFamilies.has(family) || seenFamilies.has(`${family}::${displayKey}`)) return
+        // Block later family members from auto-shortening into a second seat.
+        seenFamilies.add(family)
+      }
+    }
+
+    seenBrandTitles.add(brandKey)
+    seenDisplayLabels.add(displayKey)
     pool.push(chipFromListing(listing, false, displayTitle))
   }
+
+  // Curated labels first so multi-location brands keep the intentional short names.
+  for (const entry of entries) tryAdd(entry, true)
+  for (const entry of entries) tryAdd(entry, false)
   return pool
 }
 
