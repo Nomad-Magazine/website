@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro'
 import Stripe from 'stripe'
 import { getSecret } from 'astro:env/server'
+import { SPOTLIGHT_PRICE_MONTHLY, SPOTLIGHT_PRICE_YEARLY } from '~/const/spotlightPrices'
 import { createSupabaseServerClient } from '~/utils/supabase-server'
 import {
   hasBlockingSponsorship,
@@ -23,9 +24,11 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'Invalid request.' }, 400)
 
   const stripeSecretKey = getSecret('STRIPE_SECRET_KEY')
-  const monthlyPrice = getSecret('STRIPE_PRICE_MONTHLY')
-  const yearlyPrice = getSecret('STRIPE_PRICE_YEARLY')
-  if (!stripeSecretKey || !monthlyPrice || !yearlyPrice) return json({ error: 'Sponsorship checkout is not configured yet.' }, 503)
+  // Checkout Prices are repo constants (src/const/spotlightPrices.ts) — not STRIPE_PRICE_* secrets.
+  // Existing subscribers keep their legacy Prices; new checkouts always use the €9 / €90 IDs.
+  const monthlyPrice = SPOTLIGHT_PRICE_MONTHLY
+  const yearlyPrice = SPOTLIGHT_PRICE_YEARLY
+  if (!stripeSecretKey) return json({ error: 'Sponsorship checkout is not configured yet.' }, 503)
 
   let body: { listing_id?: unknown; plan?: unknown; return_to?: unknown }
   try {
@@ -98,7 +101,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
-    // Keep Checkout in EUR — Adaptive Pricing was showing USD (+fee) to US visitors vs €19 on the form.
+    // Keep Checkout in EUR — Adaptive Pricing was showing USD (+fee) to US visitors vs €9 on the form.
     // Supported on apiVersion 2026-02-25.clover (Checkout.SessionCreateParams.adaptive_pricing).
     adaptive_pricing: { enabled: false },
     line_items: [{ price: priceId, quantity: 1 }],

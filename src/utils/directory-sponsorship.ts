@@ -1,3 +1,9 @@
+import type Stripe from 'stripe'
+import {
+  SPOTLIGHT_MONTHLY_PRICE_IDS,
+  SPOTLIGHT_YEARLY_PRICE_IDS,
+} from '~/const/spotlightPrices'
+
 export type SponsorshipPlan = 'monthly' | 'yearly'
 
 export type DirectorySponsorship = {
@@ -11,8 +17,6 @@ export type DirectorySponsorship = {
   created_at: string
   updated_at: string
 }
-
-import type Stripe from 'stripe'
 
 export const SPONSORSHIP_PRODUCT_TYPE = 'directory_sponsorship'
 
@@ -126,10 +130,12 @@ export function isSponsorshipActive(row: Pick<DirectorySponsorship, 'status' | '
 
 export function sponsorshipPlanFromPrice(
   priceId: string,
-  monthlyPriceId: string | undefined,
-  yearlyPriceId: string | undefined,
+  monthlyPriceId?: string | undefined,
+  yearlyPriceId?: string | undefined,
 ): SponsorshipPlan | null {
   if (monthlyPriceId && priceId === monthlyPriceId) return 'monthly'
   if (yearlyPriceId && priceId === yearlyPriceId) return 'yearly'
+  if ((SPOTLIGHT_MONTHLY_PRICE_IDS as readonly string[]).includes(priceId)) return 'monthly'
+  if ((SPOTLIGHT_YEARLY_PRICE_IDS as readonly string[]).includes(priceId)) return 'yearly'
   return null
 }

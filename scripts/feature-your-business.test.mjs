@@ -11,6 +11,8 @@ describe('feature-your-business sales page', () => {
   test('is a dedicated offer page (not a duplicate of boost-options/partners)', () => {
     expect(page).toContain("export const prerender = true")
     expect(page).toContain('Get featured at the top of the Nomad Directory')
+    expect(page).toContain('Starting at €9/month')
+    expect(page).toContain("price: '9'")
     expect(page).toContain('DirectoryBoostOffer')
     expect(page).toContain('/nomad-directory-add/?plan=monthly')
     expect(page).toContain("primary.href = '/nomad-directory-add/'")

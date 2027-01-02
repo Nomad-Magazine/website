@@ -69,10 +69,10 @@ export function buildOwnerApprovalEmail(options: {
     : `${title} is updated in the Nomad Directory.`
   const boostHtml = options.boostActive
     ? `<p>Your Featured spot is now active: ${safeTitle} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.</p>`
-    : `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. <a href="${BOOST_URL}">Get Featured</a>.</p>`
+    : `<p>Lock ${safeTitle} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €9/month or €90/year. <a href="${BOOST_URL}">Get Featured</a>.</p>`
   const boostText = options.boostActive
     ? `Your Featured spot is now active: ${title} is one of the ${SPOTLIGHT_MAX_SPONSORED} Sponsored listings on the homepage and at the top of the directory.`
-    : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €19/month or €190/year. Get Featured: ${BOOST_URL}`
+    : `Lock ${title} on the homepage and at the top of the directory with a Sponsored spot. Only ${SPOTLIGHT_MAX_SPONSORED} spots, €9/month or €90/year. Get Featured: ${BOOST_URL}`
   const review =
     options.reviewOffer && options.reviewCtaUrl
       ? reviewOfferEmailBlock({ offer: options.reviewOffer, ctaUrl: options.reviewCtaUrl })

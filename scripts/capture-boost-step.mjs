@@ -286,7 +286,7 @@ try {
           </div>
         </div>
         <div class="notice" data-complete-boost="1">
-          <p style="margin:0 0 .5rem"><strong>Complete your Boost payment</strong> — Boost yearly (€190 / year).</p>
+          <p style="margin:0 0 .5rem"><strong>Complete your Spotlight payment</strong> — Annual Spotlight (€90 / year).</p>
           <button class="button">Complete Boost payment</button>
         </div>
       </section>
@@ -323,7 +323,7 @@ try {
         <div class="row"><h3 style="margin:0">Harbor Desk Coliving</h3><span class="tag tag-new">New listing</span></div>
         <p class="muted">Submitted 14 Apr 2026, 13:05</p>
         <p class="muted">Contact: <strong>Alex Smith</strong></p>
-        <p class="muted">Boost plan: <strong>Boost yearly (€190 / year)</strong>
+        <p class="muted">Spotlight plan: <strong>Annual Spotlight (€90 / year)</strong>
           <span class="tag approved" data-boost-badge="paid">Paid</span>
         </p>
         <p class="muted" data-paid-boost="1">Stripe yearly · status active. Use Reject and refund to cancel and refund; Request changes keeps the paid Boost.</p>

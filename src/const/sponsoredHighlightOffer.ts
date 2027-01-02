@@ -15,15 +15,17 @@ export const SPONSORED_HIGHLIGHT_OFFER = {
     },
   ],
   monthly: {
-    priceDisplay: '€19',
+    priceDisplay: '€9',
     periodLabel: '/month',
-    checkoutUrl: 'https://pay.nomad-magazine.com/b/cNidR9eaF0792Oag4p8bS0Q',
+    // Payment Link bills the €9/mo Stripe Price (price_1UtTsoEJuUtwGv3RcrCSsdqs).
+    checkoutUrl: 'https://pay.nomad-magazine.com/b/eVq5kD3w1aLNewSf0l8bS0V',
     buyLabel: 'Buy monthly',
   },
   annual: {
-    priceDisplay: '€190',
+    priceDisplay: '€90',
     periodLabel: '/year',
-    checkoutUrl: 'https://pay.nomad-magazine.com/b/fZudR94A5bPRcoKaK58bS0S',
+    // Payment Link bills the €90/yr Stripe Price (price_1UtTspEJuUtwGv3R5sDbKMFc).
+    checkoutUrl: 'https://pay.nomad-magazine.com/b/7sY4gz9UpcTV1K66tP8bS0W',
     buyLabel: 'Buy annual',
     savingsNote: '2 months free',
   },

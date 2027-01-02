@@ -1,5 +1,4 @@
 import type Stripe from 'stripe'
-import { getSecret } from 'astro:env/server'
 import { isDirectorySponsorshipMetadata } from './directory-sponsorship'
 import { planFromSubscription, upsertDirectorySponsorship } from './directory-sponsorship-store'
 import { serviceClient } from './directory-vote-cast'
@@ -34,10 +33,6 @@ import {
 } from './directory-boost-waitlist'
 import { SPOTLIGHT_MAX_SPONSORED } from './directory-spotlight'
 import { countsTowardSponsoredSalesCap } from './directory-boost-checkout'
-
-function priceIds() {
-  return { monthly: getSecret('STRIPE_PRICE_MONTHLY'), yearly: getSecret('STRIPE_PRICE_YEARLY') }
-}
 
 type PreviousLookup =
   | {
@@ -292,8 +287,7 @@ export async function syncDirectorySponsorshipCheckout(stripe: Stripe, session: 
     throw new Error('Directory sponsorship checkout session missing required metadata')
   }
   const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-  const { monthly, yearly } = priceIds()
-  const plan = planFromSubscription(subscription, monthly, yearly) ?? (session.metadata?.plan === 'yearly' ? 'yearly' : 'monthly')
+  const plan = planFromSubscription(subscription) ?? (session.metadata?.plan === 'yearly' ? 'yearly' : 'monthly')
   const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id
   const lookup = await previousSponsorship(listingId)
   const storedSubId = lookup.ok ? lookup.stripeSubscriptionId : null
@@ -375,8 +369,7 @@ export async function syncDirectorySponsorshipSubscription(
     live = await stripe.subscriptions.retrieve(subscription.id)
   }
 
-  const { monthly, yearly } = priceIds()
-  const plan = planFromSubscription(live, monthly, yearly) ?? 'monthly'
+  const plan = planFromSubscription(live) ?? 'monthly'
   const customerId = typeof live.customer === 'string' ? live.customer : live.customer.id
   const lookup = await previousSponsorship(listingId)
   const storedSubId = lookup.ok ? lookup.stripeSubscriptionId : null

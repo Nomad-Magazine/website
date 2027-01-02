@@ -132,17 +132,17 @@ export function migrateAddListingDraftBoost(
 export const ADD_LISTING_BOOST_PLANS: Record<AddListingBoost, AddListingBoostPlan> = {
   monthly: {
     label: 'Monthly Spotlight',
-    price: '€19 / month',
-    priceMain: '€19',
+    price: '€9 / month',
+    priceMain: '€9',
     period: '/ month',
     blurb: 'Optional: homepage & directory Featured spot · Cancel anytime',
   },
   yearly: {
     label: 'Annual Spotlight',
-    price: '€190 / year',
-    priceMain: '€15.83',
+    price: '€90 / year',
+    priceMain: '€7.50',
     period: '/ month',
-    billedAs: '€190 billed yearly',
+    billedAs: '€90 billed yearly',
     savingsBadge: 'Save 2 months',
     blurb: 'Optional: lock in your Featured spot for a year and get 2 months free',
   },
